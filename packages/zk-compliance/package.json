@@ -6,7 +6,11 @@
   "main": "./src/index.ts",
   "types": "./src/index.ts",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./claim": "./src/claim.ts",
+    "./proof": "./src/proof.ts",
+    "./merkle": "./src/merkle.ts",
+    "./fields": "./src/fields.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",

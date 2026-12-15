@@ -4,7 +4,7 @@
 
 **Blocked by:** `06: Trustless Work Escrow Funding, Merkle Root Commit & Private Claim Links`
 
-**Status:** ready-for-agent
+**Status:** done
 
 **Labels:** enhancement, ready-for-agent
 
@@ -14,10 +14,10 @@ covering the problem, fix, evidence, verification command, and residual risks.
 
 ## Acceptance Criteria
 
-- [ ] Opening a valid `Private Claim Link` in a clean/incognito browser loads the claim summary (USDC payout amount and batch reference) without requiring Freighter, browser wallet extensions, or seed phrases; invalid or malformed claim tokens show a clear error state.
-- [ ] Integrates Stellar Passkey Kit (`passkey-kit`, behind a swappable WebAuthn/Passkey adapter) so contractors can register or sign in with biometrics and receive a fresh `C...` Stellar smart wallet address.
-- [ ] Clicking "Generate ZK Proof & Claim" generates a real 256-byte Groth16 BN254 proof strictly client-side in the browser via `snarkjs` (`ZK Compliance SDK`) binding `merkleRoot`, `nullifierHash`, the contractor's fresh `recipientAddress`, and exact `amountUsdc`—never transmitting `secret` to any backend or blockchain.
-- [ ] The Claim Portal includes a ZK Proof Inspector clearly displaying the generated Groth16 proof, public inputs (`merkleRoot`, `nullifierHash`, `recipientAddress`, `amountUsdc`), and verification/payout status.
-- [ ] Submitting the proof invokes the `ZK Payroll Verifier Contract` and completes the Trustless Work escrow approve/release of `amountUsdc` directly to the contractor's fresh Passkey wallet, surfacing the final Stellar Explorer payout link.
-- [ ] Attempting to claim a second time with an already-spent `nullifierHash` is cleanly rejected with a clear "Already claimed" state.
-- [ ] Verified through the Application Workflow Seam (browser E2E with real client-side Groth16 proof generation and swappable Passkey, Soroban RPC, and Trustless Work adapters), covering fresh claim success, ZK Proof Inspector visibility, and double-claim replay rejection.
+- [x] Opening a valid `Private Claim Link` in a clean/incognito browser loads the claim summary (USDC payout amount and batch reference) without requiring Freighter, browser wallet extensions, or seed phrases; invalid or malformed claim tokens show a clear error state.
+- [x] Integrates Stellar Passkey Kit (`passkey-kit`, behind a swappable WebAuthn/Passkey adapter) so contractors can register or sign in with biometrics and receive a fresh `C...` Stellar smart wallet address.
+- [x] Clicking "Generate ZK Proof & Claim" generates a real 256-byte Groth16 BN254 proof strictly client-side in the browser via `snarkjs` (`ZK Compliance SDK`) binding `merkleRoot`, `nullifierHash`, the contractor's fresh `recipientAddress`, and exact `amountUsdc`—never transmitting `secret` to any backend or blockchain.
+- [x] The Claim Portal includes a ZK Proof Inspector clearly displaying the generated Groth16 proof, public inputs (`merkleRoot`, `nullifierHash`, `recipientAddress`, `amountUsdc`), and verification/payout status.
+- [x] Submitting the proof invokes the `ZK Payroll Verifier Contract` and completes the Trustless Work escrow approve/release of `amountUsdc` directly to the contractor's fresh Passkey wallet, surfacing the final Stellar Explorer payout link.
+- [x] Attempting to claim a second time with an already-spent `nullifierHash` is cleanly rejected with a clear "Already claimed" state.
+- [x] Verified through the Application Workflow Seam (browser E2E with real client-side Groth16 proof generation and swappable Passkey, Soroban RPC, and Trustless Work adapters), covering fresh claim success, ZK Proof Inspector visibility, and double-claim replay rejection.
