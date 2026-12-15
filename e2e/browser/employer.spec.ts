@@ -3,6 +3,7 @@ import { expect, test } from "@playwright/test";
 test.describe("Employer Dashboard payroll intake", () => {
   test("loads sample Q4 CSV, gates approval on MISSING_KYC, and resolves in one click", async ({ page }) => {
     await page.goto("/employer");
+    await page.locator('main[data-ready="true"]').waitFor();
     await page.getByRole("button", { name: "Load sample Q4 payroll" }).click();
 
     const table = page.getByRole("table", { name: "Audited payout rows" });
@@ -25,6 +26,7 @@ test.describe("Employer Dashboard payroll intake", () => {
 
   test("removes a duplicate row inline to unblock approval", async ({ page }) => {
     await page.goto("/employer");
+    await page.locator('main[data-ready="true"]').waitFor();
     const csv = [
       "invoice_id,recipient,kyc_verified,tax_id,local_currency,local_amount,milestone,due_date",
       "INV-DUP-UI,Alice,true,TX-1,USD,100,Design,2026-12-20",

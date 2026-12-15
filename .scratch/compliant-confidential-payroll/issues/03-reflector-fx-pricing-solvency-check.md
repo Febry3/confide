@@ -4,7 +4,7 @@
 
 **Blocked by:** `01: CSV Payroll Intake, AI Auditor & Deterministic Anomaly Review`
 
-**Status:** ready-for-agent
+**Status:** done
 
 **Labels:** enhancement, ready-for-agent
 
@@ -14,8 +14,8 @@ covering the problem, fix, evidence, verification command, and residual risks.
 
 ## Acceptance Criteria
 
-- [ ] The FX Pricing API module queries Reflector Oracle's Soroban price feed contract on Stellar Testnet behind a swappable oracle adapter interface, supporting local currencies including CLP, TRY, IDR, and USD against USDC.
-- [ ] Each quote response includes the conversion rate, exact calculated USDC payout in both human-readable USDC and integer `Stroops`, and the on-chain oracle timestamp for freshness verification.
-- [ ] If an oracle quote is unavailable or exceeds the configured staleness window, the API and Employer Dashboard surface a clear error/warning state and prevent locking funds at an invalid rate.
-- [ ] A deterministic Solvency / Reserve Check asserts `totalBatchUsdcStroops === sum(approvedItem.amountUsdcStroops)` (100% reserve match with zero rounding drift) and blocks transition to escrow locking if the invariant fails.
-- [ ] Verified through the Application Workflow Seam (HTTP API + browser tests with a stubbed Reflector Oracle adapter covering healthy quotes, stroops math, stale/missing quote blocking, and 100% solvency enforcement).
+- [x] The FX Pricing API module queries Reflector Oracle's Soroban price feed contract on Stellar Testnet behind a swappable oracle adapter interface, supporting local currencies including CLP, TRY, IDR, and USD against USDC.
+- [x] Each quote response includes the conversion rate, exact calculated USDC payout in both human-readable USDC and integer `Stroops`, and the on-chain oracle timestamp for freshness verification.
+- [x] If an oracle quote is unavailable or exceeds the configured staleness window, the API and Employer Dashboard surface a clear error/warning state and prevent locking funds at an invalid rate.
+- [x] A deterministic Solvency / Reserve Check asserts `totalBatchUsdcStroops === sum(approvedItem.amountUsdcStroops)` (100% reserve match with zero rounding drift) and blocks transition to escrow locking if the invariant fails.
+- [x] Verified through the Application Workflow Seam (HTTP API + browser tests with a stubbed Reflector Oracle adapter covering healthy quotes, stroops math, stale/missing quote blocking, and 100% solvency enforcement).

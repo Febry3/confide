@@ -4,6 +4,7 @@ import { makePng, makeTextPdf } from "../fixtures/files";
 test.describe("Employer Dashboard PDF & image invoice flow", () => {
   test("uploads PDF invoice and resolves a line-item math mismatch inline", async ({ page }) => {
     await page.goto("/employer");
+    await page.locator('main[data-ready="true"]').waitFor();
     const pdf = makeTextPdf([
       "Invoice ID: INV-PDF-UI",
       "Vendor: Pacific Studio",
@@ -38,6 +39,7 @@ test.describe("Employer Dashboard PDF & image invoice flow", () => {
 
   test("uploads PNG invoice and resolves missing KYC in one click", async ({ page }) => {
     await page.goto("/employer");
+    await page.locator('main[data-ready="true"]').waitFor();
     await page.getByLabel("Payroll CSV or vendor invoice (PDF/PNG/JPEG)").setInputFiles({
       name: "unknown_vendor.png",
       mimeType: "image/png",

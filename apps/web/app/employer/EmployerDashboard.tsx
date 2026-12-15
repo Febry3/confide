@@ -1,10 +1,12 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { ChangeEvent } from "react";
 import { AuditResponseSchema } from "@/lib/audit/schema";
-import type { AuditedPayoutItem, AuditResponse } from "@/lib/audit/schema";
+import type { AuditedPayoutItem, AuditResponse, ExtractedPayoutItem } from "@/lib/audit/schema";
 import { countAnomalies, validateAuditItems } from "@/lib/audit/validator";
+import { FxQuoteResponseSchema } from "@/lib/fx/schema";
+import type { FxQuoteResponse } from "@/lib/fx/schema";
 
 type RowState = AuditedPayoutItem & { rowKey: string };
 
@@ -13,6 +15,8 @@ function withKeys(items: AuditedPayoutItem[]): RowState[] {
 }
 
 export default function EmployerDashboard() {
+  const [hydrated, setHydrated] = useState(false);
+  useEffect(() => setHydrated(true), []);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [files, setFiles] = useState<File[]>([]);
   const [auditResponse, setAuditResponse] = useState<AuditResponse | null>(null);
@@ -21,9 +25,22 @@ export default function EmployerDashboard() {
   const [error, setError] = useState<string | null>(null);
   const [approved, setApproved] = useState(false);
   const [policyCapUsd, setPolicyCapUsd] = useState(10000);
+  const [fx, setFx] = useState<FxQuoteResponse | null>(null);
+  const [fxLoading, setFxLoading] = useState(false);
+  const [fxError, setFxError] = useState<string | null>(null);
 
   const counts = useMemo(() => countAnomalies(rows), [rows]);
   const approveDisabled = rows.length === 0 || counts.hasBlockingErrors || loading;
+
+  function toExtractedPayload(items: readonly RowState[]): ExtractedPayoutItem[] {
+    return items.map(({ rowKey: _rowKey, anomalies: _anomalies, ...item }) => item);
+  }
+
+  function invalidateApproval() {
+    setApproved(false);
+    setFx(null);
+    setFxError(null);
+  }
 
   function applyAuditedItems(nextItems: AuditedPayoutItem[]) {
     setRows(withKeys(nextItems));
@@ -32,7 +49,7 @@ export default function EmployerDashboard() {
   async function uploadFiles(selected: File[]) {
     setLoading(true);
     setError(null);
-    setApproved(false);
+    invalidateApproval();
     try {
       const formData = new FormData();
       for (const item of selected) {
@@ -103,8 +120,9 @@ export default function EmployerDashboard() {
   }
 
   function recompute(nextRows: RowState[]) {
+    invalidateApproval();
     const validated = validateAuditItems(
-      nextRows.map(({ rowKey: _rowKey, anomalies: _anomalies, ...item }) => item),
+      toExtractedPayload(nextRows),
       { policyCapUsd },
     );
     setRows(
@@ -113,6 +131,45 @@ export default function EmployerDashboard() {
         rowKey: nextRows[index]?.rowKey ?? `${item.id}-${index}`,
       })),
     );
+  }
+
+  async function handleFetchFxQuotes() {
+    setFxLoading(true);
+    setFxError(null);
+    try {
+      const response = await fetch("/api/fx/quote", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ items: toExtractedPayload(rows) }),
+      });
+      const payload: unknown = await response.json();
+      if (!response.ok) {
+        const message =
+          typeof payload === "object" &&
+          payload !== null &&
+          "error" in payload &&
+          typeof payload.error === "object" &&
+          payload.error !== null &&
+          "message" in payload.error &&
+          typeof payload.error.message === "string"
+            ? payload.error.message
+            : `FX pricing failed with HTTP ${response.status}`;
+        setFxError(message);
+        setFx(null);
+        return;
+      }
+      const parsedFx = FxQuoteResponseSchema.safeParse(payload);
+      if (!parsedFx.success) {
+        setFxError("FX quote response failed schema validation");
+        setFx(null);
+        return;
+      }
+      setFx(parsedFx.data);
+    } catch (err) {
+      setFxError(err instanceof Error ? err.message : "Network error fetching FX quotes");
+    } finally {
+      setFxLoading(false);
+    }
   }
 
   function handleRemoveRow(rowKey: string) {
@@ -156,7 +213,10 @@ export default function EmployerDashboard() {
   }
 
   return (
-    <main style={{ maxWidth: 1320, margin: "0 auto", padding: "32px 24px 80px" }}>
+    <main
+      data-ready={hydrated ? "true" : "false"}
+      style={{ maxWidth: 1320, margin: "0 auto", padding: "32px 24px 80px" }}
+    >
       <header style={{ marginBottom: 24 }}>
         <p className="muted" style={{ margin: 0, letterSpacing: "0.08em", textTransform: "uppercase" }}>
           Employer Workspace · Stellar Testnet
@@ -222,7 +282,11 @@ export default function EmployerDashboard() {
             <button
               className="btn"
               disabled={approveDisabled}
-              onClick={() => setApproved(true)}
+              onClick={() => {
+                setApproved(true);
+                setFx(null);
+                setFxError(null);
+              }}
             >
               Approve batch
             </button>
@@ -336,6 +400,108 @@ export default function EmployerDashboard() {
             </table>
           </div>
         )}
+      </section>
+
+      <section className="card" aria-labelledby="fx-heading">
+        <div className="row" style={{ justifyContent: "space-between", marginBottom: 12 }}>
+          <h2 id="fx-heading" style={{ margin: 0, fontSize: 18 }}>
+            3. Reflector Oracle FX Pricing &amp; 100% Solvency Check
+          </h2>
+          <button
+            className="btn"
+            onClick={handleFetchFxQuotes}
+            disabled={!approved || fxLoading || counts.hasBlockingErrors}
+          >
+            {fxLoading ? "Fetching quotes…" : "Fetch Reflector FX quotes"}
+          </button>
+        </div>
+        {!approved ? (
+          <p className="muted" style={{ margin: 0 }}>
+            Approve the clean batch above to price every payout with live Reflector Oracle quotes.
+          </p>
+        ) : null}
+        {fxError ? (
+          <p className="error-text" role="alert">
+            {fxError}
+          </p>
+        ) : null}
+        {fx ? (
+          <div>
+            {fx.errors.length > 0 ? (
+              <div role="alert">
+                {fx.errors.map((issue, index) => (
+                  <p key={`${issue.code}-${index}`} className="error-text" style={{ margin: "4px 0" }}>
+                    {issue.code}: {issue.message}
+                  </p>
+                ))}
+              </div>
+            ) : null}
+            <div className="table-wrap">
+              <table aria-label="FX quotes">
+                <thead>
+                  <tr>
+                    <th>Invoice ID</th>
+                    <th>Recipient</th>
+                    <th>Local</th>
+                    <th>Rate (USDC)</th>
+                    <th>USDC payout</th>
+                    <th>Stroops</th>
+                    <th>Oracle timestamp</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {fx.quotes.map((quote) => (
+                    <tr key={quote.id}>
+                      <td className="mono">{quote.id}</td>
+                      <td>{quote.recipientLabel}</td>
+                      <td>
+                        {quote.localAmount} {quote.localCurrency}
+                      </td>
+                      <td>{quote.rate}</td>
+                      <td>{quote.amountUsdc}</td>
+                      <td className="mono">{quote.amountUsdcStroops}</td>
+                      <td>
+                        {new Date(quote.timestamp * 1000).toISOString()}
+                        {quote.stale ? (
+                          <span className="badge badge-error">stale ({quote.ageSeconds}s)</span>
+                        ) : (
+                          <span className="badge badge-ok">fresh ({quote.ageSeconds}s)</span>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <div className="row" style={{ marginTop: 14, justifyContent: "space-between" }}>
+              <div>
+                <strong>Total batch USDC:</strong> {fx.totalUsdc} USDC{" "}
+                <span className="mono">({fx.totalUsdcStroops} stroops)</span>
+                <div className="muted">
+                  Oracle: {fx.oracle.adapter} · max age {fx.oracle.maxAgeSeconds}s · fetched{" "}
+                  {new Date(fx.oracle.fetchedAt * 1000).toISOString()}
+                </div>
+              </div>
+              <div className="row">
+                {fx.valid && fx.solvency.balanced ? (
+                  <span className="badge badge-ok" role="status">
+                    100% Solvent / Reserve Check passed
+                  </span>
+                ) : (
+                  <span className="badge badge-error" role="alert">
+                    Solvency / FX check blocked
+                  </span>
+                )}
+                <button
+                  className="btn"
+                  disabled={!fx.valid || !fx.solvency.balanced}
+                >
+                  Lock Batch Escrow
+                </button>
+              </div>
+            </div>
+          </div>
+        ) : null}
       </section>
     </main>
   );

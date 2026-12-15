@@ -30,6 +30,7 @@ const StellarSchema = z
     escrowContractId: z.string(),
     usdcAssetIssuer: z.string(),
     deployerIdentity: z.string().min(1),
+    deployerPublicKey: z.string(),
     adapterMode: AdapterModeSchema,
   })
   .refine((value) => value.rpcUrl.includes("testnet"), {
@@ -166,6 +167,10 @@ function buildConfig(): AppConfig {
       deployerIdentity: env(
         "STELLAR_DEPLOYER_IDENTITY",
         get("stellar", "deployer_identity", "employer"),
+      ),
+      deployerPublicKey: env(
+        "STELLAR_DEPLOYER_PUBLIC_KEY",
+        get("stellar", "deployer_public_key", ""),
       ),
       adapterMode: env("STELLAR_ADAPTER_MODE", get("stellar", "adapter_mode", "stub")),
     },
