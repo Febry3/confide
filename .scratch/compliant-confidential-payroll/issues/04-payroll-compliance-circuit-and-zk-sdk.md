@@ -4,7 +4,7 @@
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** done
 
 **Labels:** enhancement, ready-for-agent
 
@@ -14,9 +14,9 @@ covering the problem, fix, evidence, verification command, and residual risks.
 
 ## Acceptance Criteria
 
-- [ ] The Payroll Compliance Circom circuit compiles cleanly for Groth16 over BN254 and outputs proving/verifying artifacts suitable for both browser `snarkjs` proving and Soroban Protocol 25 verification.
-- [ ] Circuit public inputs are exactly `merkleRoot` (32 bytes), `nullifierHash` (32 bytes), `recipientAddress` (bound against front-running), and `amountUsdc` (denominated in `Stroops`).
-- [ ] Circuit private inputs are `secret`, `kycVerified` (strictly constrained to `=== 1`), `pathElements[]`, and `pathIndices[]`, with each leaf computed as `Poseidon(secret, amount_usdc, kyc_verified_flag, batch_id)`.
-- [ ] Nullifier derivation implements `SHA256(secret, batch_id)` per the specification—or, if benchmarked browser constraint count makes SHA-256 impractical for the live demo, records an explicit ADR under `docs/adr/` documenting the hash primitive choice and keeps circuit, SDK, and verifier encoding 100% synchronized.
-- [ ] The reusable `ZK Compliance SDK` provides Merkle tree building, inclusion proof extraction, claim credential serialization/parsing, and browser-compatible Groth16 proof generation with zero server-side exposure of `secret`.
-- [ ] Automated cryptographic tests generate real Groth16 proofs (no mocked math) and prove: valid claim with `kycVerified === 1` verifies; `kycVerified === 0` fails constraints; invalid Merkle path fails; and tampering with `recipientAddress` or `amountUsdc` invalidates verification.
+- [x] The Payroll Compliance Circom circuit compiles cleanly for Groth16 over BN254 and outputs proving/verifying artifacts suitable for both browser `snarkjs` proving and Soroban Protocol 25 verification.
+- [x] Circuit public inputs are exactly `merkleRoot` (32 bytes), `nullifierHash` (32 bytes), `recipientAddress` (bound against front-running), and `amountUsdc` (denominated in `Stroops`).
+- [x] Circuit private inputs are `secret`, `kycVerified` (strictly constrained to `=== 1`), `pathElements[]`, and `pathIndices[]`, with each leaf computed as `Poseidon(secret, amount_usdc, kyc_verified_flag, batch_id)`.
+- [x] Nullifier derivation implements `SHA256(secret, batch_id)` per the specification—or, if benchmarked browser constraint count makes SHA-256 impractical for the live demo, records an explicit ADR under `docs/adr/` documenting the hash primitive choice and keeps circuit, SDK, and verifier encoding 100% synchronized.
+- [x] The reusable `ZK Compliance SDK` provides Merkle tree building, inclusion proof extraction, claim credential serialization/parsing, and browser-compatible Groth16 proof generation with zero server-side exposure of `secret`.
+- [x] Automated cryptographic tests generate real Groth16 proofs (no mocked math) and prove: valid claim with `kycVerified === 1` verifies; `kycVerified === 0` fails constraints; invalid Merkle path fails; and tampering with `recipientAddress` or `amountUsdc` invalidates verification.

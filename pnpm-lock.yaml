@@ -237,6 +237,9 @@ importers:
 
   packages/zk-compliance:
     dependencies:
+      '@noble/hashes':
+        specifier: ^2.0.1
+        version: 2.5.0
       '@stellar/stellar-sdk':
         specifier: ^16.3.0
         version: 16.4.1(debug@4.4.3)
@@ -250,6 +253,9 @@ importers:
         specifier: ^4.3.4
         version: 4.6.7
     devDependencies:
+      circomlib:
+        specifier: ^2.0.5
+        version: 2.0.5
       circomlibjs:
         specifier: ^0.1.7
         version: 0.1.7
@@ -1007,6 +1013,9 @@ packages:
   circom_runtime@0.1.29:
     resolution: {integrity: sha512-zS5qmLBlMxWBdEq/oM9J6uGuMCsvMIN73E9GM73H8P2Xm6MC8apR4cLQ5wEek3it0SvWI3d5e9tZK2ODiHJQKg==}
     hasBin: true
+
+  circomlib@2.0.5:
+    resolution: {integrity: sha512-O7NQ8OS+J4eshBuoy36z/TwQU0YHw8W3zxZcs4hVwpEll3e4hDm3mgkIPqItN8FDeLEKZFK3YeT/+k8TiLF3/A==}
 
   circomlibjs@0.1.7:
     resolution: {integrity: sha512-GRAUoAlKAsiiTa+PA725G9RmEmJJRc8tRFxw/zKktUxlQISGznT4hH4ESvW8FNTsrGg/nNd06sGP/Wlx0LUHVg==}
@@ -2466,6 +2475,8 @@ snapshots:
   circom_runtime@0.1.29:
     dependencies:
       ffjavascript: 0.4.0
+
+  circomlib@2.0.5: {}
 
   circomlibjs@0.1.7:
     dependencies:
