@@ -10,7 +10,8 @@
   },
   "scripts": {
     "typecheck": "tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "fixtures": "tsx scripts/generate-contract-fixtures.ts"
   },
   "dependencies": {
     "@stellar/stellar-sdk": "^16.3.0",
@@ -23,6 +24,7 @@
     "circomlibjs": "^0.1.7",
     "typescript": "^5.9.3",
     "vitest": "^4.0.15",
-    "circomlib": "^2.0.5"
+    "circomlib": "^2.0.5",
+    "tsx": "^4.21.0"
   }
 }

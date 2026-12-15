@@ -106,6 +106,7 @@ export class SorobanVerifierClient {
     batchId: string;
     proof: Groth16Proof;
     publicSignals: PublicSignals | readonly string[];
+    recipientAddress: string;
   }): xdr.ScVal[] {
     const publicInputBytes = new Uint8Array(params.publicSignals.length * 32);
     params.publicSignals.forEach((signal, index) => {
@@ -115,16 +116,19 @@ export class SorobanVerifierClient {
       nativeToScVal(params.batchId, { type: "string" }),
       proofToXdrArg(params.proof),
       nativeToScVal(publicInputBytes, { type: "bytes" }),
+      new Address(params.recipientAddress).toScVal(),
     ];
   }
 
   getCommitArgs(params: {
+    employerAddress: string;
     batchId: string;
     merkleRootHex: string;
     escrowContractId: string;
     totalAmountStroops: string;
   }): xdr.ScVal[] {
     return [
+      new Address(params.employerAddress).toScVal(),
       nativeToScVal(params.batchId, { type: "string" }),
       bytes32Arg(params.merkleRootHex),
       new Address(params.escrowContractId).toScVal(),
