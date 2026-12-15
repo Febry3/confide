@@ -1,0 +1,4 @@
+invoice_id,recipient,kyc_verified,tax_id,local_currency,local_amount,milestone,due_date
+INV-CLP-001,Ana Rojas,true,CL-771234,CLP,1200000,November remote payroll,2026-12-20
+INV-TRY-002,Emre Yilmaz,true,TR-998812,TRY,42000,November remote payroll,2026-12-20
+INV-IDR-003,Siti Pratama,false,,IDR,18500000,November remote payroll,2026-12-20

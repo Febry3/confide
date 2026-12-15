@@ -1,0 +1,28 @@
+{
+  "name": "@payroll/web",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "next dev --webpack -p 3100",
+    "build": "next build --webpack",
+    "start": "next start -p 3100",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@ai-sdk/openai": "^4.0.134",
+    "@payroll/zk-compliance": "workspace:*",
+    "@stellar/stellar-sdk": "^16.3.0",
+    "@trustless-work/escrow": "3.0.5",
+    "ai": "^7.1.5",
+    "next": "^16.5.1",
+    "passkey-kit": "^0.20.1",
+    "react": "^19.2.3",
+    "react-dom": "^19.2.3",
+    "zod": "^4.3.4"
+  },
+  "devDependencies": {
+    "@types/react": "^19.2.7",
+    "@types/react-dom": "^19.2.3",
+    "typescript": "^5.9.3"
+  }
+}

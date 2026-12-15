@@ -2,6 +2,9 @@
 node_modules/
 .pnpm-store/
 
+# Local runtime data
+.data/
+
 # Build outputs
 .next/
 out/

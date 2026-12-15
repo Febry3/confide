@@ -1,0 +1,19 @@
+{
+  "name": "@payroll/e2e",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "test": "playwright test",
+    "test:api": "playwright test --project=api",
+    "test:browser": "playwright test --project=browser",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@payroll/zk-compliance": "workspace:*"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.57.0",
+    "@types/node": "^24.10.1",
+    "typescript": "^5.9.3"
+  }
+}

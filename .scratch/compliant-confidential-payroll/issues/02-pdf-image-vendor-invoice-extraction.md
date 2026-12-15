@@ -4,7 +4,7 @@
 
 **Blocked by:** `01: CSV Payroll Intake, AI Auditor & Deterministic Anomaly Review`
 
-**Status:** ready-for-agent
+**Status:** done
 
 **Labels:** enhancement, ready-for-agent
 
@@ -14,9 +14,9 @@ covering the problem, fix, evidence, verification command, and residual risks.
 
 ## Acceptance Criteria
 
-- [ ] The Employer Dashboard accepts PDF and image vendor invoice uploads and submits them through the AI Auditor HTTP endpoint.
-- [ ] Extracted vendor invoice records populate recipient identifier, local currency, local amount, KYC status, milestone description, and due date using strict Zod-validated structured output behind the swappable LLM adapter.
-- [ ] Deterministic post-processing catches line-item vs. invoice total discrepancies (`MATH_MISMATCH`), duplicate invoice IDs across uploaded documents (`DUPLICATE_INVOICE`), missing tax/KYC metadata (`MISSING_KYC`), and payouts over policy caps (`CAP_EXCEEDED`).
-- [ ] Unsupported file types or malformed uploads return clear, actionable validation errors without crashing the audit flow.
-- [ ] The AI Auditor remains strictly non-custodial (no keys, no transaction signing) across all document upload paths.
-- [ ] Verified through the Application Workflow Seam (HTTP API + browser tests with stubbed LLM responses for PDF/image inputs, including line-item math mismatch and resolution).
+- [x] The Employer Dashboard accepts PDF and image vendor invoice uploads and submits them through the AI Auditor HTTP endpoint.
+- [x] Extracted vendor invoice records populate recipient identifier, local currency, local amount, KYC status, milestone description, and due date using strict Zod-validated structured output behind the swappable LLM adapter.
+- [x] Deterministic post-processing catches line-item vs. invoice total discrepancies (`MATH_MISMATCH`), duplicate invoice IDs across uploaded documents (`DUPLICATE_INVOICE`), missing tax/KYC metadata (`MISSING_KYC`), and payouts over policy caps (`CAP_EXCEEDED`).
+- [x] Unsupported file types or malformed uploads return clear, actionable validation errors without crashing the audit flow.
+- [x] The AI Auditor remains strictly non-custodial (no keys, no transaction signing) across all document upload paths.
+- [x] Verified through the Application Workflow Seam (HTTP API + browser tests with stubbed LLM responses for PDF/image inputs, including line-item math mismatch and resolution).

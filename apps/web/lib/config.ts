@@ -1,0 +1,258 @@
+import fs from "node:fs";
+import path from "node:path";
+import { z } from "zod";
+
+export const TESTNET_PASSPHRASE = "Test SDF Network ; September 2015";
+export const TESTNET_RPC_URL = "https://soroban-testnet.stellar.org";
+export const TESTNET_HORIZON_URL = "https://horizon-testnet.stellar.org";
+
+const AdapterModeSchema = z.enum(["stub", "live"]);
+
+const AppSchema = z.object({
+  baseUrl: z.string().url(),
+  dataDir: z.string().min(1),
+});
+
+const AiSchema = z.object({
+  provider: z.enum(["stub", "openai"]),
+  openaiApiKey: z.string(),
+  openaiModel: z.string().min(1),
+  policyCapUsd: z.number().positive(),
+});
+
+const StellarSchema = z
+  .object({
+    network: z.literal("testnet"),
+    rpcUrl: z.string().url(),
+    networkPassphrase: z.literal(TESTNET_PASSPHRASE),
+    horizonUrl: z.string().url(),
+    verifierContractId: z.string(),
+    escrowContractId: z.string(),
+    usdcAssetIssuer: z.string(),
+    deployerIdentity: z.string().min(1),
+    adapterMode: AdapterModeSchema,
+  })
+  .refine((value) => value.rpcUrl.includes("testnet"), {
+    message: "Stellar RPC URL must target Testnet only",
+  })
+  .refine((value) => value.horizonUrl.includes("testnet"), {
+    message: "Stellar Horizon URL must target Testnet only",
+  });
+
+const ReflectorSchema = z.object({
+  adapterMode: AdapterModeSchema,
+  contractId: z.string(),
+  maxAgeSeconds: z.number().int().positive(),
+});
+
+const TrustlessWorkSchema = z.object({
+  adapterMode: AdapterModeSchema,
+  apiUrl: z.string().url(),
+  apiKey: z.string(),
+  escrowFactory: z.string(),
+});
+
+const PasskeySchema = z.object({
+  adapterMode: AdapterModeSchema,
+  walletWasmHash: z.string(),
+  relayerBaseUrl: z.string(),
+  relayerApiKey: z.string(),
+});
+
+const ZkSchema = z.object({
+  adapterMode: AdapterModeSchema,
+  circuitArtifactsDir: z.string().min(1),
+  circuitDepth: z.number().int().min(2).max(32),
+  claimSigningSecret: z.string(),
+  setupEntropy: z.string(),
+});
+
+export const ConfigSchema = z.object({
+  app: AppSchema,
+  ai: AiSchema,
+  stellar: StellarSchema,
+  reflector: ReflectorSchema,
+  trustlessWork: TrustlessWorkSchema,
+  passkey: PasskeySchema,
+  zk: ZkSchema,
+});
+
+export type AppConfig = z.infer<typeof ConfigSchema>;
+
+type IniDocument = Record<string, Record<string, string>>;
+
+function parseIni(content: string): IniDocument {
+  const sections: IniDocument = {};
+  let currentSection = "app";
+  for (const rawLine of content.split(/\r?\n/)) {
+    const line = rawLine.trim();
+    if (!line || line.startsWith("#") || line.startsWith(";")) continue;
+    if (line.startsWith("[") && line.endsWith("]")) {
+      currentSection = line.slice(1, -1).trim();
+      if (!sections[currentSection]) sections[currentSection] = {};
+      continue;
+    }
+    const eq = line.indexOf("=");
+    if (eq <= 0) continue;
+    const key = line.slice(0, eq).trim();
+    const value = line.slice(eq + 1).trim();
+    const section = sections[currentSection] ?? {};
+    section[key] = value;
+    sections[currentSection] = section;
+  }
+  return sections;
+}
+
+function findEnvIniPath(): string | null {
+  const explicit = process.env.ENV_INI_PATH;
+  if (explicit && fs.existsSync(explicit)) return explicit;
+  const candidates = [
+    path.resolve(process.cwd(), "env.ini"),
+    path.resolve(process.cwd(), "../../env.ini"),
+  ];
+  return candidates.find((candidate) => fs.existsSync(candidate)) ?? null;
+}
+
+function optionalNumber(value: string | undefined): number | undefined {
+  if (value === undefined || value.trim() === "") return undefined;
+  const parsed = Number(value);
+  return Number.isFinite(parsed) ? parsed : undefined;
+}
+
+function buildConfig(): AppConfig {
+  const iniPath = findEnvIniPath();
+  const ini = iniPath ? parseIni(fs.readFileSync(iniPath, "utf8")) : {};
+  const get = (section: string, key: string, fallback = ""): string =>
+    ini[section]?.[key] ?? fallback;
+  const env = (name: string, fallback: string): string => process.env[name] ?? fallback;
+
+  const raw = {
+    app: {
+      baseUrl: env("APP_BASE_URL", get("app", "base_url", "http://localhost:3100")),
+      dataDir: env("DATA_DIR", get("app", "data_dir", ".data")),
+    },
+    ai: {
+      provider: env("AI_PROVIDER", get("ai", "provider", "stub")),
+      openaiApiKey: env("OPENAI_API_KEY", get("ai", "openai_api_key", "")),
+      openaiModel: env("AI_OPENAI_MODEL", get("ai", "openai_model", "gpt-4o-mini")),
+      policyCapUsd:
+        optionalNumber(process.env.AI_POLICY_CAP_USD) ??
+        optionalNumber(get("ai", "policy_cap_usd")) ??
+        10000,
+    },
+    stellar: {
+      network: env("STELLAR_NETWORK", get("stellar", "network", "testnet")),
+      rpcUrl: env("STELLAR_RPC_URL", get("stellar", "rpc_url", TESTNET_RPC_URL)),
+      networkPassphrase: env(
+        "STELLAR_NETWORK_PASSPHRASE",
+        get("stellar", "network_passphrase", TESTNET_PASSPHRASE),
+      ),
+      horizonUrl: env(
+        "STELLAR_HORIZON_URL",
+        get("stellar", "horizon_url", TESTNET_HORIZON_URL),
+      ),
+      verifierContractId: env(
+        "STELLAR_VERIFIER_CONTRACT_ID",
+        get("stellar", "verifier_contract_id", ""),
+      ),
+      escrowContractId: env(
+        "STELLAR_ESCROW_CONTRACT_ID",
+        get("stellar", "escrow_contract_id", ""),
+      ),
+      usdcAssetIssuer: env(
+        "STELLAR_USDC_ASSET_ISSUER",
+        get("stellar", "usdc_asset_issuer", "GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5"),
+      ),
+      deployerIdentity: env(
+        "STELLAR_DEPLOYER_IDENTITY",
+        get("stellar", "deployer_identity", "employer"),
+      ),
+      adapterMode: env("STELLAR_ADAPTER_MODE", get("stellar", "adapter_mode", "stub")),
+    },
+    reflector: {
+      adapterMode: env("REFLECTOR_ADAPTER_MODE", get("reflector", "adapter_mode", "stub")),
+      contractId: env("REFLECTOR_CONTRACT_ID", get("reflector", "contract_id", "")),
+      maxAgeSeconds:
+        optionalNumber(process.env.REFLECTOR_MAX_AGE_SECONDS) ??
+        optionalNumber(get("reflector", "max_age_seconds")) ??
+        300,
+    },
+    trustlessWork: {
+      adapterMode: env(
+        "TRUSTLESS_WORK_ADAPTER_MODE",
+        get("trustless_work", "adapter_mode", "stub"),
+      ),
+      apiUrl: env(
+        "TRUSTLESS_WORK_API_URL",
+        get("trustless_work", "api_url", "https://devnet.trustlesswork.com"),
+      ),
+      apiKey: env("TRUSTLESS_WORK_API_KEY", get("trustless_work", "api_key", "")),
+      escrowFactory: env(
+        "TRUSTLESS_WORK_ESCROW_FACTORY",
+        get("trustless_work", "escrow_factory", ""),
+      ),
+    },
+    passkey: {
+      adapterMode: env("PASSKEY_ADAPTER_MODE", get("passkey", "adapter_mode", "stub")),
+      walletWasmHash: env("PASSKEY_WALLET_WASM_HASH", get("passkey", "wallet_wasm_hash", "")),
+      relayerBaseUrl: env(
+        "PASSKEY_RELAYER_BASE_URL",
+        get("passkey", "relayer_base_url", ""),
+      ),
+      relayerApiKey: env(
+        "PASSKEY_RELAYER_API_KEY",
+        get("passkey", "relayer_api_key", ""),
+      ),
+    },
+    zk: {
+      adapterMode: env("ZK_ADAPTER_MODE", get("zk", "adapter_mode", "stub")),
+      circuitArtifactsDir: env(
+        "ZK_CIRCUIT_ARTIFACTS_DIR",
+        get("zk", "circuit_artifacts_dir", "circom/build"),
+      ),
+      circuitDepth:
+        optionalNumber(process.env.ZK_CIRCUIT_DEPTH) ??
+        optionalNumber(get("zk", "circuit_depth")) ??
+        20,
+      claimSigningSecret: env(
+        "ZK_CLAIM_SIGNING_SECRET",
+        get("zk", "claim_signing_secret", ""),
+      ),
+      setupEntropy: env("ZK_SETUP_ENTROPY", get("zk", "setup_entropy", "")),
+    },
+  };
+
+  const result = ConfigSchema.safeParse(raw);
+  if (!result.success) {
+    throw new Error(`Invalid configuration: ${result.error.message}`);
+  }
+  return result.data;
+}
+
+declare global {
+  var __payrollConfig: AppConfig | undefined;
+}
+
+export function getConfig(): AppConfig {
+  if (!globalThis.__payrollConfig) {
+    globalThis.__payrollConfig = buildConfig();
+  }
+  return globalThis.__payrollConfig;
+}
+
+export function getDataDir(): string {
+  const configured = getConfig().app.dataDir;
+  return path.isAbsolute(configured)
+    ? configured
+    : path.resolve(process.cwd(), configured);
+}
+
+export function getCircuitArtifactsDir(): string {
+  const configured = getConfig().zk.circuitArtifactsDir;
+  const candidates = [
+    path.isAbsolute(configured) ? configured : path.resolve(process.cwd(), configured),
+    path.isAbsolute(configured) ? configured : path.resolve(process.cwd(), "../../", configured),
+  ];
+  const existing = candidates.find((dir) => fs.existsSync(dir));
+  return existing ?? path.resolve(process.cwd(), configured);
+}

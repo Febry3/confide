@@ -1,0 +1,81 @@
+import { getConfig } from "../config";
+import { createOpenAiAuditAdapter } from "./openai-adapter";
+import { stubLlmAuditAdapter } from "./stub-adapter";
+import { AuditResponseSchema } from "./schema";
+import type { AuditResponse } from "./schema";
+import { validateAuditItems } from "./validator";
+import type { AuditInput, LlmAuditAdapter } from "./types";
+
+export function getAuditAdapter(): LlmAuditAdapter {
+  const config = getConfig();
+  if (config.ai.provider === "openai") {
+    return createOpenAiAuditAdapter({
+      apiKey: config.ai.openaiApiKey,
+      model: config.ai.openaiModel,
+    });
+  }
+  return stubLlmAuditAdapter;
+}
+
+export async function runAuditDocuments(
+  inputs: readonly AuditInput[],
+  adapter: LlmAuditAdapter = getAuditAdapter(),
+): Promise<AuditResponse> {
+  if (inputs.length === 0) {
+    throw new Error("At least one document is required for audit");
+  }
+  const config = getConfig();
+  const files = [];
+  const extracted = [];
+  for (const input of inputs) {
+    const items = await adapter.extract(input);
+    files.push({
+      fileName: input.fileName,
+      kind: input.kind,
+      adapter: adapter.name,
+    });
+    extracted.push(...items);
+  }
+  const items = validateAuditItems(extracted, {
+    policyCapUsd: config.ai.policyCapUsd,
+  });
+  let errorCount = 0;
+  let warningCount = 0;
+  for (const item of items) {
+    for (const anomaly of item.anomalies) {
+      if (anomaly.severity === "error") errorCount += 1;
+      else warningCount += 1;
+    }
+  }
+  const first = files[0];
+  const firstInput = inputs[0];
+  if (!first || !firstInput) {
+    throw new Error("At least one document is required for audit");
+  }
+  return AuditResponseSchema.parse({
+    document: {
+      fileName: files.map((file) => file.fileName).join(", "),
+      kind: first.kind,
+      adapter: adapter.name,
+      files,
+    },
+    items,
+    summary: {
+      count: items.length,
+      errorCount,
+      warningCount,
+      policyCapUsd: config.ai.policyCapUsd,
+      profile: {
+        kind: firstInput.kind,
+        adapter: adapter.name,
+      },
+    },
+  });
+}
+
+export async function runAudit(
+  input: AuditInput,
+  adapter: LlmAuditAdapter = getAuditAdapter(),
+): Promise<AuditResponse> {
+  return runAuditDocuments([input], adapter);
+}
