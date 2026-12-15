@@ -7,6 +7,8 @@ import type { AuditedPayoutItem, AuditResponse, ExtractedPayoutItem } from "@/li
 import { countAnomalies, validateAuditItems } from "@/lib/audit/validator";
 import { FxQuoteResponseSchema } from "@/lib/fx/schema";
 import type { FxQuoteResponse } from "@/lib/fx/schema";
+import { BatchLockResponseSchema } from "@/lib/batches/schema";
+import type { BatchLockResponse } from "@/lib/batches/schema";
 
 type RowState = AuditedPayoutItem & { rowKey: string };
 
@@ -28,6 +30,10 @@ export default function EmployerDashboard() {
   const [fx, setFx] = useState<FxQuoteResponse | null>(null);
   const [fxLoading, setFxLoading] = useState(false);
   const [fxError, setFxError] = useState<string | null>(null);
+  const [locking, setLocking] = useState(false);
+  const [lockError, setLockError] = useState<string | null>(null);
+  const [lockedBatch, setLockedBatch] = useState<BatchLockResponse | null>(null);
+  const [copiedInvoice, setCopiedInvoice] = useState<string | null>(null);
 
   const counts = useMemo(() => countAnomalies(rows), [rows]);
   const approveDisabled = rows.length === 0 || counts.hasBlockingErrors || loading;
@@ -40,6 +46,58 @@ export default function EmployerDashboard() {
     setApproved(false);
     setFx(null);
     setFxError(null);
+    setLockError(null);
+    setLockedBatch(null);
+  }
+
+  async function handleLockBatch() {
+    if (!fx || !fx.valid || !fx.solvency.balanced) return;
+    setLocking(true);
+    setLockError(null);
+    try {
+      const response = await fetch("/api/batches/lock", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          items: toExtractedPayload(rows),
+          fundingTotalStroops: fx.totalUsdcStroops,
+        }),
+      });
+      const payload: unknown = await response.json();
+      if (!response.ok) {
+        const message =
+          typeof payload === "object" &&
+          payload !== null &&
+          "error" in payload &&
+          typeof payload.error === "object" &&
+          payload.error !== null &&
+          "message" in payload.error &&
+          typeof payload.error.message === "string"
+            ? payload.error.message
+            : `Batch lock failed with HTTP ${response.status}`;
+        setLockError(message);
+        return;
+      }
+      const parsed = BatchLockResponseSchema.safeParse(payload);
+      if (!parsed.success) {
+        setLockError("Batch lock response failed schema validation");
+        return;
+      }
+      setLockedBatch(parsed.data);
+    } catch (err) {
+      setLockError(err instanceof Error ? err.message : "Network error locking batch");
+    } finally {
+      setLocking(false);
+    }
+  }
+
+  async function handleCopyClaimLink(invoiceId: string, link: string) {
+    try {
+      await navigator.clipboard.writeText(link);
+      setCopiedInvoice(invoiceId);
+    } catch {
+      setCopiedInvoice(invoiceId);
+    }
   }
 
   function applyAuditedItems(nextItems: AuditedPayoutItem[]) {
@@ -494,15 +552,111 @@ export default function EmployerDashboard() {
                 )}
                 <button
                   className="btn"
-                  disabled={!fx.valid || !fx.solvency.balanced}
+                  disabled={!fx.valid || !fx.solvency.balanced || locking}
+                  onClick={handleLockBatch}
                 >
-                  Lock Batch Escrow
+                  {locking ? "Locking escrow…" : "Lock Batch Escrow"}
                 </button>
               </div>
             </div>
           </div>
         ) : null}
+        {lockError ? (
+          <p className="error-text" role="alert">
+            {lockError}
+          </p>
+        ) : null}
       </section>
+
+      {lockedBatch ? (
+        <section className="card" aria-labelledby="escrow-heading">
+          <h2 id="escrow-heading" style={{ marginTop: 0, fontSize: 18 }}>
+            4. Trustless Work Escrow, Merkle Commitment &amp; Private Claim Links
+          </h2>
+          <div className="row" style={{ justifyContent: "space-between" }}>
+            <div>
+              <p style={{ margin: "4px 0" }}>
+                <strong>Batch:</strong> <span className="mono">{lockedBatch.batchId}</span>
+              </p>
+              <p style={{ margin: "4px 0" }}>
+                <strong>Escrow:</strong> {lockedBatch.escrow.status} ·{" "}
+                <span className="mono">{lockedBatch.escrow.contractId}</span>
+              </p>
+              <p style={{ margin: "4px 0" }}>
+                <strong>Funded total:</strong> {lockedBatch.totalUsdc} USDC{" "}
+                <span className="mono">({lockedBatch.totalUsdcStroops} stroops)</span>
+              </p>
+              <p style={{ margin: "4px 0" }}>
+                <strong>Merkle Root:</strong>{" "}
+                <span className="mono">{lockedBatch.merkleRootHex}</span>
+              </p>
+              <p className="muted" style={{ margin: "4px 0" }}>
+                On-chain commitment contains only batch ID, Merkle root, escrow linkage, and total amount —
+                no individual salaries, recipient labels, or claim secrets.
+              </p>
+            </div>
+            <div>
+              <span className="badge badge-ok" role="status">
+                Escrow funded &amp; root committed
+              </span>
+            </div>
+          </div>
+          <div className="row" style={{ marginTop: 10 }}>
+            <a href={lockedBatch.escrow.explorerUrl} target="_blank" rel="noreferrer">
+              View escrow funding on Stellar Explorer
+            </a>
+            <a href={lockedBatch.verifier.explorerUrl} target="_blank" rel="noreferrer">
+              View Merkle root commitment on Stellar Explorer
+            </a>
+          </div>
+          <h3 style={{ fontSize: 15, marginBottom: 8 }}>Private Claim Links</h3>
+          <div className="table-wrap">
+            <table aria-label="Private claim links">
+              <thead>
+                <tr>
+                  <th>Invoice ID</th>
+                  <th>Recipient</th>
+                  <th>USDC</th>
+                  <th>Claim link</th>
+                  <th>Copy</th>
+                </tr>
+              </thead>
+              <tbody>
+                {lockedBatch.claims.map((claim) => (
+                  <tr key={claim.invoiceId}>
+                    <td className="mono">{claim.invoiceId}</td>
+                    <td>{claim.recipientLabel}</td>
+                    <td>{claim.amountUsdc}</td>
+                    <td>
+                      <input
+                        aria-label={`Claim link for ${claim.invoiceId}`}
+                        readOnly
+                        value={claim.claimLink}
+                        style={{
+                          width: 360,
+                          background: "#0b1020",
+                          color: "#e8ecf8",
+                          border: "1px solid #33426b",
+                          borderRadius: 6,
+                          padding: "4px 6px",
+                        }}
+                      />
+                    </td>
+                    <td>
+                      <button
+                        className="btn btn-secondary"
+                        onClick={() => handleCopyClaimLink(claim.invoiceId, claim.claimLink)}
+                      >
+                        {copiedInvoice === claim.invoiceId ? "Copied" : "Copy"}
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      ) : null}
     </main>
   );
 }

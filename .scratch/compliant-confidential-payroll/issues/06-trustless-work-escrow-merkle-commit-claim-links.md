@@ -4,7 +4,7 @@
 
 **Blocked by:** `03: Live Reflector Oracle FX Pricing & 100% Solvency Verification`, `05: ZK Payroll Verifier Soroban Contract & Cross-Runtime Proof Seam`
 
-**Status:** ready-for-agent
+**Status:** done
 
 **Labels:** enhancement, ready-for-agent
 
@@ -14,9 +14,9 @@ covering the problem, fix, evidence, verification command, and residual risks.
 
 ## Acceptance Criteria
 
-- [ ] Clicking "Lock Batch Escrow" builds private Poseidon leaves (`Poseidon(secret, amount_usdc, kyc_verified_flag, batch_id)`) and computes the batch `merkleRoot` using the `ZK Compliance SDK`, gating execution on zero unresolved `error` anomalies, `kycVerified === true` for every leaf, and a passing 100% Solvency / Reserve Check.
-- [ ] Integrates `@trustless-work/escrow` (React SDK / REST API on Stellar Testnet behind a swappable escrow adapter) to execute Deploy Escrow and Fund Escrow for the exact total batch USDC amount in `Stroops`.
-- [ ] Publishes only the `merkleRoot` and non-sensitive batch/escrow linkage to the `ZK Payroll Verifier Contract` (behind a swappable Soroban RPC adapter); individual salaries, recipient labels, and secrets never touch on-chain payloads or storage.
-- [ ] Generates a unique off-chain `Private Claim Link` for each approved contractor encoding their private claim credential (secret, `amountUsdc`, `batchId`, and Merkle inclusion data), with one-click copy and batch status visibility in the Employer Dashboard.
-- [ ] Displays the Stellar Explorer transaction link for the locked escrow and Merkle commitment.
-- [ ] Verified through the Application Workflow Seam (HTTP + browser tests with stubbed Trustless Work and Soroban RPC adapters) asserting exact batch funding total, zero on-chain salary/identity leakage, and valid claim link generation.
+- [x] Clicking "Lock Batch Escrow" builds private Poseidon leaves (`Poseidon(secret, amount_usdc, kyc_verified_flag, batch_id)`) and computes the batch `merkleRoot` using the `ZK Compliance SDK`, gating execution on zero unresolved `error` anomalies, `kycVerified === true` for every leaf, and a passing 100% Solvency / Reserve Check.
+- [x] Integrates `@trustless-work/escrow` (React SDK / REST API on Stellar Testnet behind a swappable escrow adapter) to execute Deploy Escrow and Fund Escrow for the exact total batch USDC amount in `Stroops`.
+- [x] Publishes only the `merkleRoot` and non-sensitive batch/escrow linkage to the `ZK Payroll Verifier Contract` (behind a swappable Soroban RPC adapter); individual salaries, recipient labels, and secrets never touch on-chain payloads or storage.
+- [x] Generates a unique off-chain `Private Claim Link` for each approved contractor encoding their private claim credential (secret, `amountUsdc`, `batchId`, and Merkle inclusion data), with one-click copy and batch status visibility in the Employer Dashboard.
+- [x] Displays the Stellar Explorer transaction link for the locked escrow and Merkle commitment.
+- [x] Verified through the Application Workflow Seam (HTTP + browser tests with stubbed Trustless Work and Soroban RPC adapters) asserting exact batch funding total, zero on-chain salary/identity leakage, and valid claim link generation.

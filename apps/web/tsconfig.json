@@ -4,8 +4,7 @@
     "jsx": "preserve",
     "plugins": [{ "name": "next" }],
     "paths": {
-      "@/*": ["./*"],
-      "@payroll/zk-compliance": ["../../packages/zk-compliance/src/index.ts"]
+      "@/*": ["./*"]
     },
     "allowJs": true,
     "incremental": true

@@ -1,3 +1,4 @@
+/// <reference path="./snarkjs.d.ts" />
 import { groth16 } from "snarkjs";
 import { z } from "zod";
 import { encodeClaimCredential, parseClaimCredential } from "./claim";
