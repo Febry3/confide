@@ -1,0 +1,37 @@
+# Dependencies
+node_modules/
+.pnpm-store/
+
+# Build outputs
+.next/
+out/
+dist/
+build/
+target/
+*.wasm
+
+# Environment & Secrets (NEVER commit)
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*secret*
+!docs/**
+!.scratch/**
+
+# ZK trusted setup large binaries (keep small verifying keys only when explicitly needed)
+*.ptau
+*.zkey
+
+# Test & Playwright run artifacts
+playwright-report/
+test-results/
+blob-report/
+e2e/.auth/
+
+# OS & Editor
+.DS_Store
+.vscode/
+.idea/
+*.log
