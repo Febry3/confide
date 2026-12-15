@@ -11,6 +11,9 @@ target/
 *.wasm
 
 # Environment & Secrets (NEVER commit)
+env.ini
+*.local.ini
+!env.example.ini
 .env
 .env.*
 !.env.example

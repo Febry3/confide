@@ -20,7 +20,13 @@ Before running planning, specification, ticketing, triage, or implementation ski
 - **Commit periodically at verified milestones:** Make small, atomic commits after completing each ticket, vertical slice, or green verification checkpoint—do not accumulate multiple unrelated changes into a single commit.
 - **Verify before committing:** Ensure typechecking (`tsc --noEmit`), linting, and relevant tests pass before creating a commit.
 - **Use clear Conventional Commits:** Format commit subjects as `<type>(<scope>): <concise summary>` (e.g., `feat(audit): ...`, `feat(zk): ...`, `test(e2e): ...`, `docs: ...`).
-- **Protect secrets & artifacts:** Never commit `.env` secrets, private keys, claim secrets, or temporary run artifacts.
+- **Protect secrets & artifacts:** Never commit `env.ini`, `.env` secrets, private keys, claim secrets, or temporary run artifacts.
+
+## Environment Configuration (`.ini` Format)
+
+- **Sectioned `.ini` storage:** Store local configuration in `env.ini` (gitignored) grouped into logical sections (`[app]`, `[ai]`, `[stellar]`, `[reflector]`, `[trustless_work]`, `[passkey]`, `[zk]`), and keep `env.example.ini` committed and up to date with every required key and placeholder.
+- **Typed single loader:** Parse `env.ini` through a single Zod-validated configuration module (allowing `process.env` overrides for CI/hosting environments) instead of reading raw `process.env` throughout feature code.
+- **No leaked secrets:** Never commit `env.ini`, `*.local.ini`, API keys, Stellar secret keys, or contractor claim secrets.
 
 ## TypeScript Best Practices
 
