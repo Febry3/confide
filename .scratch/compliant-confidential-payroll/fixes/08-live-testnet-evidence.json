@@ -1,0 +1,28 @@
+{
+  "network": "testnet",
+  "passphrase": "Test SDF Network ; September 2015",
+  "verifierContractId": "CDXJPJ2YHBQYMZ4XTMJOYVSCYQ47B6ZIJRM3C3WUG7U2C5CMDXB5DR6S",
+  "escrowHookContractId": "CBLSUXIJHAKXNOPI6ZS6O7A6UG6PTHBZMZZSB7FEX43Z56NZDB4B5WUK",
+  "employerAddress": "GAUMBZ3YTWVCDH37KBZIULVXJAJRNKCUQCC5TC4HUFZ4NNG2QXGASDP6",
+  "batchId": "batch-live-1797347626247",
+  "merkleRootHex": "1ab67f1142f045ac9f6e6b1027a97b1c9ff08e595fbc01a28465d474cba6a719",
+  "totalStroops": "36435000000",
+  "recipientAddress": "CB3XO53XO53XO53XO53XO53XO53XO53XO53XO53XO53XO53XO53XOJMC",
+  "amountUsdcStroops": "12600000000",
+  "nullifierHash": "7635096827632150443096512145278905704860637505079747597757793349978293258984",
+  "commitTxHash": "deb0d107bf1039570e48481f8a201b45a8042d25f736d2596d75a032b040fd42",
+  "commitExplorerUrl": "https://stellar.expert/explorer/testnet/tx/deb0d107bf1039570e48481f8a201b45a8042d25f736d2596d75a032b040fd42",
+  "claimTxHash": "3d7d6b290658b45780e3fe645106f09b743ea1fca145ca0719b08a170d9ee65d",
+  "claimExplorerUrl": "https://stellar.expert/explorer/testnet/tx/3d7d6b290658b45780e3fe645106f09b743ea1fca145ca0719b08a170d9ee65d",
+  "nullifierUsed": true,
+  "releaseCount": 2,
+  "reflectorQuote": {
+    "oracle": "CAVLP5DH2GJPZMVO7IJY4CVOD5MWEFTJFVPD2YY2FQXOQHRGHK4D6HLP",
+    "asset": "CAWH4XMRQL7AJZCXEJVRHHMT6Y7ZPFCQCSKLIFJL3AVIQNC5TSVWKQOR",
+    "base": "USD",
+    "decimals": 14,
+    "priceRaw": "45333085158",
+    "priceUsd": "0.00045333085158",
+    "timestamp": 1797347400
+  }
+}

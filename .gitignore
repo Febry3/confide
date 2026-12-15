@@ -6,6 +6,8 @@ node_modules/
 .data/
 
 # Build outputs
+apps/web/next-env.d.ts
+*.tsbuildinfo
 .next/
 out/
 dist/

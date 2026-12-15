@@ -4,7 +4,7 @@ Record significant architectural, cryptographic, protocol, or integration decisi
 
 ## Index
 
-*(No ADRs recorded yet.)*
+- [0001 — Poseidon Nullifier Derivation and Groth16 Public-Input Address Binding](0001-poseidon-nullifier-and-address-binding.md)
 
 ## Template
 

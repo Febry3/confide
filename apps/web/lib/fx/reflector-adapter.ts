@@ -1,4 +1,4 @@
-import { Contract, TransactionBuilder, BASE_FEE, rpc, scValToNative, xdr } from "@stellar/stellar-sdk";
+import { Address, Contract, TransactionBuilder, BASE_FEE, rpc, scValToNative, xdr } from "@stellar/stellar-sdk";
 import { getConfig } from "../config";
 
 export type OracleQuote = {
@@ -51,6 +51,9 @@ export const stubReflectorAdapter: ReflectorOracleAdapter = {
 };
 
 function buildAssetScVal(currency: string): xdr.ScVal {
+  if (/^C[A-Z2-7]{55}$/.test(currency)) {
+    return xdr.ScVal.scvVec([xdr.ScVal.scvSymbol("Stellar"), new Address(currency).toScVal()]);
+  }
   return xdr.ScVal.scvVec([
     xdr.ScVal.scvSymbol("Other"),
     xdr.ScVal.scvString(currency.toUpperCase()),
