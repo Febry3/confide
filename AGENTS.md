@@ -25,6 +25,7 @@ Before running planning, specification, ticketing, triage, or implementation ski
 ## Environment Configuration (`.ini` Format)
 
 - **Sectioned `.ini` storage:** Store local configuration in `env.ini` (gitignored) grouped into logical sections (`[app]`, `[ai]`, `[stellar]`, `[reflector]`, `[trustless_work]`, `[passkey]`, `[zk]`), and keep `env.example.ini` committed and up to date with every required key and placeholder.
+- **Auto-generate local secrets per ticket:** Whenever a ticket requires locally generatable secrets (e.g., symmetric app/claim signing keys, local salts, ZK trusted-setup entropy, or Stellar Testnet deployer/employer keypairs via `stellar keys generate`), generate them automatically into the gitignored `env.ini` (never hardcode or commit them). Only ask the user for third-party API keys that require external accounts (such as `openai_api_key`, `trustless_work.api_key`, or `launchtube_jwt`).
 - **Typed single loader:** Parse `env.ini` through a single Zod-validated configuration module (allowing `process.env` overrides for CI/hosting environments) instead of reading raw `process.env` throughout feature code.
 - **No leaked secrets:** Never commit `env.ini`, `*.local.ini`, API keys, Stellar secret keys, or contractor claim secrets.
 
