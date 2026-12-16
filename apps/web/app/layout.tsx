@@ -1,26 +1,23 @@
 import type { ReactNode } from "react";
 import type { Metadata } from "next";
+import SiteHeader from "@/components/SiteHeader";
+import SiteFooter from "@/components/SiteFooter";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Confidential B2B Payroll & Vendor Escrow",
+  title: "Confide — Confidential Payroll & Vendor Escrow on Stellar",
   description:
-    "Compliant confidential payroll and vendor escrow on Stellar Testnet with ZK compliance proofs.",
+    "Compliant confidential payroll and vendor escrow on Stellar Testnet with Groth16 ZK compliance proofs on Soroban.",
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="en">
-      <body
-        style={{
-          margin: 0,
-          fontFamily:
-            "ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, sans-serif",
-          background: "#0b1020",
-          color: "#e8ecf8",
-        }}
-      >
+      <body>
+        <div className="site-backdrop" aria-hidden="true" />
+        <SiteHeader />
         {children}
+        <SiteFooter />
       </body>
     </html>
   );

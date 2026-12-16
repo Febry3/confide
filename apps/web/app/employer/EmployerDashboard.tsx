@@ -13,7 +13,10 @@ import type { BatchLockResponse } from "@/lib/batches/schema";
 type RowState = AuditedPayoutItem & { rowKey: string };
 
 function withKeys(items: AuditedPayoutItem[]): RowState[] {
-  return items.map((item, index) => ({ ...item, rowKey: `${item.id}-${index}-${Math.random().toString(36).slice(2, 7)}` }));
+  return items.map((item, index) => ({
+    ...item,
+    rowKey: `${item.id}-${index}-${Math.random().toString(36).slice(2, 7)}`,
+  }));
 }
 
 export default function EmployerDashboard() {
@@ -179,10 +182,7 @@ export default function EmployerDashboard() {
 
   function recompute(nextRows: RowState[]) {
     invalidateApproval();
-    const validated = validateAuditItems(
-      toExtractedPayload(nextRows),
-      { policyCapUsd },
-    );
+    const validated = validateAuditItems(toExtractedPayload(nextRows), { policyCapUsd });
     setRows(
       validated.map((item, index) => ({
         ...item,
@@ -251,55 +251,112 @@ export default function EmployerDashboard() {
   function handleAmountChange(rowKey: string, value: string) {
     const amount = Number(value);
     if (!Number.isFinite(amount) || amount <= 0) return;
-    recompute(
-      rows.map((row) => (row.rowKey === rowKey ? { ...row, localAmount: amount } : row)),
-    );
+    recompute(rows.map((row) => (row.rowKey === rowKey ? { ...row, localAmount: amount } : row)));
   }
 
   function handleTaxIdChange(rowKey: string, value: string) {
-    recompute(
-      rows.map((row) => (row.rowKey === rowKey ? { ...row, taxId: value } : row)),
-    );
+    recompute(rows.map((row) => (row.rowKey === rowKey ? { ...row, taxId: value } : row)));
   }
 
   function handleToggleKyc(rowKey: string) {
     recompute(
-      rows.map((row) =>
-        row.rowKey === rowKey ? { ...row, kycVerified: !row.kycVerified } : row,
-      ),
+      rows.map((row) => (row.rowKey === rowKey ? { ...row, kycVerified: !row.kycVerified } : row)),
     );
   }
+
+  const maxQuoteAmount = useMemo(() => {
+    if (!fx || fx.quotes.length === 0) return 1;
+    return Math.max(...fx.quotes.map((quote) => Number(quote.amountUsdc) || 0), 1);
+  }, [fx]);
+
+  const escrowState = lockedBatch
+    ? "Funded"
+    : approved
+      ? "Approved"
+      : counts.hasBlockingErrors && rows.length > 0
+        ? "Blocked"
+        : "Draft";
 
   return (
     <main
       data-ready={hydrated ? "true" : "false"}
-      style={{ maxWidth: 1320, margin: "0 auto", padding: "32px 24px 80px" }}
+      className="dashboard-shell"
     >
-      <header style={{ marginBottom: 24 }}>
-        <p className="muted" style={{ margin: 0, letterSpacing: "0.08em", textTransform: "uppercase" }}>
-          Employer Workspace · Stellar Testnet
-        </p>
-        <h1 style={{ margin: "6px 0" }}>Confidential Payroll &amp; Vendor Escrow</h1>
-        <p className="muted" style={{ margin: 0 }}>
-          Upload a payroll CSV or vendor invoice PDF/image. The AI auditor is strictly read-only
-          and deterministic server checks gate approval.
-        </p>
-      </header>
+      <div className="dashboard-top">
+        <div>
+          <p className="eyebrow">Employer workspace · Stellar Testnet</p>
+          <h1 className="dashboard-title">Confidential Payroll &amp; Vendor Escrow</h1>
+          <p className="dashboard-sub">
+            Upload a payroll CSV or vendor invoice PDF/image. The AI auditor is strictly read-only and
+            deterministic checks gate approval, FX pricing and on-chain commitment.
+          </p>
+        </div>
+        <div className="dashboard-chips">
+          <span className="chip">Read-only AI</span>
+          <span className="chip">Groth16 · BN254</span>
+          <span className="chip chip-accent">100% solvency gate</span>
+        </div>
+      </div>
 
-      <section className="card" aria-labelledby="upload-heading">
-        <h2 id="upload-heading" style={{ marginTop: 0, fontSize: 18 }}>
-          1. Intake &amp; AI Audit
-        </h2>
-        <div className="row">
-          <label htmlFor="audit-file">Payroll CSV or vendor invoice (PDF/PNG/JPEG)</label>
+      <section className="metric-grid" aria-label="Workflow summary">
+        <div className="metric-card">
+          <span className="metric-label">Payroll rows</span>
+          <span className="metric-value">{rows.length}</span>
+          <span className="metric-sub">{files[0]?.name ?? "No file selected"}</span>
+        </div>
+        <div className="metric-card">
+          <span className="metric-label">Unresolved errors</span>
+          <span className="metric-value" style={{ color: counts.errors > 0 ? "var(--red)" : "var(--emerald)" }}>
+            {counts.errors}
+          </span>
+          <span className="metric-sub">{counts.warnings} warning(s) in batch</span>
+        </div>
+        <div className="metric-card">
+          <span className="metric-label">Oracle quotes</span>
+          <span className="metric-value">{fx ? `${fx.quotes.length}/${rows.length}` : "—"}</span>
+          <span className="metric-sub">{fx ? (fx.valid ? "Fresh & solvent" : "Needs review") : "Awaiting FX fetch"}</span>
+        </div>
+        <div className="metric-card">
+          <span className="metric-label">Escrow state</span>
+          <span className="metric-value metric-value-small">{escrowState}</span>
+          <span className="metric-sub">{lockedBatch ? lockedBatch.batchId : "Not yet committed"}</span>
+        </div>
+      </section>
+
+      <section className="card step-card" aria-labelledby="upload-heading">
+        <div className="section-head">
+          <div className="section-head-left">
+            <span className="step-index">01</span>
+            <div>
+              <h2 id="upload-heading">Intake &amp; AI Audit</h2>
+              <p className="step-desc">
+                Upload payroll CSVs or vendor invoice PDFs/PNGs. Structured extraction is followed by
+                deterministic validation.
+              </p>
+            </div>
+          </div>
+        </div>
+        <div className="upload-zone">
+          <div>
+            <label htmlFor="audit-file" className="upload-label">
+              Payroll CSV or vendor invoice (PDF/PNG/JPEG)
+              <span>multi-file · read-only AI</span>
+            </label>
+            <p className="muted" style={{ margin: "5px 0 0" }}>
+              The AI auditor never receives keys or signs transactions.
+            </p>
+          </div>
           <input
             id="audit-file"
             ref={fileInputRef}
+            className="file-input"
             type="file"
             multiple
             accept=".csv,text/csv,.pdf,application/pdf,image/png,image/jpeg"
             onChange={handleFileChange}
           />
+        </div>
+        <div className="row action-row">
           <button className="btn" onClick={handleRunAudit} disabled={loading || files.length === 0}>
             {loading ? "Auditing…" : "Run AI Audit"}
           </button>
@@ -308,29 +365,35 @@ export default function EmployerDashboard() {
           </button>
         </div>
         {files.length > 0 ? (
-          <p className="muted" style={{ marginBottom: 0 }}>
+          <p className="selected-files">
             Selected: {files.map((selected) => selected.name).join(", ")}
           </p>
         ) : null}
         {error ? (
-          <p className="error-text" role="alert" style={{ marginBottom: 0 }}>
+          <p className="error-text alert alert-error" role="alert">
             {error}
           </p>
         ) : null}
         {auditResponse ? (
-          <p className="muted" role="status" style={{ marginBottom: 0 }}>
+          <p className="muted status-line" role="status" style={{ marginTop: 12 }}>
             Extracted {auditResponse.summary.count} item(s) from {auditResponse.document.fileName} via{" "}
             {auditResponse.document.adapter}. Errors: {counts.errors} · Warnings: {counts.warnings}
           </p>
         ) : null}
       </section>
 
-      <section className="card" aria-labelledby="review-heading">
-        <div className="row" style={{ justifyContent: "space-between", marginBottom: 12 }}>
-          <h2 id="review-heading" style={{ margin: 0, fontSize: 18 }}>
-            2. Review Rows &amp; Resolve Anomalies
-          </h2>
-          <div className="row">
+      <section className="card step-card" aria-labelledby="review-heading">
+        <div className="section-head">
+          <div className="section-head-left">
+            <span className="step-index">02</span>
+            <div>
+              <h2 id="review-heading">Review Rows &amp; Resolve Anomalies</h2>
+              <p className="step-desc">
+                Blocking errors must reach zero. Warnings stay visible for explicit finance review.
+              </p>
+            </div>
+          </div>
+          <div className="toolbar-badges">
             <span className="badge badge-error" aria-label="Unresolved errors">
               {counts.errors} error(s)
             </span>
@@ -338,7 +401,7 @@ export default function EmployerDashboard() {
               {counts.warnings} warning(s)
             </span>
             <button
-              className="btn"
+              className="btn btn-accent"
               disabled={approveDisabled}
               onClick={() => {
                 setApproved(true);
@@ -351,19 +414,21 @@ export default function EmployerDashboard() {
           </div>
         </div>
         {counts.hasBlockingErrors && rows.length > 0 ? (
-          <p className="error-text" role="alert">
+          <p className="error-text alert alert-error" role="alert">
             Approval is blocked while unresolved blocking errors remain.
           </p>
         ) : null}
         {approved ? (
-          <p className="ok-text" role="status">
+          <p className="ok-text alert alert-success" role="status">
             Batch approved. Ready for Reflector FX pricing.
           </p>
         ) : null}
         {rows.length === 0 ? (
-          <p className="muted">No audited rows yet. Upload a file or load the sample Q4 payroll.</p>
+          <p className="muted" style={{ marginBottom: 0 }}>
+            No audited rows yet. Upload a file or load the sample Q4 payroll.
+          </p>
         ) : (
-          <div className="table-wrap">
+          <div className="table-wrap" style={{ marginTop: 12 }}>
             <table aria-label="Audited payout rows">
               <thead>
                 <tr>
@@ -381,22 +446,24 @@ export default function EmployerDashboard() {
                 {rows.map((row) => (
                   <tr key={row.rowKey}>
                     <td className="mono">{row.id}</td>
-                    <td>{row.recipientLabel}</td>
-                    <td>{row.localCurrency}</td>
+                    <td className="cell-primary">{row.recipientLabel}</td>
+                    <td>
+                      <span className="currency-tag">{row.localCurrency}</span>
+                    </td>
                     <td>
                       <input
                         aria-label={`Amount for ${row.id}`}
+                        className="input input-sm"
                         type="number"
                         min="0"
                         step="0.01"
                         defaultValue={row.localAmount}
                         key={`${row.rowKey}-${row.localAmount}`}
                         onBlur={(event) => handleAmountChange(row.rowKey, event.target.value)}
-                        style={{ width: 120, background: "#0b1020", color: "#e8ecf8", border: "1px solid #33426b", borderRadius: 6, padding: "4px 6px" }}
                       />
                     </td>
                     <td>
-                      <label style={{ display: "flex", gap: 6, alignItems: "center" }}>
+                      <label className={`kyc-pill ${row.kycVerified ? "verified" : ""}`}>
                         <input
                           type="checkbox"
                           checked={row.kycVerified}
@@ -407,15 +474,17 @@ export default function EmployerDashboard() {
                       </label>
                       <input
                         aria-label={`Tax ID for ${row.id}`}
+                        className="input input-mono"
                         value={row.taxId ?? ""}
                         onChange={(event) => handleTaxIdChange(row.rowKey, event.target.value)}
                         placeholder="Tax ID"
-                        style={{ width: 140, marginTop: 4, background: "#0b1020", color: "#e8ecf8", border: "1px solid #33426b", borderRadius: 6, padding: "4px 6px" }}
                       />
                     </td>
                     <td>
-                      {row.milestone}
-                      <div className="muted">{row.dueDate ?? "No due date"}</div>
+                      <div className="cell-stack">
+                        <span>{row.milestone}</span>
+                        <span className="cell-sub">{row.dueDate ?? "No due date"}</span>
+                      </div>
                     </td>
                     <td>
                       {row.anomalies.length === 0 ? (
@@ -424,7 +493,7 @@ export default function EmployerDashboard() {
                         row.anomalies.map((anomaly, index) => (
                           <span
                             key={`${anomaly.code}-${index}`}
-                            className={`badge ${anomaly.severity === "error" ? "badge-error" : "badge-warning"}`}
+                            className={`anomaly ${anomaly.severity === "error" ? "anomaly-error" : "anomaly-warning"}`}
                             title={anomaly.message}
                           >
                             {anomaly.severity}: {anomaly.code} — {anomaly.message}
@@ -433,10 +502,10 @@ export default function EmployerDashboard() {
                       )}
                     </td>
                     <td>
-                      <div className="row" style={{ gap: 6 }}>
+                      <div className="inline-actions">
                         {(!row.kycVerified || !row.taxId) && (
                           <button
-                            className="btn btn-secondary"
+                            className="btn btn-secondary btn-small"
                             onClick={() => handleVerifyKyc(row.rowKey)}
                             aria-label={`Resolve missing KYC for ${row.id}`}
                           >
@@ -444,7 +513,7 @@ export default function EmployerDashboard() {
                           </button>
                         )}
                         <button
-                          className="btn btn-danger"
+                          className="btn btn-danger btn-small"
                           onClick={() => handleRemoveRow(row.rowKey)}
                           aria-label={`Remove ${row.id}`}
                         >
@@ -460,11 +529,18 @@ export default function EmployerDashboard() {
         )}
       </section>
 
-      <section className="card" aria-labelledby="fx-heading">
-        <div className="row" style={{ justifyContent: "space-between", marginBottom: 12 }}>
-          <h2 id="fx-heading" style={{ margin: 0, fontSize: 18 }}>
-            3. Reflector Oracle FX Pricing &amp; 100% Solvency Check
-          </h2>
+      <section className="card step-card" aria-labelledby="fx-heading">
+        <div className="section-head">
+          <div className="section-head-left">
+            <span className="step-index">03</span>
+            <div>
+              <h2 id="fx-heading">Reflector Oracle FX Pricing &amp; 100% Solvency Check</h2>
+              <p className="step-desc">
+                Price every approved row into exact USDC stroops with oracle freshness verification and a
+                hard reserve invariant before escrow locking.
+              </p>
+            </div>
+          </div>
           <button
             className="btn"
             onClick={handleFetchFxQuotes}
@@ -479,22 +555,51 @@ export default function EmployerDashboard() {
           </p>
         ) : null}
         {fxError ? (
-          <p className="error-text" role="alert">
+          <p className="error-text alert alert-error" role="alert">
             {fxError}
           </p>
         ) : null}
         {fx ? (
           <div>
             {fx.errors.length > 0 ? (
-              <div role="alert">
+              <div role="alert" className="alert alert-error">
                 {fx.errors.map((issue, index) => (
-                  <p key={`${issue.code}-${index}`} className="error-text" style={{ margin: "4px 0" }}>
+                  <p key={`${issue.code}-${index}`} style={{ margin: "4px 0" }}>
                     {issue.code}: {issue.message}
                   </p>
                 ))}
               </div>
             ) : null}
-            <div className="table-wrap">
+            <div className="fx-header-summary">
+              <div className="fx-total-card">
+                <div className="fx-total-label">Total batch USDC</div>
+                <div className="fx-total-value">
+                  {fx.totalUsdc} <span style={{ fontSize: 14, color: "var(--muted)" }}>USDC</span>
+                </div>
+                <div className="fx-total-stroops">{fx.totalUsdcStroops} stroops · integer accounting</div>
+              </div>
+              <div className="fx-solvency-card">
+                <div>
+                  <div className="fx-total-label">Solvency / reserve check</div>
+                  <div style={{ marginTop: 7 }}>
+                    {fx.valid && fx.solvency.balanced ? (
+                      <span className="badge badge-ok" role="status">
+                        100% Solvent / Reserve Check passed
+                      </span>
+                    ) : (
+                      <span className="badge badge-error" role="alert">
+                        Solvency / FX check blocked
+                      </span>
+                    )}
+                  </div>
+                </div>
+                <div className="muted" style={{ fontSize: 11 }}>
+                  Oracle: {fx.oracle.adapter} · max age {fx.oracle.maxAgeSeconds}s · fetched{" "}
+                  {new Date(fx.oracle.fetchedAt * 1000).toISOString()}
+                </div>
+              </div>
+            </div>
+            <div className="table-wrap" style={{ marginTop: 14 }}>
               <table aria-label="FX quotes">
                 <thead>
                   <tr>
@@ -511,47 +616,56 @@ export default function EmployerDashboard() {
                   {fx.quotes.map((quote) => (
                     <tr key={quote.id}>
                       <td className="mono">{quote.id}</td>
-                      <td>{quote.recipientLabel}</td>
+                      <td className="cell-primary">{quote.recipientLabel}</td>
                       <td>
                         {quote.localAmount} {quote.localCurrency}
                       </td>
-                      <td>{quote.rate}</td>
-                      <td>{quote.amountUsdc}</td>
+                      <td className="mono">{quote.rate}</td>
+                      <td className="cell-primary">{quote.amountUsdc}</td>
                       <td className="mono">{quote.amountUsdcStroops}</td>
                       <td>
-                        {new Date(quote.timestamp * 1000).toISOString()}
-                        {quote.stale ? (
-                          <span className="badge badge-error">stale ({quote.ageSeconds}s)</span>
-                        ) : (
-                          <span className="badge badge-ok">fresh ({quote.ageSeconds}s)</span>
-                        )}
+                        <div className="cell-stack">
+                          <span>{new Date(quote.timestamp * 1000).toISOString()}</span>
+                          {quote.stale ? (
+                            <span className="badge badge-error">stale ({quote.ageSeconds}s)</span>
+                          ) : (
+                            <span className="badge badge-ok">fresh ({quote.ageSeconds}s)</span>
+                          )}
+                        </div>
                       </td>
                     </tr>
                   ))}
                 </tbody>
               </table>
             </div>
-            <div className="row" style={{ marginTop: 14, justifyContent: "space-between" }}>
-              <div>
-                <strong>Total batch USDC:</strong> {fx.totalUsdc} USDC{" "}
-                <span className="mono">({fx.totalUsdcStroops} stroops)</span>
-                <div className="muted">
-                  Oracle: {fx.oracle.adapter} · max age {fx.oracle.maxAgeSeconds}s · fetched{" "}
-                  {new Date(fx.oracle.fetchedAt * 1000).toISOString()}
-                </div>
+            {fx.quotes.length > 0 ? (
+              <div className="bar-chart" aria-label="USDC payout distribution">
+                {fx.quotes.map((quote) => (
+                  <div className="bar-row" key={`bar-${quote.id}`}>
+                    <span className="bar-label">{quote.id}</span>
+                    <div className="bar-track">
+                      <div
+                        className="bar-fill"
+                        style={{
+                          width: `${Math.max(
+                            8,
+                            Math.round(((Number(quote.amountUsdc) || 0) / maxQuoteAmount) * 100),
+                          )}%`,
+                        }}
+                      />
+                    </div>
+                    <span className="bar-value">{quote.amountUsdc} USDC</span>
+                  </div>
+                ))}
               </div>
+            ) : null}
+            <div className="fx-footer-row">
+              <span className="muted">
+                Every approver leaf is priced in stroops; total must match leaf sum exactly.
+              </span>
               <div className="row">
-                {fx.valid && fx.solvency.balanced ? (
-                  <span className="badge badge-ok" role="status">
-                    100% Solvent / Reserve Check passed
-                  </span>
-                ) : (
-                  <span className="badge badge-error" role="alert">
-                    Solvency / FX check blocked
-                  </span>
-                )}
                 <button
-                  className="btn"
+                  className="btn btn-accent"
                   disabled={!fx.valid || !fx.solvency.balanced || locking}
                   onClick={handleLockBatch}
                 >
@@ -562,54 +676,67 @@ export default function EmployerDashboard() {
           </div>
         ) : null}
         {lockError ? (
-          <p className="error-text" role="alert">
+          <p className="error-text alert alert-error" role="alert">
             {lockError}
           </p>
         ) : null}
       </section>
 
       {lockedBatch ? (
-        <section className="card" aria-labelledby="escrow-heading">
-          <h2 id="escrow-heading" style={{ marginTop: 0, fontSize: 18 }}>
-            4. Trustless Work Escrow, Merkle Commitment &amp; Private Claim Links
-          </h2>
-          <div className="row" style={{ justifyContent: "space-between" }}>
-            <div>
-              <p style={{ margin: "4px 0" }}>
-                <strong>Batch:</strong> <span className="mono">{lockedBatch.batchId}</span>
-              </p>
-              <p style={{ margin: "4px 0" }}>
-                <strong>Escrow:</strong> {lockedBatch.escrow.status} ·{" "}
-                <span className="mono">{lockedBatch.escrow.contractId}</span>
-              </p>
-              <p style={{ margin: "4px 0" }}>
-                <strong>Funded total:</strong> {lockedBatch.totalUsdc} USDC{" "}
-                <span className="mono">({lockedBatch.totalUsdcStroops} stroops)</span>
-              </p>
-              <p style={{ margin: "4px 0" }}>
-                <strong>Merkle Root:</strong>{" "}
-                <span className="mono">{lockedBatch.merkleRootHex}</span>
-              </p>
-              <p className="muted" style={{ margin: "4px 0" }}>
-                On-chain commitment contains only batch ID, Merkle root, escrow linkage, and total amount —
-                no individual salaries, recipient labels, or claim secrets.
-              </p>
+        <section className="card step-card" aria-labelledby="escrow-heading">
+          <div className="section-head">
+            <div className="section-head-left">
+              <span className="step-index">04</span>
+              <div>
+                <h2 id="escrow-heading">
+                  Trustless Work Escrow, Merkle Commitment &amp; Private Claim Links
+                </h2>
+                <p className="step-desc">
+                  Only non-sensitive batch metadata reaches the chain. Each contractor gets an off-chain
+                  private claim link.
+                </p>
+              </div>
             </div>
-            <div>
-              <span className="badge badge-ok" role="status">
-                Escrow funded &amp; root committed
-              </span>
+            <span className="badge badge-ok" role="status">
+              Escrow funded &amp; root committed
+            </span>
+          </div>
+          <div className="batch-summary-grid">
+            <div className="batch-field">
+              <div className="batch-field-label">Batch ID</div>
+              <div className="batch-field-value mono">{lockedBatch.batchId}</div>
+            </div>
+            <div className="batch-field">
+              <div className="batch-field-label">Escrow · {lockedBatch.escrow.status}</div>
+              <div className="batch-field-value mono">{lockedBatch.escrow.contractId}</div>
+            </div>
+            <div className="batch-field">
+              <div className="batch-field-label">Funded total</div>
+              <div className="batch-field-value">
+                Funded total: {lockedBatch.totalUsdc} USDC{" "}
+                <span className="mono" style={{ color: "var(--muted-2)" }}>
+                  ({lockedBatch.totalUsdcStroops} stroops)
+                </span>
+              </div>
+            </div>
+            <div className="batch-field">
+              <div className="batch-field-label">Merkle Root</div>
+              <div className="batch-field-value mono">{lockedBatch.merkleRootHex}</div>
             </div>
           </div>
-          <div className="row" style={{ marginTop: 10 }}>
+          <p className="muted" style={{ margin: "4px 0 0" }}>
+            On-chain commitment contains only batch ID, Merkle root, escrow linkage, and total amount — no
+            individual salaries, recipient labels, or claim secrets.
+          </p>
+          <div className="explorer-links">
             <a href={lockedBatch.escrow.explorerUrl} target="_blank" rel="noreferrer">
-              View escrow funding on Stellar Explorer
+              View escrow funding on Stellar Explorer ↗
             </a>
             <a href={lockedBatch.verifier.explorerUrl} target="_blank" rel="noreferrer">
-              View Merkle root commitment on Stellar Explorer
+              View Merkle root commitment on Stellar Explorer ↗
             </a>
           </div>
-          <h3 style={{ fontSize: 15, marginBottom: 8 }}>Private Claim Links</h3>
+          <h3 style={{ fontSize: 13, margin: "0 0 8px", color: "var(--muted)" }}>Private Claim Links</h3>
           <div className="table-wrap">
             <table aria-label="Private claim links">
               <thead>
@@ -625,26 +752,20 @@ export default function EmployerDashboard() {
                 {lockedBatch.claims.map((claim) => (
                   <tr key={claim.invoiceId}>
                     <td className="mono">{claim.invoiceId}</td>
-                    <td>{claim.recipientLabel}</td>
+                    <td className="cell-primary">{claim.recipientLabel}</td>
                     <td>{claim.amountUsdc}</td>
                     <td>
                       <input
                         aria-label={`Claim link for ${claim.invoiceId}`}
+                        className="input input-mono"
                         readOnly
                         value={claim.claimLink}
-                        style={{
-                          width: 360,
-                          background: "#0b1020",
-                          color: "#e8ecf8",
-                          border: "1px solid #33426b",
-                          borderRadius: 6,
-                          padding: "4px 6px",
-                        }}
+                        style={{ minWidth: 300 }}
                       />
                     </td>
                     <td>
                       <button
-                        className="btn btn-secondary"
+                        className="btn btn-secondary btn-small"
                         onClick={() => handleCopyClaimLink(claim.invoiceId, claim.claimLink)}
                       >
                         {copiedInvoice === claim.invoiceId ? "Copied" : "Copy"}
