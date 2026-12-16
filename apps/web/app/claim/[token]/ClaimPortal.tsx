@@ -13,8 +13,15 @@ import type { ClaimSubmitResponse } from "@/lib/claims/schema";
 import { getPasskeyAdapter } from "@/lib/claim/passkey-adapter";
 import type { PasskeyWallet } from "@/lib/claim/passkey-adapter";
 import { formatStroops } from "@/lib/fx/math";
+import { ui } from "@/lib/ui";
 
 type ClaimStage = "idle" | "proving" | "submitting" | "claimed" | "already_claimed" | "error";
+
+const stepPillBase =
+  "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1.5 font-mono text-[9.5px] uppercase tracking-[0.05em]";
+const stepPillIdle = `${stepPillBase} border-white/[0.08] bg-white/[0.025] text-dim`;
+const stepPillActive = `${stepPillBase} border-white/15 bg-white/5 text-ink`;
+const stepPillDone = `${stepPillBase} border-acid/25 bg-acid/[0.07] text-acid`;
 
 export default function ClaimPortal({ token }: { token: string }) {
   const [hydrated, setHydrated] = useState(false);
@@ -228,46 +235,60 @@ export default function ClaimPortal({ token }: { token: string }) {
     !alreadySpent &&
     stage !== "claimed";
 
-  const stepSummaryState = tokenError
-    ? "idle"
+  const stepSummaryClass = tokenError
+    ? stepPillIdle
     : batch
-      ? "done"
-      : "active";
-  const stepPasskeyState = wallet ? "done" : credential && batch ? "active" : "idle";
-  const stepProofState =
-    stage === "claimed" ? "done" : stage === "proving" || stage === "submitting" ? "active" : "idle";
+      ? stepPillDone
+      : stepPillActive;
+  const stepPasskeyClass = wallet
+    ? stepPillDone
+    : credential && batch
+      ? stepPillActive
+      : stepPillIdle;
+  const stepProofClass =
+    stage === "claimed"
+      ? stepPillDone
+      : stage === "proving" || stage === "submitting"
+        ? stepPillActive
+        : stepPillIdle;
 
   return (
-    <main data-ready={hydrated ? "true" : "false"} className="claim-shell">
-      <div className="claim-top">
+    <main
+      data-ready={hydrated ? "true" : "false"}
+      className="mx-auto max-w-[1040px] px-4 pb-14 pt-[34px] sm:px-7"
+    >
+      <div className="flex flex-wrap items-end justify-between gap-[18px] pb-[26px] pt-2.5">
         <div>
-          <p className="eyebrow">Contractor claim portal · Stellar Testnet</p>
-          <h1 className="dashboard-title">Private ZK Payout Claim</h1>
-          <p className="dashboard-sub">
+          <p className={ui.eyebrow}>Contractor claim portal · Stellar Testnet</p>
+          <h1 className="mb-2 mt-2 text-[clamp(28px,3.6vw,42px)] font-[620] leading-[1.02] tracking-[-0.05em]">
+            Private ZK Payout Claim
+          </h1>
+          <p className="m-0 max-w-[620px] text-[13.5px] text-muted">
             No Freighter or seed phrase required. Your claim secret stays in this browser and never
             touches a server or the chain.
           </p>
-          <div className="claim-progress" aria-label="Claim progress">
-            <span className={`claim-step-pill ${stepSummaryState}`}>01 Claim summary</span>
-            <span className={`claim-step-pill ${stepPasskeyState}`}>02 Passkey wallet</span>
-            <span className={`claim-step-pill ${stepProofState}`}>03 ZK proof &amp; payout</span>
+          <div className="mt-5 flex flex-wrap gap-2" aria-label="Claim progress">
+            <span className={stepSummaryClass}>01 Claim summary</span>
+            <span className={stepPasskeyClass}>02 Passkey wallet</span>
+            <span className={stepProofClass}>03 ZK proof &amp; payout</span>
           </div>
         </div>
-        <div className="dashboard-chips">
-          <span className="chip">Groth16 · BN254</span>
-          <span className="chip">Client-side proving</span>
-          <span className="chip chip-accent">Nullifier anti-replay</span>
+        <div className="flex flex-wrap justify-end gap-[7px]">
+          <span className={ui.chip}>Groth16 · BN254</span>
+          <span className={ui.chip}>Client-side proving</span>
+          <span className={ui.chipAccent}>Nullifier anti-replay</span>
         </div>
       </div>
 
       {tokenError ? (
-        <section className="card claim-error-card" role="alert">
-          <p className="eyebrow" style={{ color: "var(--red)" }}>
-            Invalid credential
-          </p>
-          <h2 style={{ margin: "8px 0 8px", fontSize: 22 }}>Invalid Claim Link</h2>
-          <p className="error-text">Invalid claim link: {tokenError}</p>
-          <p className="muted" style={{ marginBottom: 0 }}>
+        <section
+          className={`${ui.card} !border-red-glow/30 bg-[linear-gradient(180deg,rgba(255,107,122,0.07),transparent_55%),#0e1014]`}
+          role="alert"
+        >
+          <p className={`${ui.eyebrow} !text-red-glow`}>Invalid credential</p>
+          <h2 className="mb-2 mt-2 text-[22px] font-semibold tracking-[-0.03em]">Invalid Claim Link</h2>
+          <p className="text-[13px] text-red-200">Invalid claim link: {tokenError}</p>
+          <p className={`${ui.muted} mb-0`}>
             Ask your employer for a fresh private claim link. Claim links cannot be recovered from the
             chain.
           </p>
@@ -275,91 +296,115 @@ export default function ClaimPortal({ token }: { token: string }) {
       ) : null}
 
       {credential ? (
-        <section className="card step-card" aria-labelledby="claim-summary-heading">
-          <div className="section-head">
-            <div className="section-head-left">
-              <span className="step-index">01</span>
+        <section className={ui.card} aria-labelledby="claim-summary-heading">
+          <div className={ui.sectionHead}>
+            <div className={ui.sectionHeadLeft}>
+              <span className={ui.stepIndex}>01</span>
               <div>
-                <h2 id="claim-summary-heading">Verified Claim Summary</h2>
-                <p className="step-desc">
+                <h2 id="claim-summary-heading" className={ui.stepTitle}>
+                  Verified Claim Summary
+                </h2>
+                <p className={ui.stepDesc}>
                   The claim credential is validated locally against the committed batch Merkle root.
                 </p>
               </div>
             </div>
             <div>
               {alreadySpent ? (
-                <span className="badge badge-error" role="status">
+                <span className={ui.badgeError} role="status">
                   Already claimed
                 </span>
               ) : batch ? (
-                <span className="badge badge-ok" role="status">
+                <span className={ui.badgeOk} role="status">
                   Committed batch verified · KYC flag = 1
                 </span>
               ) : (
-                <span className="badge badge-warning">Loading batch commitment…</span>
+                <span className={ui.badgeWarn}>Loading batch commitment…</span>
               )}
             </div>
           </div>
-          <div className="claim-hero">
-            <div className="claim-amount-block">
-              <span className="claim-amount-label">Payout amount</span>
-              <div className="claim-amount-value">{amountUsdc} USDC</div>
-              <div className="muted" style={{ marginTop: 9 }}>
+          <div className="grid items-stretch gap-[18px] lg:grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)]">
+            <div className="flex flex-col justify-center rounded-xl border border-white/[0.08] bg-[linear-gradient(135deg,rgba(200,241,105,0.09),rgba(255,255,255,0.015)_48%)] p-[18px]">
+              <span className="font-mono text-[9.5px] uppercase tracking-[0.08em] text-muted">
+                Payout amount
+              </span>
+              <div className="mt-1.5 text-[clamp(28px,4vw,40px)] font-[620] leading-none tracking-[-0.05em] tabular-nums">
+                {amountUsdc} USDC
+              </div>
+              <div className={`${ui.muted} mt-2.5`}>
                 Exact on-chain amount bound into the Groth16 proof public inputs.
               </div>
             </div>
-            <div className="claim-meta-list">
-              <div className="claim-meta-row">
-                <span className="claim-meta-key">Recipient</span>
-                <span className="claim-meta-val cell-primary">{credential.recipientLabel}</span>
+            <div className="grid gap-2.5">
+              <div className="flex items-start justify-between gap-3.5 border-b border-white/[0.08] pb-2.5 text-xs">
+                <span className="whitespace-nowrap font-mono text-[10px] uppercase tracking-[0.05em] text-dim">
+                  Recipient
+                </span>
+                <span className="min-w-0 break-all text-right font-medium text-ink">
+                  {credential.recipientLabel}
+                </span>
               </div>
-              <div className="claim-meta-row">
-                <span className="claim-meta-key">Invoice</span>
-                <span className="claim-meta-val mono">{credential.invoiceId}</span>
+              <div className="flex items-start justify-between gap-3.5 border-b border-white/[0.08] pb-2.5 text-xs">
+                <span className="whitespace-nowrap font-mono text-[10px] uppercase tracking-[0.05em] text-dim">
+                  Invoice
+                </span>
+                <span className="min-w-0 break-all text-right font-mono text-ink">
+                  {credential.invoiceId}
+                </span>
               </div>
-              <div className="claim-meta-row">
-                <span className="claim-meta-key">Batch reference:</span>
-                <span className="claim-meta-val mono">{credential.batchId}</span>
+              <div className="flex items-start justify-between gap-3.5 border-b border-white/[0.08] pb-2.5 text-xs">
+                <span className="whitespace-nowrap font-mono text-[10px] uppercase tracking-[0.05em] text-dim">
+                  Batch reference:
+                </span>
+                <span className="min-w-0 break-all text-right font-mono text-ink">
+                  {credential.batchId}
+                </span>
               </div>
-              <div className="claim-meta-row">
-                <span className="claim-meta-key">Merkle Root</span>
-                <span className="claim-meta-val mono">{credential.merkleRoot}</span>
+              <div className="flex items-start justify-between gap-3.5 text-xs">
+                <span className="whitespace-nowrap font-mono text-[10px] uppercase tracking-[0.05em] text-dim">
+                  Merkle Root
+                </span>
+                <span className="min-w-0 break-all text-right font-mono text-ink">
+                  {credential.merkleRoot}
+                </span>
               </div>
             </div>
           </div>
           {batchError ? (
-            <p className="error-text alert alert-error" role="alert">
+            <p className={`${ui.alertBase} ${ui.alertError} mt-3`} role="alert">
               {batchError}
             </p>
           ) : null}
           {batch ? (
-            <p className="muted" style={{ margin: "14px 0 0" }}>
+            <p className={`${ui.muted} mb-0 mt-3.5`}>
               Escrow funded total: {batch.totalUsdc} USDC · Verifier{" "}
-              <span className="mono">{batch.verifierContractId}</span>
+              <span className="font-mono">{batch.verifierContractId}</span>
             </p>
           ) : null}
         </section>
       ) : null}
 
       {credential && batch ? (
-        <section className="card step-card" aria-labelledby="passkey-heading">
-          <div className="section-head">
-            <div className="section-head-left">
-              <span className="step-index">02</span>
+        <section className={ui.card} aria-labelledby="passkey-heading">
+          <div className={ui.sectionHead}>
+            <div className={ui.sectionHeadLeft}>
+              <span className={ui.stepIndex}>02</span>
               <div>
-                <h2 id="passkey-heading">Passkey Smart Wallet</h2>
-                <p className="step-desc">
+                <h2 id="passkey-heading" className={ui.stepTitle}>
+                  Passkey Smart Wallet
+                </h2>
+                <p className={ui.stepDesc}>
                   Register or sign in with device biometrics via Stellar Passkey Kit to provision a fresh
                   C… smart account.
                 </p>
               </div>
             </div>
           </div>
-          <div className="passkey-box">
+          <div className="flex flex-wrap items-center justify-between gap-3.5 rounded-[11px] border border-white/[0.08] bg-white/5 p-[15px]">
             <div>
-              <div className="row">
+              <div className="flex flex-wrap items-center gap-2.5">
                 <button
-                  className="btn"
+                  className={ui.btn}
                   onClick={handlePasskey}
                   disabled={passkeyLoading || Boolean(wallet) || alreadySpent}
                 >
@@ -370,27 +415,27 @@ export default function ClaimPortal({ token }: { token: string }) {
                       : "Sign in with Passkey"}
                 </button>
                 {wallet ? (
-                  <span className="badge badge-ok" role="status">
+                  <span className={ui.badgeOk} role="status">
                     {wallet.label} provisioned
                   </span>
                 ) : (
-                  <span className="badge">WebAuthn · no seed phrase</span>
+                  <span className={ui.badge}>WebAuthn · no seed phrase</span>
                 )}
               </div>
               {wallet ? (
-                <p className="passkey-address">
+                <p className="mb-0 mt-2.5 break-all rounded-lg border border-indigo-glow/[0.22] bg-indigo-glow/[0.08] px-2.5 py-2.5 font-mono text-[11px] text-[#c9cdf6]">
                   Fresh Passkey Smart Wallet:{" "}
                   <span data-testid="passkey-wallet-address">{wallet.address}</span>
                 </p>
               ) : (
-                <p className="muted" style={{ marginBottom: 0 }}>
+                <p className={`${ui.muted} mb-0 mt-2.5`}>
                   Face ID / Touch ID / Windows Hello — no browser extension or seed backup.
                 </p>
               )}
             </div>
           </div>
           {passkeyError ? (
-            <p className="error-text alert alert-error" role="alert">
+            <p className={`${ui.alertBase} ${ui.alertError} mt-3`} role="alert">
               {passkeyError}
             </p>
           ) : null}
@@ -398,23 +443,25 @@ export default function ClaimPortal({ token }: { token: string }) {
       ) : null}
 
       {credential && batch ? (
-        <section className="card step-card" aria-labelledby="proof-heading">
-          <div className="section-head">
-            <div className="section-head-left">
-              <span className="step-index">03</span>
+        <section className={ui.card} aria-labelledby="proof-heading">
+          <div className={ui.sectionHead}>
+            <div className={ui.sectionHeadLeft}>
+              <span className={ui.stepIndex}>03</span>
               <div>
-                <h2 id="proof-heading">Generate ZK Proof &amp; Claim</h2>
-                <p className="step-desc">
+                <h2 id="proof-heading" className={ui.stepTitle}>
+                  Generate ZK Proof &amp; Claim
+                </h2>
+                <p className={ui.stepDesc}>
                   Your browser proves Merkle membership, KYC flag = 1 and nullifier derivation without
                   revealing the secret.
                 </p>
               </div>
             </div>
           </div>
-          <div className="passkey-box">
+          <div className="flex flex-wrap items-center justify-between gap-3.5 rounded-[11px] border border-white/[0.08] bg-white/5 p-[15px]">
             <div>
-              <div className="row">
-                <button className="btn btn-accent" onClick={handleGenerateProofAndClaim} disabled={!canClaim}>
+              <div className="flex flex-wrap items-center gap-2.5">
+                <button className={ui.btnAccent} onClick={handleGenerateProofAndClaim} disabled={!canClaim}>
                   {stage === "proving"
                     ? "Generating Groth16 proof locally…"
                     : stage === "submitting"
@@ -424,38 +471,48 @@ export default function ClaimPortal({ token }: { token: string }) {
                         : "Generate ZK Proof & Claim"}
                 </button>
                 {stage === "claimed" ? (
-                  <span className="badge badge-ok" role="status">
+                  <span className={ui.badgeOk} role="status">
                     Payout complete
                   </span>
                 ) : null}
                 {alreadySpent ? (
-                  <span className="badge badge-error" role="alert">
+                  <span className={ui.badgeError} role="alert">
                     Already claimed
                   </span>
                 ) : null}
               </div>
-              <p className="muted" style={{ margin: "10px 0 0" }}>
+              <p className={`${ui.muted} mb-0 mt-2.5`}>
                 Public inputs bound into the proof: merkleRoot, nullifierHash, recipientAddress, exact
                 amountUsdc.
               </p>
             </div>
           </div>
           {claimError ? (
-            <p className={alreadySpent ? "warning-text alert alert-warning" : "error-text alert alert-error"} role="alert">
+            <p
+              className={`${ui.alertBase} mt-3 ${alreadySpent ? ui.alertWarning : ui.alertError}`}
+              role="alert"
+            >
               {claimError}
             </p>
           ) : null}
           {claimResult ? (
-            <div className="payout-card">
-              <h3>Private Payout Confirmed</h3>
-              <p>
+            <div className="mt-3.5 rounded-xl border border-emerald-glow/25 bg-[linear-gradient(135deg,rgba(57,230,162,0.1),rgba(255,255,255,0.02))] p-4">
+              <h3 className="mb-2 mt-0 text-[15px] font-semibold text-emerald-100">
+                Private Payout Confirmed
+              </h3>
+              <p className="my-1 text-[12.5px] text-[#d9e5df]">
                 <strong>{claimResult.amountUsdc} USDC</strong> released to{" "}
-                <span className="mono">{claimResult.recipientAddress}</span>
+                <span className="font-mono">{claimResult.recipientAddress}</span>
               </p>
-              <p>
-                Payout transaction: <span className="mono">{claimResult.payoutTxHash}</span>
+              <p className="my-1 text-[12.5px] text-[#d9e5df]">
+                Payout transaction: <span className="font-mono">{claimResult.payoutTxHash}</span>
               </p>
-              <a href={claimResult.payoutExplorerUrl} target="_blank" rel="noreferrer">
+              <a
+                href={claimResult.payoutExplorerUrl}
+                target="_blank"
+                rel="noreferrer"
+                className="mt-2 inline-block border-b border-acid/25 text-[12.5px] text-acid hover:border-acid"
+              >
                 View payout on Stellar Explorer
               </a>
             </div>
@@ -464,33 +521,35 @@ export default function ClaimPortal({ token }: { token: string }) {
       ) : null}
 
       {proofBundle && credential && wallet ? (
-        <section className="card step-card" aria-labelledby="inspector-heading">
-          <div className="section-head">
-            <div className="section-head-left">
-              <span className="step-index">04</span>
+        <section className={ui.card} aria-labelledby="inspector-heading">
+          <div className={ui.sectionHead}>
+            <div className={ui.sectionHeadLeft}>
+              <span className={ui.stepIndex}>04</span>
               <div>
-                <h2 id="inspector-heading">ZK Proof Inspector</h2>
-                <p className="step-desc">
+                <h2 id="inspector-heading" className={ui.stepTitle}>
+                  ZK Proof Inspector
+                </h2>
+                <p className={ui.stepDesc}>
                   Generated locally in this browser (256-byte BN254 Groth16 proof). The claim secret is
                   never transmitted.
                 </p>
               </div>
             </div>
             {stage === "claimed" ? (
-              <span className="badge badge-ok">Verified on-chain</span>
+              <span className={ui.badgeOk}>Verified on-chain</span>
             ) : stage === "error" || stage === "already_claimed" ? (
-              <span className="badge badge-error">Rejected</span>
+              <span className={ui.badgeError}>Rejected</span>
             ) : (
-              <span className="badge badge-warning">Submitting proof</span>
+              <span className={ui.badgeWarn}>Submitting proof</span>
             )}
           </div>
-          <div className="inspector-grid">
-            <div className="inspector-panel">
-              <h3 className="inspector-title">Public inputs &amp; status</h3>
-              <div className="status-panel">
-                <div className="status-row">
-                  <span className="status-key">Status</span>
-                  <span className="status-val">
+          <div className="mt-3.5 grid gap-4 lg:grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)]">
+            <div className={ui.inspectorPanel}>
+              <h3 className={ui.inspectorTitle}>Public inputs &amp; status</h3>
+              <div className={ui.statusPanel}>
+                <div className={ui.statusRow}>
+                  <span className={ui.statusKey}>Status</span>
+                  <span className={ui.statusVal}>
                     {stage === "claimed"
                       ? "Verified on-chain · USDC release triggered"
                       : stage === "already_claimed"
@@ -500,45 +559,49 @@ export default function ClaimPortal({ token }: { token: string }) {
                           : "Proof generated · submitting to Soroban verifier…"}
                   </span>
                 </div>
-                <div className="status-row">
-                  <span className="status-key">merkleRoot</span>
-                  <span className="status-val mono">{proofBundle.publicSignals[0]}</span>
+                <div className={ui.statusRow}>
+                  <span className={ui.statusKey}>merkleRoot</span>
+                  <span className={`${ui.statusVal} font-mono`}>{proofBundle.publicSignals[0]}</span>
                 </div>
-                <div className="status-row">
-                  <span className="status-key">nullifierHash</span>
-                  <span className="status-val mono">
+                <div className={ui.statusRow}>
+                  <span className={ui.statusKey}>nullifierHash</span>
+                  <span className={`${ui.statusVal} font-mono`}>
                     <span data-testid="inspector-nullifier">{proofBundle.nullifierHash}</span>
                   </span>
                 </div>
-                <div className="status-row">
-                  <span className="status-key">recipient field</span>
-                  <span className="status-val mono">{proofBundle.publicSignals[2]}</span>
+                <div className={ui.statusRow}>
+                  <span className={ui.statusKey}>recipient field</span>
+                  <span className={`${ui.statusVal} font-mono`}>{proofBundle.publicSignals[2]}</span>
                 </div>
-                <div className="status-row">
-                  <span className="status-key">Passkey wallet</span>
-                  <span className="status-val mono">{wallet.address}</span>
+                <div className={ui.statusRow}>
+                  <span className={ui.statusKey}>Passkey wallet</span>
+                  <span className={`${ui.statusVal} font-mono`}>{wallet.address}</span>
                 </div>
-                <div className="status-row">
-                  <span className="status-key">amountUsdc</span>
-                  <span className="status-val mono">
+                <div className={ui.statusRow}>
+                  <span className={ui.statusKey}>amountUsdc</span>
+                  <span className={`${ui.statusVal} font-mono`}>
                     <span data-testid="inspector-amount">{proofBundle.publicSignals[3]}</span>
                   </span>
                 </div>
-                <div className="status-row">
-                  <span className="status-key">Proof size</span>
-                  <span className="status-val">256 bytes</span>
+                <div className={ui.statusRow}>
+                  <span className={ui.statusKey}>Proof size</span>
+                  <span className={ui.statusVal}>256 bytes</span>
                 </div>
               </div>
             </div>
-            <div className="inspector-panel">
-              <h3 className="inspector-title">Proof payload (Groth16 JSON)</h3>
-              <pre aria-label="Groth16 proof payload" className="proof-pre">
+            <div className={ui.inspectorPanel}>
+              <h3 className={ui.inspectorTitle}>Proof payload (Groth16 JSON)</h3>
+              <pre
+                aria-label="Groth16 proof payload"
+                className="m-0 max-h-[300px] overflow-auto rounded-[10px] border border-white/[0.08] bg-elevated p-[13px] font-mono text-[10.5px] leading-[1.65] text-[#c7d0e0]"
+              >
                 {JSON.stringify(proofBundle.proof, null, 2)}
               </pre>
-              <h3 className="inspector-title" style={{ marginTop: 12 }}>
-                256-byte Soroban proof hex
-              </h3>
-              <pre aria-label="Serialized 256-byte proof" className="proof-hex-pre">
+              <h3 className={`${ui.inspectorTitle} mt-3`}>256-byte Soroban proof hex</h3>
+              <pre
+                aria-label="Serialized 256-byte proof"
+                className="my-0 mt-3 overflow-auto break-all rounded-[10px] border border-white/[0.08] bg-elevated px-[13px] py-3 font-mono text-[10px] leading-[1.6] text-muted"
+              >
                 {proofHex}
               </pre>
             </div>

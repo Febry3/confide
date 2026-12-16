@@ -9,6 +9,7 @@ import { FxQuoteResponseSchema } from "@/lib/fx/schema";
 import type { FxQuoteResponse } from "@/lib/fx/schema";
 import { BatchLockResponseSchema } from "@/lib/batches/schema";
 import type { BatchLockResponse } from "@/lib/batches/schema";
+import { ui } from "@/lib/ui";
 
 type RowState = AuditedPayoutItem & { rowKey: string };
 
@@ -277,131 +278,150 @@ export default function EmployerDashboard() {
         ? "Blocked"
         : "Draft";
 
+  const barColors = [
+    "bg-[linear-gradient(90deg,#7c7cf8,#a6a6ff)]",
+    "bg-[linear-gradient(90deg,#ffd166,#ffe6a1)]",
+    "bg-[linear-gradient(90deg,#39e6a2,#9df3d4)]",
+    "bg-[linear-gradient(90deg,#c8f169,#e3fca6)]",
+  ];
+
   return (
     <main
       data-ready={hydrated ? "true" : "false"}
-      className="dashboard-shell"
+      className="mx-auto max-w-[1320px] px-4 pb-14 pt-[34px] sm:px-7"
     >
-      <div className="dashboard-top">
+      <div className="flex flex-wrap items-end justify-between gap-[18px] pb-[26px] pt-2.5">
         <div>
-          <p className="eyebrow">Employer workspace · Stellar Testnet</p>
-          <h1 className="dashboard-title">Confidential Payroll &amp; Vendor Escrow</h1>
-          <p className="dashboard-sub">
+          <p className={ui.eyebrow}>Employer workspace · Stellar Testnet</p>
+          <h1 className="mb-2 mt-2 text-[clamp(28px,3.6vw,42px)] font-[620] leading-[1.02] tracking-[-0.05em]">
+            Confidential Payroll &amp; Vendor Escrow
+          </h1>
+          <p className="m-0 max-w-[620px] text-[13.5px] text-muted">
             Upload a payroll CSV or vendor invoice PDF/image. The AI auditor is strictly read-only and
             deterministic checks gate approval, FX pricing and on-chain commitment.
           </p>
         </div>
-        <div className="dashboard-chips">
-          <span className="chip">Read-only AI</span>
-          <span className="chip">Groth16 · BN254</span>
-          <span className="chip chip-accent">100% solvency gate</span>
+        <div className="flex flex-wrap justify-end gap-[7px]">
+          <span className={ui.chip}>Read-only AI</span>
+          <span className={ui.chip}>Groth16 · BN254</span>
+          <span className={ui.chipAccent}>100% solvency gate</span>
         </div>
       </div>
 
-      <section className="metric-grid" aria-label="Workflow summary">
-        <div className="metric-card">
-          <span className="metric-label">Payroll rows</span>
-          <span className="metric-value">{rows.length}</span>
-          <span className="metric-sub">{files[0]?.name ?? "No file selected"}</span>
+      <section className="mb-5 grid grid-cols-1 gap-3 min-[1100px]:grid-cols-4" aria-label="Workflow summary">
+        <div className={ui.metricCard}>
+          <span className={ui.metricLabel}>Payroll rows</span>
+          <span className={ui.metricValue}>{rows.length}</span>
+          <span className={ui.metricSub}>{files[0]?.name ?? "No file selected"}</span>
         </div>
-        <div className="metric-card">
-          <span className="metric-label">Unresolved errors</span>
-          <span className="metric-value" style={{ color: counts.errors > 0 ? "var(--red)" : "var(--emerald)" }}>
+        <div className={ui.metricCard}>
+          <span className={ui.metricLabel}>Unresolved errors</span>
+          <span
+            className={`${ui.metricValue} ${counts.errors > 0 ? "text-red-glow" : "text-emerald-glow"}`}
+          >
             {counts.errors}
           </span>
-          <span className="metric-sub">{counts.warnings} warning(s) in batch</span>
+          <span className={ui.metricSub}>{counts.warnings} warning(s) in batch</span>
         </div>
-        <div className="metric-card">
-          <span className="metric-label">Oracle quotes</span>
-          <span className="metric-value">{fx ? `${fx.quotes.length}/${rows.length}` : "—"}</span>
-          <span className="metric-sub">{fx ? (fx.valid ? "Fresh & solvent" : "Needs review") : "Awaiting FX fetch"}</span>
+        <div className={ui.metricCard}>
+          <span className={ui.metricLabel}>Oracle quotes</span>
+          <span className={ui.metricValue}>{fx ? `${fx.quotes.length}/${rows.length}` : "—"}</span>
+          <span className={ui.metricSub}>
+            {fx ? (fx.valid ? "Fresh & solvent" : "Needs review") : "Awaiting FX fetch"}
+          </span>
         </div>
-        <div className="metric-card">
-          <span className="metric-label">Escrow state</span>
-          <span className="metric-value metric-value-small">{escrowState}</span>
-          <span className="metric-sub">{lockedBatch ? lockedBatch.batchId : "Not yet committed"}</span>
+        <div className={ui.metricCard}>
+          <span className={ui.metricLabel}>Escrow state</span>
+          <span className={`${ui.metricValue} text-[15px] leading-[1.5] tracking-[-0.02em]`}>
+            {escrowState}
+          </span>
+          <span className={ui.metricSub}>{lockedBatch ? lockedBatch.batchId : "Not yet committed"}</span>
         </div>
       </section>
 
-      <section className="card step-card" aria-labelledby="upload-heading">
-        <div className="section-head">
-          <div className="section-head-left">
-            <span className="step-index">01</span>
+      <section className={ui.card} aria-labelledby="upload-heading">
+        <div className={ui.sectionHead}>
+          <div className={ui.sectionHeadLeft}>
+            <span className={ui.stepIndex}>01</span>
             <div>
-              <h2 id="upload-heading">Intake &amp; AI Audit</h2>
-              <p className="step-desc">
+              <h2 id="upload-heading" className={ui.stepTitle}>
+                Intake &amp; AI Audit
+              </h2>
+              <p className={ui.stepDesc}>
                 Upload payroll CSVs or vendor invoice PDFs/PNGs. Structured extraction is followed by
                 deterministic validation.
               </p>
             </div>
           </div>
         </div>
-        <div className="upload-zone">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-3.5 rounded-[11px] border border-dashed border-white/[0.18] bg-white/[0.018] p-4">
           <div>
-            <label htmlFor="audit-file" className="upload-label">
+            <label htmlFor="audit-file" className="block text-[13px] font-medium text-ink">
               Payroll CSV or vendor invoice (PDF/PNG/JPEG)
-              <span>multi-file · read-only AI</span>
+              <span className="ml-1.5 font-mono text-[10px] text-dim">multi-file · read-only AI</span>
             </label>
-            <p className="muted" style={{ margin: "5px 0 0" }}>
+            <p className={`${ui.muted} mt-1`}>
               The AI auditor never receives keys or signs transactions.
             </p>
           </div>
           <input
             id="audit-file"
             ref={fileInputRef}
-            className="file-input"
+            className="max-w-[260px] cursor-pointer rounded-lg border border-white/[0.08] bg-elevated p-[7px] text-[11.5px] text-muted"
             type="file"
             multiple
             accept=".csv,text/csv,.pdf,application/pdf,image/png,image/jpeg"
             onChange={handleFileChange}
           />
         </div>
-        <div className="row action-row">
-          <button className="btn" onClick={handleRunAudit} disabled={loading || files.length === 0}>
+        <div className="flex flex-wrap items-center gap-2.5">
+          <button className={ui.btn} onClick={handleRunAudit} disabled={loading || files.length === 0}>
             {loading ? "Auditing…" : "Run AI Audit"}
           </button>
-          <button className="btn btn-secondary" onClick={handleLoadSample} disabled={loading}>
+          <button className={ui.btnSecondary} onClick={handleLoadSample} disabled={loading}>
             Load sample Q4 payroll
           </button>
         </div>
         {files.length > 0 ? (
-          <p className="selected-files">
+          <p className="mb-0 mt-2.5 font-mono text-[10.5px] text-muted">
             Selected: {files.map((selected) => selected.name).join(", ")}
           </p>
         ) : null}
         {error ? (
-          <p className="error-text alert alert-error" role="alert">
+          <p className={`${ui.alertBase} ${ui.alertError} mt-3`} role="alert">
             {error}
           </p>
         ) : null}
         {auditResponse ? (
-          <p className="muted status-line" role="status" style={{ marginTop: 12 }}>
+          <p className={`${ui.muted} mb-0 mt-3`} role="status">
             Extracted {auditResponse.summary.count} item(s) from {auditResponse.document.fileName} via{" "}
             {auditResponse.document.adapter}. Errors: {counts.errors} · Warnings: {counts.warnings}
           </p>
         ) : null}
       </section>
 
-      <section className="card step-card" aria-labelledby="review-heading">
-        <div className="section-head">
-          <div className="section-head-left">
-            <span className="step-index">02</span>
+      <section className={ui.card} aria-labelledby="review-heading">
+        <div className={ui.sectionHead}>
+          <div className={ui.sectionHeadLeft}>
+            <span className={ui.stepIndex}>02</span>
             <div>
-              <h2 id="review-heading">Review Rows &amp; Resolve Anomalies</h2>
-              <p className="step-desc">
+              <h2 id="review-heading" className={ui.stepTitle}>
+                Review Rows &amp; Resolve Anomalies
+              </h2>
+              <p className={ui.stepDesc}>
                 Blocking errors must reach zero. Warnings stay visible for explicit finance review.
               </p>
             </div>
           </div>
-          <div className="toolbar-badges">
-            <span className="badge badge-error" aria-label="Unresolved errors">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className={ui.badgeError} aria-label="Unresolved errors">
               {counts.errors} error(s)
             </span>
-            <span className="badge badge-warning" aria-label="Warnings">
+            <span className={ui.badgeWarn} aria-label="Warnings">
               {counts.warnings} warning(s)
             </span>
             <button
-              className="btn btn-accent"
+              className={ui.btnAccent}
               disabled={approveDisabled}
               onClick={() => {
                 setApproved(true);
@@ -414,46 +434,48 @@ export default function EmployerDashboard() {
           </div>
         </div>
         {counts.hasBlockingErrors && rows.length > 0 ? (
-          <p className="error-text alert alert-error" role="alert">
+          <p className={`${ui.alertBase} ${ui.alertError} mt-3`} role="alert">
             Approval is blocked while unresolved blocking errors remain.
           </p>
         ) : null}
         {approved ? (
-          <p className="ok-text alert alert-success" role="status">
+          <p className={`${ui.alertBase} ${ui.alertSuccess} mt-3`} role="status">
             Batch approved. Ready for Reflector FX pricing.
           </p>
         ) : null}
         {rows.length === 0 ? (
-          <p className="muted" style={{ marginBottom: 0 }}>
+          <p className={`${ui.muted} mb-0`}>
             No audited rows yet. Upload a file or load the sample Q4 payroll.
           </p>
         ) : (
-          <div className="table-wrap" style={{ marginTop: 12 }}>
-            <table aria-label="Audited payout rows">
+          <div className={`${ui.tableWrap} mt-3`}>
+            <table className={ui.table} aria-label="Audited payout rows">
               <thead>
                 <tr>
-                  <th>Invoice ID</th>
-                  <th>Recipient</th>
-                  <th>Currency</th>
-                  <th>Local amount</th>
-                  <th>KYC / Tax ID</th>
-                  <th>Milestone / Due</th>
-                  <th>Anomalies</th>
-                  <th>Resolve</th>
+                  <th className={ui.th}>Invoice ID</th>
+                  <th className={ui.th}>Recipient</th>
+                  <th className={ui.th}>Currency</th>
+                  <th className={ui.th}>Local amount</th>
+                  <th className={ui.th}>KYC / Tax ID</th>
+                  <th className={ui.th}>Milestone / Due</th>
+                  <th className={ui.th}>Anomalies</th>
+                  <th className={ui.th}>Resolve</th>
                 </tr>
               </thead>
               <tbody>
                 {rows.map((row) => (
                   <tr key={row.rowKey}>
-                    <td className="mono">{row.id}</td>
-                    <td className="cell-primary">{row.recipientLabel}</td>
-                    <td>
-                      <span className="currency-tag">{row.localCurrency}</span>
+                    <td className={`${ui.td} font-mono`}>{row.id}</td>
+                    <td className={`${ui.td} font-medium text-ink`}>{row.recipientLabel}</td>
+                    <td className={ui.td}>
+                      <span className="inline-flex rounded-[5px] border border-white/[0.08] bg-white/[0.04] px-1.5 py-0.5 font-mono text-[10.5px] text-ink">
+                        {row.localCurrency}
+                      </span>
                     </td>
-                    <td>
+                    <td className={ui.td}>
                       <input
                         aria-label={`Amount for ${row.id}`}
-                        className="input input-sm"
+                        className={ui.inputSmall}
                         type="number"
                         min="0"
                         step="0.01"
@@ -462,8 +484,12 @@ export default function EmployerDashboard() {
                         onBlur={(event) => handleAmountChange(row.rowKey, event.target.value)}
                       />
                     </td>
-                    <td>
-                      <label className={`kyc-pill ${row.kycVerified ? "verified" : ""}`}>
+                    <td className={ui.td}>
+                      <label
+                        className={`mb-1.5 flex items-center gap-1.5 text-[11.5px] ${
+                          row.kycVerified ? "text-emerald-200" : "text-muted"
+                        }`}
+                      >
                         <input
                           type="checkbox"
                           checked={row.kycVerified}
@@ -474,26 +500,28 @@ export default function EmployerDashboard() {
                       </label>
                       <input
                         aria-label={`Tax ID for ${row.id}`}
-                        className="input input-mono"
+                        className={ui.inputMono}
                         value={row.taxId ?? ""}
                         onChange={(event) => handleTaxIdChange(row.rowKey, event.target.value)}
                         placeholder="Tax ID"
                       />
                     </td>
-                    <td>
-                      <div className="cell-stack">
+                    <td className={ui.td}>
+                      <div className="flex flex-col gap-[3px]">
                         <span>{row.milestone}</span>
-                        <span className="cell-sub">{row.dueDate ?? "No due date"}</span>
+                        <span className="text-[11px] text-dim">{row.dueDate ?? "No due date"}</span>
                       </div>
                     </td>
-                    <td>
+                    <td className={ui.td}>
                       {row.anomalies.length === 0 ? (
-                        <span className="badge badge-ok">Clean</span>
+                        <span className={ui.badgeOk}>Clean</span>
                       ) : (
                         row.anomalies.map((anomaly, index) => (
                           <span
                             key={`${anomaly.code}-${index}`}
-                            className={`anomaly ${anomaly.severity === "error" ? "anomaly-error" : "anomaly-warning"}`}
+                            className={`${ui.anomalyBase} ${
+                              anomaly.severity === "error" ? ui.anomalyError : ui.anomalyWarning
+                            }`}
                             title={anomaly.message}
                           >
                             {anomaly.severity}: {anomaly.code} — {anomaly.message}
@@ -501,11 +529,11 @@ export default function EmployerDashboard() {
                         ))
                       )}
                     </td>
-                    <td>
-                      <div className="inline-actions">
+                    <td className={ui.td}>
+                      <div className="flex flex-col items-start gap-1.5">
                         {(!row.kycVerified || !row.taxId) && (
                           <button
-                            className="btn btn-secondary btn-small"
+                            className={ui.btnSmallSecondary}
                             onClick={() => handleVerifyKyc(row.rowKey)}
                             aria-label={`Resolve missing KYC for ${row.id}`}
                           >
@@ -513,7 +541,7 @@ export default function EmployerDashboard() {
                           </button>
                         )}
                         <button
-                          className="btn btn-danger btn-small"
+                          className={ui.btnDanger}
                           onClick={() => handleRemoveRow(row.rowKey)}
                           aria-label={`Remove ${row.id}`}
                         >
@@ -529,20 +557,22 @@ export default function EmployerDashboard() {
         )}
       </section>
 
-      <section className="card step-card" aria-labelledby="fx-heading">
-        <div className="section-head">
-          <div className="section-head-left">
-            <span className="step-index">03</span>
+      <section className={ui.card} aria-labelledby="fx-heading">
+        <div className={ui.sectionHead}>
+          <div className={ui.sectionHeadLeft}>
+            <span className={ui.stepIndex}>03</span>
             <div>
-              <h2 id="fx-heading">Reflector Oracle FX Pricing &amp; 100% Solvency Check</h2>
-              <p className="step-desc">
+              <h2 id="fx-heading" className={ui.stepTitle}>
+                Reflector Oracle FX Pricing &amp; 100% Solvency Check
+              </h2>
+              <p className={ui.stepDesc}>
                 Price every approved row into exact USDC stroops with oracle freshness verification and a
                 hard reserve invariant before escrow locking.
               </p>
             </div>
           </div>
           <button
-            className="btn"
+            className={ui.btn}
             onClick={handleFetchFxQuotes}
             disabled={!approved || fxLoading || counts.hasBlockingErrors}
           >
@@ -550,86 +580,93 @@ export default function EmployerDashboard() {
           </button>
         </div>
         {!approved ? (
-          <p className="muted" style={{ margin: 0 }}>
+          <p className={`${ui.muted} m-0`}>
             Approve the clean batch above to price every payout with live Reflector Oracle quotes.
           </p>
         ) : null}
         {fxError ? (
-          <p className="error-text alert alert-error" role="alert">
+          <p className={`${ui.alertBase} ${ui.alertError} mt-3`} role="alert">
             {fxError}
           </p>
         ) : null}
         {fx ? (
           <div>
             {fx.errors.length > 0 ? (
-              <div role="alert" className="alert alert-error">
+              <div role="alert" className={`${ui.alertBase} ${ui.alertError} mt-3`}>
                 {fx.errors.map((issue, index) => (
-                  <p key={`${issue.code}-${index}`} style={{ margin: "4px 0" }}>
+                  <p key={`${issue.code}-${index}`} className="my-1">
                     {issue.code}: {issue.message}
                   </p>
                 ))}
               </div>
             ) : null}
-            <div className="fx-header-summary">
-              <div className="fx-total-card">
-                <div className="fx-total-label">Total batch USDC</div>
-                <div className="fx-total-value">
-                  {fx.totalUsdc} <span style={{ fontSize: 14, color: "var(--muted)" }}>USDC</span>
+            <div className="mt-4 grid gap-3.5 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,0.8fr)]">
+              <div className="rounded-[11px] border border-white/[0.08] bg-white/[0.025] px-4 py-4">
+                <div className="font-mono text-[9.5px] uppercase tracking-[0.08em] text-dim">
+                  Total batch USDC
                 </div>
-                <div className="fx-total-stroops">{fx.totalUsdcStroops} stroops · integer accounting</div>
+                <div className="mt-1 text-[26px] font-semibold tracking-[-0.045em] tabular-nums">
+                  {fx.totalUsdc}{" "}
+                  <span className="text-sm font-normal text-muted">USDC</span>
+                </div>
+                <div className="mt-1 font-mono text-[10.5px] text-dim">
+                  {fx.totalUsdcStroops} stroops · integer accounting
+                </div>
               </div>
-              <div className="fx-solvency-card">
+              <div className="flex flex-col justify-between gap-2.5 rounded-[11px] border border-white/[0.08] bg-white/[0.025] px-4 py-4">
                 <div>
-                  <div className="fx-total-label">Solvency / reserve check</div>
-                  <div style={{ marginTop: 7 }}>
+                  <div className="font-mono text-[9.5px] uppercase tracking-[0.08em] text-dim">
+                    Solvency / reserve check
+                  </div>
+                  <div className="mt-2">
                     {fx.valid && fx.solvency.balanced ? (
-                      <span className="badge badge-ok" role="status">
+                      <span className={ui.badgeOk} role="status">
                         100% Solvent / Reserve Check passed
                       </span>
                     ) : (
-                      <span className="badge badge-error" role="alert">
+                      <span className={ui.badgeError} role="alert">
                         Solvency / FX check blocked
                       </span>
                     )}
                   </div>
                 </div>
-                <div className="muted" style={{ fontSize: 11 }}>
+                <div className="text-[11px] text-muted">
                   Oracle: {fx.oracle.adapter} · max age {fx.oracle.maxAgeSeconds}s · fetched{" "}
                   {new Date(fx.oracle.fetchedAt * 1000).toISOString()}
                 </div>
               </div>
             </div>
-            <div className="table-wrap" style={{ marginTop: 14 }}>
-              <table aria-label="FX quotes">
+            <div className={`${ui.tableWrap} mt-3.5`}>
+              <table className={ui.table} aria-label="FX quotes">
                 <thead>
                   <tr>
-                    <th>Invoice ID</th>
-                    <th>Recipient</th>
-                    <th>Local</th>
-                    <th>Rate (USDC)</th>
-                    <th>USDC payout</th>
-                    <th>Stroops</th>
-                    <th>Oracle timestamp</th>
+                    <th className={ui.th}>Invoice ID</th>
+                    <th className={ui.th}>Recipient</th>
+                    <th className={ui.th}>Local</th>
+                    <th className={ui.th}>Rate (USDC)</th>
+                    <th className={ui.th}>USDC payout</th>
+                    <th className={ui.th}>Stroops</th>
+                    <th className={ui.th}>Oracle timestamp</th>
                   </tr>
                 </thead>
                 <tbody>
                   {fx.quotes.map((quote) => (
                     <tr key={quote.id}>
-                      <td className="mono">{quote.id}</td>
-                      <td className="cell-primary">{quote.recipientLabel}</td>
-                      <td>
+                      <td className={`${ui.td} font-mono`}>{quote.id}</td>
+                      <td className={`${ui.td} font-medium text-ink`}>{quote.recipientLabel}</td>
+                      <td className={ui.td}>
                         {quote.localAmount} {quote.localCurrency}
                       </td>
-                      <td className="mono">{quote.rate}</td>
-                      <td className="cell-primary">{quote.amountUsdc}</td>
-                      <td className="mono">{quote.amountUsdcStroops}</td>
-                      <td>
-                        <div className="cell-stack">
+                      <td className={`${ui.td} font-mono`}>{quote.rate}</td>
+                      <td className={`${ui.td} font-medium text-ink`}>{quote.amountUsdc}</td>
+                      <td className={`${ui.td} font-mono`}>{quote.amountUsdcStroops}</td>
+                      <td className={ui.td}>
+                        <div className="flex flex-col gap-[3px]">
                           <span>{new Date(quote.timestamp * 1000).toISOString()}</span>
                           {quote.stale ? (
-                            <span className="badge badge-error">stale ({quote.ageSeconds}s)</span>
+                            <span className={ui.badgeError}>stale ({quote.ageSeconds}s)</span>
                           ) : (
-                            <span className="badge badge-ok">fresh ({quote.ageSeconds}s)</span>
+                            <span className={ui.badgeOk}>fresh ({quote.ageSeconds}s)</span>
                           )}
                         </div>
                       </td>
@@ -639,13 +676,19 @@ export default function EmployerDashboard() {
               </table>
             </div>
             {fx.quotes.length > 0 ? (
-              <div className="bar-chart" aria-label="USDC payout distribution">
-                {fx.quotes.map((quote) => (
-                  <div className="bar-row" key={`bar-${quote.id}`}>
-                    <span className="bar-label">{quote.id}</span>
-                    <div className="bar-track">
+              <div
+                className="mt-3.5 grid gap-[7px] rounded-[11px] border border-white/[0.08] bg-[#07080a]/45 p-3.5"
+                aria-label="USDC payout distribution"
+              >
+                {fx.quotes.map((quote, index) => (
+                  <div
+                    className="grid grid-cols-[84px_minmax(0,1fr)_92px] items-center gap-2.5 text-[11px] sm:grid-cols-[110px_minmax(0,1fr)_120px]"
+                    key={`bar-${quote.id}`}
+                  >
+                    <span className="truncate font-mono text-[10px] text-muted">{quote.id}</span>
+                    <div className="h-[7px] overflow-hidden rounded-full bg-white/[0.06]">
                       <div
-                        className="bar-fill"
+                        className={`h-full rounded-full ${barColors[index % barColors.length] ?? barColors[0]}`}
                         style={{
                           width: `${Math.max(
                             8,
@@ -654,18 +697,20 @@ export default function EmployerDashboard() {
                         }}
                       />
                     </div>
-                    <span className="bar-value">{quote.amountUsdc} USDC</span>
+                    <span className="whitespace-nowrap text-right font-mono text-[10px] text-muted">
+                      {quote.amountUsdc} USDC
+                    </span>
                   </div>
                 ))}
               </div>
             ) : null}
-            <div className="fx-footer-row">
-              <span className="muted">
+            <div className="mt-3.5 flex flex-wrap items-center justify-between gap-3 border-t border-white/[0.08] pt-3.5">
+              <span className={ui.muted}>
                 Every approver leaf is priced in stroops; total must match leaf sum exactly.
               </span>
-              <div className="row">
+              <div className="flex flex-wrap items-center gap-2.5">
                 <button
-                  className="btn btn-accent"
+                  className={ui.btnAccent}
                   disabled={!fx.valid || !fx.solvency.balanced || locking}
                   onClick={handleLockBatch}
                 >
@@ -676,96 +721,95 @@ export default function EmployerDashboard() {
           </div>
         ) : null}
         {lockError ? (
-          <p className="error-text alert alert-error" role="alert">
+          <p className={`${ui.alertBase} ${ui.alertError} mt-3`} role="alert">
             {lockError}
           </p>
         ) : null}
       </section>
 
       {lockedBatch ? (
-        <section className="card step-card" aria-labelledby="escrow-heading">
-          <div className="section-head">
-            <div className="section-head-left">
-              <span className="step-index">04</span>
+        <section className={ui.card} aria-labelledby="escrow-heading">
+          <div className={ui.sectionHead}>
+            <div className={ui.sectionHeadLeft}>
+              <span className={ui.stepIndex}>04</span>
               <div>
-                <h2 id="escrow-heading">
+                <h2 id="escrow-heading" className={ui.stepTitle}>
                   Trustless Work Escrow, Merkle Commitment &amp; Private Claim Links
                 </h2>
-                <p className="step-desc">
+                <p className={ui.stepDesc}>
                   Only non-sensitive batch metadata reaches the chain. Each contractor gets an off-chain
                   private claim link.
                 </p>
               </div>
             </div>
-            <span className="badge badge-ok" role="status">
+            <span className={ui.badgeOk} role="status">
               Escrow funded &amp; root committed
             </span>
           </div>
-          <div className="batch-summary-grid">
-            <div className="batch-field">
-              <div className="batch-field-label">Batch ID</div>
-              <div className="batch-field-value mono">{lockedBatch.batchId}</div>
+          <div className="mb-3.5 mt-1 grid grid-cols-1 gap-2.5 md:grid-cols-2">
+            <div className={ui.batchField}>
+              <div className={ui.batchFieldLabel}>Batch ID</div>
+              <div className={`${ui.batchFieldValue} font-mono`}>{lockedBatch.batchId}</div>
             </div>
-            <div className="batch-field">
-              <div className="batch-field-label">Escrow · {lockedBatch.escrow.status}</div>
-              <div className="batch-field-value mono">{lockedBatch.escrow.contractId}</div>
+            <div className={ui.batchField}>
+              <div className={ui.batchFieldLabel}>Escrow · {lockedBatch.escrow.status}</div>
+              <div className={`${ui.batchFieldValue} font-mono`}>{lockedBatch.escrow.contractId}</div>
             </div>
-            <div className="batch-field">
-              <div className="batch-field-label">Funded total</div>
-              <div className="batch-field-value">
+            <div className={ui.batchField}>
+              <div className={ui.batchFieldLabel}>Funded total</div>
+              <div className={ui.batchFieldValue}>
                 Funded total: {lockedBatch.totalUsdc} USDC{" "}
-                <span className="mono" style={{ color: "var(--muted-2)" }}>
+                <span className="font-mono text-[11px] text-dim">
                   ({lockedBatch.totalUsdcStroops} stroops)
                 </span>
               </div>
             </div>
-            <div className="batch-field">
-              <div className="batch-field-label">Merkle Root</div>
-              <div className="batch-field-value mono">{lockedBatch.merkleRootHex}</div>
+            <div className={ui.batchField}>
+              <div className={ui.batchFieldLabel}>Merkle Root</div>
+              <div className={`${ui.batchFieldValue} font-mono`}>{lockedBatch.merkleRootHex}</div>
             </div>
           </div>
-          <p className="muted" style={{ margin: "4px 0 0" }}>
+          <p className={`${ui.muted} my-0 mt-1`}>
             On-chain commitment contains only batch ID, Merkle root, escrow linkage, and total amount — no
             individual salaries, recipient labels, or claim secrets.
           </p>
-          <div className="explorer-links">
-            <a href={lockedBatch.escrow.explorerUrl} target="_blank" rel="noreferrer">
+          <div className="mb-[18px] mt-2.5 flex flex-wrap gap-3.5 text-[12.5px]">
+            <a className={ui.explorerLink} href={lockedBatch.escrow.explorerUrl} target="_blank" rel="noreferrer">
               View escrow funding on Stellar Explorer ↗
             </a>
-            <a href={lockedBatch.verifier.explorerUrl} target="_blank" rel="noreferrer">
+            <a className={ui.explorerLink} href={lockedBatch.verifier.explorerUrl} target="_blank" rel="noreferrer">
               View Merkle root commitment on Stellar Explorer ↗
             </a>
           </div>
-          <h3 style={{ fontSize: 13, margin: "0 0 8px", color: "var(--muted)" }}>Private Claim Links</h3>
-          <div className="table-wrap">
-            <table aria-label="Private claim links">
+          <h3 className="mb-2 mt-0 text-[13px] font-semibold text-muted">Private Claim Links</h3>
+          <div className={ui.tableWrap}>
+            <table className={ui.table} aria-label="Private claim links">
               <thead>
                 <tr>
-                  <th>Invoice ID</th>
-                  <th>Recipient</th>
-                  <th>USDC</th>
-                  <th>Claim link</th>
-                  <th>Copy</th>
+                  <th className={ui.th}>Invoice ID</th>
+                  <th className={ui.th}>Recipient</th>
+                  <th className={ui.th}>USDC</th>
+                  <th className={ui.th}>Claim link</th>
+                  <th className={ui.th}>Copy</th>
                 </tr>
               </thead>
               <tbody>
                 {lockedBatch.claims.map((claim) => (
                   <tr key={claim.invoiceId}>
-                    <td className="mono">{claim.invoiceId}</td>
-                    <td className="cell-primary">{claim.recipientLabel}</td>
-                    <td>{claim.amountUsdc}</td>
-                    <td>
+                    <td className={`${ui.td} font-mono`}>{claim.invoiceId}</td>
+                    <td className={`${ui.td} font-medium text-ink`}>{claim.recipientLabel}</td>
+                    <td className={ui.td}>{claim.amountUsdc}</td>
+                    <td className={ui.td}>
                       <input
                         aria-label={`Claim link for ${claim.invoiceId}`}
-                        className="input input-mono"
+                        className={`${ui.inputMono} min-w-[300px]`}
                         readOnly
                         value={claim.claimLink}
-                        style={{ minWidth: 300 }}
                       />
                     </td>
-                    <td>
+                    <td className={ui.td}>
                       <button
-                        className="btn btn-secondary btn-small"
+                        className={ui.btnSmallSecondary}
                         onClick={() => handleCopyClaimLink(claim.invoiceId, claim.claimLink)}
                       >
                         {copiedInvoice === claim.invoiceId ? "Copied" : "Copy"}
