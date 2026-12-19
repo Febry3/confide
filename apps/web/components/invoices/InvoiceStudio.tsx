@@ -81,6 +81,7 @@ export default function InvoiceStudio() {
   const [aiBusy, setAiBusy] = useState(false);
   const [aiAdapter, setAiAdapter] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [sendingEmailId, setSendingEmailId] = useState<string | null>(null);
 
   const [recipientName, setRecipientName] = useState("");
   const [recipientEmail, setRecipientEmail] = useState("");
@@ -302,6 +303,44 @@ export default function InvoiceStudio() {
       setError(err instanceof Error ? err.message : "Network error creating template");
     } finally {
       setTemplateBusy(false);
+    }
+  }
+
+  async function handleSendInvoiceEmail(invoice: StoredInvoice) {
+    setSendingEmailId(invoice.id);
+    setError(null);
+    setStatusMessage(null);
+    try {
+      const response = await fetch("/api/emails/invoice", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ invoiceId: invoice.id }),
+      });
+      const payload: unknown = await response.json();
+      if (!response.ok) {
+        setError(extractError(payload, `Email dispatch failed with HTTP ${response.status}`));
+        return;
+      }
+      const status =
+        typeof payload === "object" &&
+        payload !== null &&
+        "status" in payload &&
+        typeof payload.status === "string"
+          ? payload.status
+          : "sent";
+      const recipient =
+        typeof payload === "object" &&
+        payload !== null &&
+        "recipientEmail" in payload &&
+        typeof payload.recipientEmail === "string"
+          ? payload.recipientEmail
+          : invoice.recipientEmail;
+      setStatusMessage(`Email ${status} to ${recipient} for invoice ${invoice.id}`);
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Network error sending invoice email");
+    } finally {
+      setSendingEmailId(null);
     }
   }
 
@@ -863,12 +902,23 @@ export default function InvoiceStudio() {
                         </td>
                         <td className="border-b border-white/[0.08] px-3 py-2.5 align-top">
                           <div className="flex flex-col gap-1.5 text-[11.5px]">
-                            <Link href="/employer" className="inline-flex items-center gap-1 text-acid hover:underline">
+                            <button
+                              type="button"
+                              onClick={() => void handleSendInvoiceEmail(invoice)}
+                              disabled={sendingEmailId === invoice.id}
+                              className="inline-flex w-fit items-center gap-1 rounded-lg border border-acid/30 bg-acid/[0.08] px-2.5 py-1.5 text-[11.5px] font-semibold text-acid disabled:opacity-50"
+                            >
+                              <Mail size={11} />{" "}
+                              {sendingEmailId === invoice.id
+                                ? "Sending email…"
+                                : "Send to Employee Email"}
+                            </button>
+                            <Link href="/employer" className="inline-flex items-center gap-1 text-muted hover:text-ink hover:underline">
                               <FileText size={11} /> Queue in Payroll Run
                             </Link>
-                            <span className="inline-flex items-center gap-1 text-dim">
-                              <Mail size={11} /> Email dispatch in next step
-                            </span>
+                            <Link href="/dashboard/emails" className="inline-flex items-center gap-1 text-dim hover:text-ink hover:underline">
+                              View Email Inbox Preview
+                            </Link>
                           </div>
                         </td>
                       </tr>

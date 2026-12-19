@@ -9,6 +9,7 @@ import {
 import { AuthStoreStateSchema } from "../auth/schema";
 import { PRIMARY_DEMO_ORG_ID } from "../auth/constants";
 import { InvoiceTemplateSchema, StoredInvoiceSchema } from "../invoices/schema";
+import { StoredEmailSchema } from "../email/schema";
 
 export const BatchIdSchema = z.string().regex(/^[A-Za-z0-9_-]{3,64}$/);
 
@@ -112,6 +113,7 @@ export const StoreSchema = z.object({
   })),
   invoiceTemplates: z.array(InvoiceTemplateSchema).default([]),
   invoices: z.array(StoredInvoiceSchema).default([]),
+  emails: z.array(StoredEmailSchema).default([]),
 });
 
 export const ClaimLinkResponseSchema = z.object({

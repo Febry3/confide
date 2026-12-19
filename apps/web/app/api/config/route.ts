@@ -23,6 +23,11 @@ export async function GET() {
     },
     reflectorAdapterMode: config.reflector.adapterMode,
     trustlessWorkAdapterMode: config.trustlessWork.adapterMode,
+    email: {
+      adapterMode: config.email.adapterMode,
+      fromEmail: config.email.fromEmail,
+      fromName: config.email.fromName,
+    },
     zkAdapterMode: config.zk.adapterMode,
     fystackAdapterMode: config.fystack.adapterMode,
     fystack: {

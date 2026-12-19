@@ -21,6 +21,7 @@ function emptyStore(): StoreData {
     auth: createDemoAuthState(),
     invoiceTemplates: [],
     invoices: [],
+    emails: [],
   });
 }
 

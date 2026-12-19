@@ -28,6 +28,9 @@ export default function BatchDetailClient({ batchId }: { batchId: string }) {
   const [error, setError] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(null);
   const [copiedInvoice, setCopiedInvoice] = useState<string | null>(null);
+  const [claimEmails, setClaimEmails] = useState<Record<string, string>>({});
+  const [emailBusy, setEmailBusy] = useState<string | null>(null);
+  const [emailFeedback, setEmailFeedback] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -54,6 +57,15 @@ export default function BatchDetailClient({ batchId }: { batchId: string }) {
       }
       setError(null);
       setDetail(parsed.data);
+      setClaimEmails((current) => {
+        const next = { ...current };
+        for (const claim of parsed.data.claims) {
+          if (!next[claim.invoiceId]) {
+            next[claim.invoiceId] = claim.recipientEmail ?? "";
+          }
+        }
+        return next;
+      });
     } catch (err) {
       setError(err instanceof Error ? err.message : "Network error loading batch detail");
     } finally {
@@ -113,6 +125,161 @@ export default function BatchDetailClient({ batchId }: { batchId: string }) {
       // Clipboard may be unavailable in headless environments; still show feedback.
     }
     setCopiedInvoice(invoiceId);
+  }
+
+  async function handleSaveContacts() {
+    if (!detail) return;
+    setEmailBusy("save");
+    setError(null);
+    setEmailFeedback(null);
+    try {
+      const contacts = detail.claims
+        .map((claim) => ({
+          invoiceId: claim.invoiceId,
+          email: (claimEmails[claim.invoiceId] ?? "").trim(),
+        }))
+        .filter((contact) => contact.email.length > 0);
+      if (contacts.length === 0) {
+        setError("Enter at least one contractor email address before saving");
+        return;
+      }
+      const response = await fetch(`/api/batches/${encodeURIComponent(detail.batchId)}/contacts`, {
+        method: "PATCH",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ contacts }),
+      });
+      const payload: unknown = await response.json();
+      if (!response.ok) {
+        const message =
+          typeof payload === "object" &&
+          payload !== null &&
+          "error" in payload &&
+          typeof payload.error === "object" &&
+          payload.error !== null &&
+          "message" in payload.error &&
+          typeof payload.error.message === "string"
+            ? payload.error.message
+            : `Saving contractor emails failed with HTTP ${response.status}`;
+        setError(message);
+        return;
+      }
+      const parsed = ManagedBatchDetailSchema.safeParse(payload);
+      if (parsed.success) {
+        setDetail(parsed.data);
+      } else {
+        await load();
+      }
+      setEmailFeedback(`Saved ${contacts.length} contractor email address${contacts.length === 1 ? "" : "es"}`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Network error saving contractor emails");
+    } finally {
+      setEmailBusy(null);
+    }
+  }
+
+  async function handleSendClaimEmail(claim: ManagedBatchDetail["claims"][number]) {
+    if (!detail) return;
+    const email = (claimEmails[claim.invoiceId] ?? "").trim();
+    if (email === "") {
+      setError(`Enter a recipient email for ${claim.invoiceId} before sending`);
+      return;
+    }
+    setEmailBusy(claim.invoiceId);
+    setError(null);
+    setEmailFeedback(null);
+    try {
+      const response = await fetch("/api/emails/claim", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          batchId: detail.batchId,
+          invoiceId: claim.invoiceId,
+          recipientEmail: email,
+        }),
+      });
+      const payload: unknown = await response.json();
+      if (!response.ok) {
+        const message =
+          typeof payload === "object" &&
+          payload !== null &&
+          "error" in payload &&
+          typeof payload.error === "object" &&
+          payload.error !== null &&
+          "message" in payload.error &&
+          typeof payload.error.message === "string"
+            ? payload.error.message
+            : `Claim email dispatch failed with HTTP ${response.status}`;
+        setError(message);
+        return;
+      }
+      const status =
+        typeof payload === "object" &&
+        payload !== null &&
+        "status" in payload &&
+        typeof payload.status === "string"
+          ? payload.status
+          : "sent";
+      setEmailFeedback(`Claim email ${status} to ${email} for ${claim.invoiceId}`);
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Network error dispatching claim email");
+    } finally {
+      setEmailBusy(null);
+    }
+  }
+
+  async function handleDispatchAllClaimEmails() {
+    if (!detail) return;
+    const contacts = detail.claims.map((claim) => ({
+      invoiceId: claim.invoiceId,
+      email: (claimEmails[claim.invoiceId] ?? "").trim(),
+    }));
+    if (contacts.some((contact) => contact.email === "")) {
+      setError("Enter a recipient email for every contractor before dispatching claim emails");
+      return;
+    }
+    setEmailBusy("all");
+    setError(null);
+    setEmailFeedback(null);
+    try {
+      const response = await fetch("/api/emails/claim", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          batchId: detail.batchId,
+          dispatchAll: true,
+          contacts,
+        }),
+      });
+      const payload: unknown = await response.json();
+      if (!response.ok) {
+        const message =
+          typeof payload === "object" &&
+          payload !== null &&
+          "error" in payload &&
+          typeof payload.error === "object" &&
+          payload.error !== null &&
+          "message" in payload.error &&
+          typeof payload.error.message === "string"
+            ? payload.error.message
+            : `Bulk claim email dispatch failed with HTTP ${response.status}`;
+        setError(message);
+        return;
+      }
+      const count =
+        typeof payload === "object" &&
+        payload !== null &&
+        "count" in payload &&
+        typeof payload.count === "number"
+          ? payload.count
+          : detail.claims.length;
+      setEmailFeedback(`Dispatched ${count} Confidential Payout Claim Emails`);
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Network error dispatching claim emails");
+    } finally {
+      setEmailBusy(null);
+    }
   }
 
   if (loading && !detail) {
@@ -204,6 +371,11 @@ export default function BatchDetailClient({ batchId }: { batchId: string }) {
       {info ? (
         <p role="status" className="mb-4 rounded-[11px] border border-emerald-glow/25 bg-emerald-glow/[0.08] px-4 py-3 text-[12.5px] text-emerald-200">
           {info}
+        </p>
+      ) : null}
+      {emailFeedback ? (
+        <p role="status" className="mb-4 rounded-[11px] border border-emerald-glow/25 bg-emerald-glow/[0.08] px-4 py-3 text-[12.5px] text-emerald-200">
+          {emailFeedback}
         </p>
       ) : null}
 
@@ -376,12 +548,43 @@ export default function BatchDetailClient({ batchId }: { batchId: string }) {
         ) : detail.claims.length === 0 ? (
           <p className="m-0 mt-4 text-[12.5px] text-muted">No claims were issued for this batch.</p>
         ) : (
-          <div className="mt-4 overflow-x-auto rounded-[11px] border border-white/[0.08] bg-[#07080a]/45">
-            <table className="w-full min-w-[900px] border-collapse" aria-label="Private claim links">
+          <div className="mt-4">
+            <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2 rounded-[11px] border border-white/[0.08] bg-white/[0.025] px-3 py-2.5">
+              <div className="text-[12px] text-muted">
+                Attach contractor emails and dispatch Private Claim Links without writing them on-chain.
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => void handleSaveContacts()}
+                  disabled={emailBusy !== null}
+                  className="rounded-lg border border-white/15 bg-white/[0.055] px-3 py-1.5 text-[11.5px] font-semibold text-ink hover:bg-white/[0.09] disabled:opacity-50"
+                >
+                  {emailBusy === "save" ? "Saving emails…" : "Save Contractor Emails"}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void handleDispatchAllClaimEmails()}
+                  disabled={emailBusy !== null}
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-acid px-3 py-1.5 text-[11.5px] font-semibold text-black disabled:opacity-50"
+                >
+                  <RefreshCw size={12} className={emailBusy === "all" ? "animate-spin" : ""} />
+                  {emailBusy === "all" ? "Dispatching claim emails…" : "Dispatch Claim Emails"}
+                </button>
+                <Link
+                  href="/dashboard/emails"
+                  className="text-[11.5px] text-acid hover:underline"
+                >
+                  Open Email Inbox Preview →
+                </Link>
+              </div>
+            </div>
+          <div className="overflow-x-auto rounded-[11px] border border-white/[0.08] bg-[#07080a]/45">
+            <table className="w-full min-w-[1080px] border-collapse" aria-label="Private claim links">
               <thead>
                 <tr>
                   <th className="border-b border-white/[0.08] bg-white/[0.025] px-3 py-2.5 text-left font-mono text-[9.5px] uppercase tracking-[0.08em] text-dim">Invoice ID</th>
-                  <th className="border-b border-white/[0.08] bg-white/[0.025] px-3 py-2.5 text-left font-mono text-[9.5px] uppercase tracking-[0.08em] text-dim">Recipient</th>
+                  <th className="border-b border-white/[0.08] bg-white/[0.025] px-3 py-2.5 text-left font-mono text-[9.5px] uppercase tracking-[0.08em] text-dim">Recipient &amp; Email</th>
                   <th className="border-b border-white/[0.08] bg-white/[0.025] px-3 py-2.5 text-left font-mono text-[9.5px] uppercase tracking-[0.08em] text-dim">USDC</th>
                   <th className="border-b border-white/[0.08] bg-white/[0.025] px-3 py-2.5 text-left font-mono text-[9.5px] uppercase tracking-[0.08em] text-dim">Private Claim Link</th>
                   <th className="border-b border-white/[0.08] bg-white/[0.025] px-3 py-2.5 text-left font-mono text-[9.5px] uppercase tracking-[0.08em] text-dim">Status</th>
@@ -396,7 +599,19 @@ export default function BatchDetailClient({ batchId }: { batchId: string }) {
                     </td>
                     <td className="border-b border-white/[0.08] px-3 py-2.5 align-top text-[12px] text-ink">
                       <div>{claim.recipientLabel}</div>
-                      <div className="mt-0.5 text-[10.5px] text-dim">{claim.recipientEmail ?? "No email attached"}</div>
+                      <input
+                        type="email"
+                        aria-label={`Email for ${claim.invoiceId}`}
+                        value={claimEmails[claim.invoiceId] ?? ""}
+                        onChange={(event) =>
+                          setClaimEmails((current) => ({
+                            ...current,
+                            [claim.invoiceId]: event.target.value,
+                          }))
+                        }
+                        placeholder="contractor@example.com"
+                        className="mt-1.5 w-full min-w-[180px] rounded-lg border border-white/15 bg-elevated px-2 py-1.5 font-mono text-[10.5px] text-ink placeholder:text-dim"
+                      />
                     </td>
                     <td className="border-b border-white/[0.08] px-3 py-2.5 align-top">
                       <div className="font-mono text-[11px] text-ink">{formatUsdcHeadline(claim.amountUsdcStroops)}</div>
@@ -430,6 +645,14 @@ export default function BatchDetailClient({ batchId }: { batchId: string }) {
                         >
                           {copiedInvoice === claim.invoiceId ? "Copied" : "Copy"}
                         </button>
+                        <button
+                          type="button"
+                          onClick={() => void handleSendClaimEmail(claim)}
+                          disabled={emailBusy !== null}
+                          className="rounded-lg border border-acid/30 bg-acid/[0.08] px-2.5 py-1.5 text-[11.5px] font-semibold text-acid disabled:opacity-50"
+                        >
+                          {emailBusy === claim.invoiceId ? "Sending claim email…" : "Send Claim Email"}
+                        </button>
                         <Link
                           href={claim.claimLink}
                           className="inline-flex items-center gap-1 text-[11.5px] text-acid hover:underline"
@@ -442,6 +665,7 @@ export default function BatchDetailClient({ batchId }: { batchId: string }) {
                 ))}
               </tbody>
             </table>
+          </div>
           </div>
         )}
       </section>

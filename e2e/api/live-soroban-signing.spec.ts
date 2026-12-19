@@ -41,6 +41,7 @@ function emptyStoreWithBatch(): StoreData {
     auth: { users: [], organizations: [], auditEvents: [] },
     invoiceTemplates: [],
     invoices: [],
+    emails: [],
   };
 }
 

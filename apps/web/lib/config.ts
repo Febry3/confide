@@ -68,6 +68,32 @@ const PasskeySchema = z.object({
   relayerApiKey: z.string(),
 });
 
+const EmailSchema = z
+  .object({
+    adapterMode: AdapterModeSchema.default("stub"),
+    resendApiKey: z.string().default(""),
+    fromEmail: z.string().default("payroll@confide.test"),
+    fromName: z.string().min(1).default("Confide Payroll"),
+  })
+  .superRefine((value, context) => {
+    if (value.adapterMode === "live") {
+      if (value.resendApiKey.trim() === "") {
+        context.addIssue({
+          code: "custom",
+          path: ["resendApiKey"],
+          message: "Email live mode requires email.resend_api_key (Resend API key)",
+        });
+      }
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.fromEmail.trim())) {
+        context.addIssue({
+          code: "custom",
+          path: ["fromEmail"],
+          message: "Email live mode requires a valid email.from_email address",
+        });
+      }
+    }
+  });
+
 const ZkSchema = z.object({
   adapterMode: AdapterModeSchema,
   circuitArtifactsDir: z.string().min(1),
@@ -147,6 +173,12 @@ export const ConfigSchema = z.object({
   reflector: ReflectorSchema,
   trustlessWork: TrustlessWorkSchema,
   passkey: PasskeySchema,
+  email: EmailSchema.default({
+    adapterMode: "stub",
+    resendApiKey: "",
+    fromEmail: "payroll@confide.test",
+    fromName: "Confide Payroll",
+  }),
   zk: ZkSchema,
   fystack: FystackSchema,
 });
@@ -325,6 +357,24 @@ export function buildConfig(): AppConfig {
       relayerApiKey: env(
         "PASSKEY_RELAYER_API_KEY",
         get("passkey", "relayer_api_key", ""),
+      ),
+    },
+    email: {
+      adapterMode: env("EMAIL_ADAPTER_MODE", get("email", "adapter_mode", "stub")),
+      resendApiKey: firstNonEmpty(
+        env("EMAIL_RESEND_API_KEY", ""),
+        env("RESEND_API_KEY", ""),
+        get("email", "resend_api_key", ""),
+      ),
+      fromEmail: firstNonEmpty(
+        env("EMAIL_FROM_EMAIL", ""),
+        get("email", "from_email", ""),
+        "payroll@confide.test",
+      ),
+      fromName: firstNonEmpty(
+        env("EMAIL_FROM_NAME", ""),
+        get("email", "from_name", ""),
+        "Confide Payroll",
       ),
     },
     zk: {
