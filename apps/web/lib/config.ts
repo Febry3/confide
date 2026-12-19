@@ -12,6 +12,7 @@ const AdapterModeSchema = z.enum(["stub", "live"]);
 const AppSchema = z.object({
   baseUrl: z.string().url(),
   dataDir: z.string().min(1),
+  sessionSecret: z.string().default(""),
 });
 
 const AiProviderSchema = z.enum(["stub", "openai-compatible"]);
@@ -219,6 +220,10 @@ export function buildConfig(): AppConfig {
     app: {
       baseUrl: env("APP_BASE_URL", get("app", "base_url", "http://localhost:3100")),
       dataDir: env("DATA_DIR", get("app", "data_dir", ".data")),
+      sessionSecret: firstNonEmpty(
+        env("APP_SESSION_SECRET", ""),
+        get("app", "session_secret", ""),
+      ),
     },
     ai: {
       provider: normalizeAiProvider(env("AI_PROVIDER", get("ai", "provider", "stub"))),

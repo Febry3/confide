@@ -153,8 +153,11 @@ pnpm --filter @payroll/zk-compliance fixtures
 ```bash
 pnpm dev
 # Employer Dashboard: http://localhost:3100/employer
+# Design System Storybook: http://localhost:3100/design-system
 # Claim Portal opens from generated Private Claim Links
 ```
+
+The living design system (tokens, components, charts, motion and dashboard patterns) is documented in [`docs/design-system.md`](docs/design-system.md).
 
 ### Run Tests
 

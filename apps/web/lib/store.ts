@@ -3,6 +3,7 @@ import path from "node:path";
 import { getDataDir } from "./config";
 import { StoreSchema } from "./batches/schema";
 import { createEmptyFystackStoreState } from "./fystack/schema";
+import { createDemoAuthState, hydrateAuthState } from "./auth/seed";
 import type { StoreData } from "./batches/schema";
 
 function storeFilePath(): string {
@@ -16,20 +17,30 @@ function emptyStore(): StoreData {
     verifyCount: 0,
     escrowReleases: [],
     fystack: createEmptyFystackStoreState(),
+    auth: createDemoAuthState(),
   });
+}
+
+function normalizeStore(store: StoreData): StoreData {
+  const hydratedAuth = hydrateAuthState(store.auth);
+  if (hydratedAuth === store.auth) return store;
+  return StoreSchema.parse({ ...store, auth: hydratedAuth });
 }
 
 export function readStore(): StoreData {
   const filePath = storeFilePath();
-  if (!fs.existsSync(filePath)) return emptyStore();
+  if (!fs.existsSync(filePath)) return normalizeStore(emptyStore());
   const raw: unknown = JSON.parse(fs.readFileSync(filePath, "utf8"));
-  return StoreSchema.parse(raw);
+  return normalizeStore(StoreSchema.parse(raw));
 }
 
 export function writeStore(data: StoreData): void {
   const filePath = storeFilePath();
   fs.mkdirSync(path.dirname(filePath), { recursive: true });
-  const validated = StoreSchema.parse(data);
+  const validated = StoreSchema.parse({
+    ...data,
+    auth: hydrateAuthState(data.auth),
+  });
   const tempPath = `${filePath}.${process.pid}.tmp`;
   fs.writeFileSync(tempPath, `${JSON.stringify(validated, null, 2)}\n`);
   fs.renameSync(tempPath, filePath);

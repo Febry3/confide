@@ -6,6 +6,7 @@ import {
   FystackTransferRecordSchema,
   createEmptyFystackStoreState,
 } from "../fystack/schema";
+import { AuthStoreStateSchema } from "../auth/schema";
 
 export const BatchIdSchema = z.string().regex(/^[A-Za-z0-9_-]{3,64}$/);
 
@@ -98,6 +99,11 @@ export const StoreSchema = z.object({
     .default([]),
   fystack: FystackStoreStateSchema.default(() => createEmptyFystackStoreState()),
   pendingBatches: z.record(z.string(), PendingBatchSchema).default({}),
+  auth: AuthStoreStateSchema.default(() => ({
+    users: [],
+    organizations: [],
+    auditEvents: [],
+  })),
 });
 
 export const ClaimLinkResponseSchema = z.object({

@@ -1,6 +1,9 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  async redirects() {
+    return [{ source: "/storybook", destination: "/design-system", permanent: false }];
+  },
   transpilePackages: ["@payroll/zk-compliance"],
   serverExternalPackages: ["snarkjs", "circomlibjs"],
   webpack: (config) => {

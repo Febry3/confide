@@ -96,11 +96,14 @@ export function getPublicFystackConfig() {
   return {
     adapterMode: config.fystack.adapterMode,
     environment: config.fystack.environment,
-    credentialsConfigured: Boolean(
-      config.fystack.apiKey.trim() &&
-        config.fystack.apiSecret.trim() &&
-        config.fystack.workspaceId.trim(),
-    ),
-    walletConfigured: Boolean(config.fystack.walletId.trim()),
+    credentialsConfigured:
+      config.fystack.adapterMode === "live" &&
+      Boolean(
+        config.fystack.apiKey.trim() &&
+          config.fystack.apiSecret.trim() &&
+          config.fystack.workspaceId.trim(),
+      ),
+    walletConfigured:
+      config.fystack.adapterMode === "live" && Boolean(config.fystack.walletId.trim()),
   };
 }

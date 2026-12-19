@@ -48,7 +48,7 @@ function loadIni() {
   const explicit = process.env.ENV_INI_PATH;
   const candidates = explicit
     ? [explicit]
-    : [path.resolve(process.cwd(), "env.ini"), path.join(rootDir, "env.ini")];
+    : [path.resolve(process.cwd(), "env.ini")];
   const existing = candidates.find((candidate) => fs.existsSync(candidate));
   return existing ? parseIni(fs.readFileSync(existing, "utf8")) : {};
 }

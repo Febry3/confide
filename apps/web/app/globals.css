@@ -1,6 +1,7 @@
 @import "tailwindcss";
 
 @theme {
+  /* Product shell (dark, high-contrast) */
   --color-canvas: #07080a;
   --color-elevated: #0b0c0f;
   --color-panel: #0e1014;
@@ -14,18 +15,134 @@
   --color-emerald-glow: #39e6a2;
   --color-red-glow: #ff6b7a;
 
+  /* Design system (light, editorial, bento) — scoped with `ds-` prefix */
+  --color-ds-canvas: #f4f3f0;
+  --color-ds-surface: #ffffff;
+  --color-ds-surface-soft: #faf9f7;
+  --color-ds-surface-muted: #efede8;
+  --color-ds-ink: #1b1b19;
+  --color-ds-ink-soft: #35342f;
+  --color-ds-muted: #69675f;
+  --color-ds-faint: #99968d;
+  --color-ds-line: #e8e5df;
+  --color-ds-line-strong: #d4d0c7;
+  --color-ds-blue: #2563eb;
+  --color-ds-blue-hover: #1d4ed8;
+  --color-ds-blue-soft: #eaf1ff;
+  --color-ds-orange: #f07818;
+  --color-ds-orange-ink: #b45309;
+  --color-ds-orange-soft: #fff0e3;
+  --color-ds-green: #15803d;
+  --color-ds-green-soft: #e7f6ee;
+  --color-ds-amber: #946200;
+  --color-ds-amber-soft: #fff5d9;
+  --color-ds-red: #c93f3f;
+  --color-ds-red-soft: #fdecec;
+  --color-ds-violet: #6d4fe8;
+  --color-ds-violet-soft: #eeeafe;
+
   --font-sans: "Inter", "Geist", ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   --font-mono: "Geist Mono", "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  --font-ds-sans: "Geist", "Inter", ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-ds-mono: "Geist Mono", "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
+  --shadow-ds-card: 0 1px 2px rgba(27, 27, 25, 0.03), 0 10px 30px -18px rgba(27, 27, 25, 0.14);
+  --shadow-ds-raised: 0 2px 4px rgba(27, 27, 25, 0.04), 0 24px 60px -28px rgba(27, 27, 25, 0.22);
+  --shadow-ds-overlay: 0 24px 70px -20px rgba(27, 27, 25, 0.28), 0 2px 6px rgba(27, 27, 25, 0.06);
+
+  --ease-ds-out: cubic-bezier(0.22, 1, 0.36, 1);
+
+  --animate-ds-rise: ds-rise 0.55s cubic-bezier(0.22, 1, 0.36, 1) both;
+  --animate-ds-fade: ds-fade 0.35s ease-out both;
+  --animate-ds-toast: ds-toast 0.32s cubic-bezier(0.22, 1, 0.36, 1) both;
+  --animate-ds-flow: ds-flow 2.8s linear infinite;
+  --animate-ds-grow: ds-grow 0.9s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes ds-rise {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes ds-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes ds-toast {
+  from {
+    opacity: 0;
+    transform: translateY(12px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes ds-flow {
+  to {
+    stroke-dashoffset: -24;
+  }
+}
+
+@keyframes ds-grow {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
 }
 
 @layer base {
   html {
     scroll-behavior: smooth;
+    color-scheme: light;
+  }
+
+  html:has(.site-shell),
+  html:has(.app-shell),
+  html:has(.login-shell) {
     color-scheme: dark;
   }
 
   body {
-    @apply m-0 min-h-screen bg-canvas font-sans text-[15px] leading-[1.55] text-ink antialiased;
+    @apply m-0 min-h-screen font-sans antialiased;
+    background-color: #f4f3f0;
+  }
+
+  body:has(.site-shell),
+  body:has(.app-shell),
+  body:has(.login-shell) {
+    background-color: #07080a;
+  }
+
+  .site-shell,
+  .app-shell,
+  .login-shell {
+    @apply bg-canvas text-ink;
+  }
+
+  .site-shell {
+    @apply text-[15px] leading-[1.55];
+  }
+
+  .app-shell input,
+  .app-shell select,
+  .app-shell textarea,
+  .login-shell input {
+    color-scheme: dark;
   }
 
   button {
@@ -36,15 +153,72 @@
     cursor: not-allowed;
   }
 
-  ::selection {
+  .site-shell ::selection {
     @apply bg-acid text-black;
   }
 
-  input[type="checkbox"] {
+  .site-shell input[type="checkbox"] {
     @apply h-3.5 w-3.5 accent-acid;
   }
 
-  input[type="file"]::file-selector-button {
+  .site-shell input[type="file"]::file-selector-button {
     @apply mr-2 cursor-pointer rounded-md border border-white/10 bg-white/10 px-2 py-1 text-[11px] text-ink;
+  }
+}
+
+@layer components {
+  .ds {
+    color-scheme: light;
+    font-feature-settings: "ss01" 1, "cv05" 1;
+  }
+
+  .ds ::selection {
+    background: var(--color-ds-blue);
+    color: #ffffff;
+  }
+
+  .ds-dot-grid {
+    background-image: radial-gradient(rgba(27, 27, 25, 0.11) 1px, transparent 1px);
+    background-size: 14px 14px;
+  }
+
+  .ds-scrollbar-none {
+    scrollbar-width: none;
+  }
+
+  .ds-scrollbar-none::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+@media print {
+  body:has(.invoice-print-root) * {
+    visibility: hidden;
+  }
+  body:has(.invoice-print-root) .invoice-print-root,
+  body:has(.invoice-print-root) .invoice-print-root * {
+    visibility: visible;
+  }
+  body:has(.invoice-print-root) .invoice-print-root {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    padding: 0;
+    background: #ffffff;
+    color: #111827;
+  }
+  .no-print {
+    display: none !important;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ds *,
+  .ds *::before,
+  .ds *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
   }
 }

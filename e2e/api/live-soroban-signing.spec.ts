@@ -38,6 +38,7 @@ function emptyStoreWithBatch(): StoreData {
     escrowReleases: [],
     fystack: createEmptyFystackStoreState(),
     pendingBatches: {},
+    auth: { users: [], organizations: [], auditEvents: [] },
   };
 }
 
