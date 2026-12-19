@@ -23,6 +23,7 @@ import type {
   BatchLockPendingResponse,
   BatchLockResponse,
 } from "@/lib/batches/schema";
+import { ActiveOrgResponseSchema } from "@/lib/auth/schema";
 import { InvoiceListResponseSchema } from "@/lib/invoices/schema";
 import type { StoredInvoice } from "@/lib/invoices/schema";
 import { invoiceToPayoutItem } from "@/lib/invoices/mapping";
@@ -114,8 +115,28 @@ export default function EmployerDashboard() {
 
   useEffect(() => {
     void handleLoadTreasury();
+    void handleLoadOrgPolicy();
+    const handler = () => {
+      void handleLoadTreasury();
+      void handleLoadOrgPolicy();
+    };
+    window.addEventListener("confide:org-switch", handler);
+    return () => window.removeEventListener("confide:org-switch", handler);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  async function handleLoadOrgPolicy() {
+    try {
+      const response = await fetch("/api/orgs/active");
+      if (!response.ok) return;
+      const parsed = ActiveOrgResponseSchema.safeParse(await response.json());
+      if (parsed.success) {
+        setPolicyCapUsd(parsed.data.org.defaultPolicyCapUsd);
+      }
+    } catch {
+      // Keep the configured fallback cap if the organization policy is unreachable.
+    }
+  }
 
   function toExtractedPayload(items: readonly RowState[]): ExtractedPayoutItem[] {
     return items.map(({ rowKey: _rowKey, anomalies: _anomalies, ...item }) => item);

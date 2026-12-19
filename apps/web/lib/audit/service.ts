@@ -19,14 +19,20 @@ export function getAuditAdapter(): LlmAuditAdapter {
   return stubLlmAuditAdapter;
 }
 
+export type AuditRunOptions = {
+  policyCapUsd?: number;
+};
+
 export async function runAuditDocuments(
   inputs: readonly AuditInput[],
   adapter: LlmAuditAdapter = getAuditAdapter(),
+  options: AuditRunOptions = {},
 ): Promise<AuditResponse> {
   if (inputs.length === 0) {
     throw new Error("At least one document is required for audit");
   }
   const config = getConfig();
+  const policyCapUsd = options.policyCapUsd ?? config.ai.policyCapUsd;
   const files = [];
   const extracted = [];
   for (const input of inputs) {
@@ -39,7 +45,7 @@ export async function runAuditDocuments(
     extracted.push(...items);
   }
   const items = validateAuditItems(extracted, {
-    policyCapUsd: config.ai.policyCapUsd,
+    policyCapUsd,
   });
   let errorCount = 0;
   let warningCount = 0;
@@ -66,7 +72,7 @@ export async function runAuditDocuments(
       count: items.length,
       errorCount,
       warningCount,
-      policyCapUsd: config.ai.policyCapUsd,
+      policyCapUsd,
       profile: {
         kind: firstInput.kind,
         adapter: adapter.name,
@@ -78,6 +84,7 @@ export async function runAuditDocuments(
 export async function runAudit(
   input: AuditInput,
   adapter: LlmAuditAdapter = getAuditAdapter(),
+  options: AuditRunOptions = {},
 ): Promise<AuditResponse> {
-  return runAuditDocuments([input], adapter);
+  return runAuditDocuments([input], adapter, options);
 }

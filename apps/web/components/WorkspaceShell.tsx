@@ -78,6 +78,12 @@ export default function WorkspaceShell({
   }, []);
 
   useEffect(() => {
+    if (initialSession) {
+      setSession(initialSession);
+    }
+  }, [initialSession]);
+
+  useEffect(() => {
     let cancelled = false;
     async function refreshSession() {
       try {

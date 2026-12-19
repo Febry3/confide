@@ -1,7 +1,9 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { AuditErrorSchema } from "@/lib/audit/schema";
-import { runAuditDocuments } from "@/lib/audit/service";
+import { getAuditAdapter, runAuditDocuments } from "@/lib/audit/service";
+import { getSessionPayloadFromRequest } from "@/lib/auth/session";
+import { resolveRequestOrgContext } from "@/lib/auth/service";
 import { AuditValidationError, detectDocumentKind } from "@/lib/audit/types";
 import type { AuditInput } from "@/lib/audit/types";
 
@@ -83,7 +85,11 @@ export async function POST(request: Request) {
         kind: parsedKind,
       });
     }
-    const response = await runAuditDocuments(inputs);
+    const sessionPayload = getSessionPayloadFromRequest(request);
+    const orgContext = resolveRequestOrgContext(sessionPayload);
+    const response = await runAuditDocuments(inputs, getAuditAdapter(), {
+      policyCapUsd: orgContext.org.defaultPolicyCapUsd,
+    });
     return NextResponse.json(response, { status: 200 });
   } catch (error) {
     if (error instanceof AuditValidationError) {
