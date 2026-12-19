@@ -37,6 +37,7 @@ function emptyStoreWithBatch(): StoreData {
     verifyCount: 0,
     escrowReleases: [],
     fystack: createEmptyFystackStoreState(),
+    pendingBatches: {},
   };
 }
 

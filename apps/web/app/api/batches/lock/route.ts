@@ -35,7 +35,7 @@ export async function POST(request: Request) {
   }
   try {
     const result = await lockBatch(parsed.data);
-    return NextResponse.json(result, { status: 201 });
+    return NextResponse.json(result, { status: result.status === "pending" ? 202 : 201 });
   } catch (error) {
     if (error instanceof BatchDomainError) {
       return errorResponse(error.status, error.code, error.message, error.details);

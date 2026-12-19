@@ -11,10 +11,17 @@ import { formatStroops } from "@/lib/fx/math";
 import {
   SolvencyCheckResponseSchema,
   TreasuryWalletSummarySchema,
+  isTerminalTransferStatus,
 } from "@/lib/fystack/schema";
 import type { TreasuryWalletSummary } from "@/lib/fystack/schema";
-import { BatchLockResponseSchema } from "@/lib/batches/schema";
-import type { BatchLockResponse } from "@/lib/batches/schema";
+import {
+  BatchLockPendingResponseSchema,
+  BatchLockResponseSchema,
+} from "@/lib/batches/schema";
+import type {
+  BatchLockPendingResponse,
+  BatchLockResponse,
+} from "@/lib/batches/schema";
 import { ui } from "@/lib/ui";
 
 type RowState = AuditedPayoutItem & { rowKey: string };
@@ -41,6 +48,21 @@ function apiErrorMessage(payload: unknown, fallback: string): string {
   return fallback;
 }
 
+function apiErrorCode(payload: unknown): string | null {
+  if (
+    typeof payload === "object" &&
+    payload !== null &&
+    "error" in payload &&
+    typeof payload.error === "object" &&
+    payload.error !== null &&
+    "code" in payload.error &&
+    typeof payload.error.code === "string"
+  ) {
+    return payload.error.code;
+  }
+  return null;
+}
+
 function withKeys(items: AuditedPayoutItem[]): RowState[] {
   return items.map((item, index) => ({
     ...item,
@@ -65,6 +87,8 @@ export default function EmployerDashboard() {
   const [locking, setLocking] = useState(false);
   const [lockError, setLockError] = useState<string | null>(null);
   const [lockedBatch, setLockedBatch] = useState<BatchLockResponse | null>(null);
+  const [pendingBatch, setPendingBatch] = useState<BatchLockPendingResponse | null>(null);
+  const [refreshingFunding, setRefreshingFunding] = useState(false);
   const [copiedInvoice, setCopiedInvoice] = useState<string | null>(null);
   const [treasury, setTreasury] = useState<TreasuryWalletSummary | null>(null);
   const [treasuryLoading, setTreasuryLoading] = useState(false);
@@ -93,6 +117,7 @@ export default function EmployerDashboard() {
     setFxError(null);
     setLockError(null);
     setLockedBatch(null);
+    setPendingBatch(null);
     setTreasuryCheck(null);
     setTreasuryBlockError(null);
   }
@@ -245,17 +270,17 @@ export default function EmployerDashboard() {
       });
       const payload: unknown = await response.json();
       if (!response.ok) {
-        const message =
-          typeof payload === "object" &&
-          payload !== null &&
-          "error" in payload &&
-          typeof payload.error === "object" &&
-          payload.error !== null &&
-          "message" in payload.error &&
-          typeof payload.error.message === "string"
-            ? payload.error.message
-            : `Batch lock failed with HTTP ${response.status}`;
-        setLockError(message);
+        setLockError(apiErrorMessage(payload, `Batch lock failed with HTTP ${response.status}`));
+        return;
+      }
+      if (response.status === 202) {
+        const parsedPending = BatchLockPendingResponseSchema.safeParse(payload);
+        if (!parsedPending.success) {
+          setLockError("Batch funding pending response failed schema validation");
+          return;
+        }
+        setPendingBatch(parsedPending.data);
+        setLockedBatch(null);
         return;
       }
       const parsed = BatchLockResponseSchema.safeParse(payload);
@@ -264,10 +289,54 @@ export default function EmployerDashboard() {
         return;
       }
       setLockedBatch(parsed.data);
+      setPendingBatch(null);
+      await handleLoadTreasury();
     } catch (err) {
       setLockError(err instanceof Error ? err.message : "Network error locking batch");
     } finally {
       setLocking(false);
+    }
+  }
+
+  async function handleRefreshFunding() {
+    if (!pendingBatch || refreshingFunding) return;
+    setRefreshingFunding(true);
+    setLockError(null);
+    try {
+      const response = await fetch(
+        `/api/batches/${encodeURIComponent(pendingBatch.batchId)}/funding/refresh`,
+        { method: "POST" },
+      );
+      const payload: unknown = await response.json();
+      if (response.status === 202) {
+        const parsedPending = BatchLockPendingResponseSchema.safeParse(payload);
+        if (!parsedPending.success) {
+          setLockError("Fystack funding refresh response failed schema validation");
+          return;
+        }
+        setPendingBatch(parsedPending.data);
+        return;
+      }
+      if (!response.ok) {
+        const code = apiErrorCode(payload);
+        setLockError(apiErrorMessage(payload, `Fystack funding refresh failed with HTTP ${response.status}`));
+        if (code === "FSTACK_TRANSFER_FAILED" || code === "FSTACK_TRANSFER_CANCELLED") {
+          setPendingBatch(null);
+        }
+        return;
+      }
+      const parsed = BatchLockResponseSchema.safeParse(payload);
+      if (!parsed.success) {
+        setLockError("Fystack funding completion response failed schema validation");
+        return;
+      }
+      setLockedBatch(parsed.data);
+      setPendingBatch(null);
+      await handleLoadTreasury();
+    } catch (err) {
+      setLockError(err instanceof Error ? err.message : "Network error refreshing Fystack funding");
+    } finally {
+      setRefreshingFunding(false);
     }
   }
 
@@ -1007,7 +1076,13 @@ export default function EmployerDashboard() {
               <div className="flex flex-wrap items-center gap-2.5">
                 <button
                   className={ui.btnAccent}
-                  disabled={!fx.valid || !fx.solvency.balanced || !treasuryReady || locking}
+                  disabled={
+                    !fx.valid ||
+                    !fx.solvency.balanced ||
+                    !treasuryReady ||
+                    locking ||
+                    pendingBatch !== null
+                  }
                   onClick={handleLockBatch}
                 >
                   {locking ? "Locking escrow…" : "Lock Batch Escrow"}
@@ -1022,6 +1097,95 @@ export default function EmployerDashboard() {
           </p>
         ) : null}
       </section>
+
+      {pendingBatch ? (
+        <section className={ui.card} aria-labelledby="pending-funding-heading">
+          <div className={ui.sectionHead}>
+            <div className={ui.sectionHeadLeft}>
+              <span className={ui.stepIndex}>04</span>
+              <div>
+                <h2 id="pending-funding-heading" className={ui.stepTitle}>
+                  Fystack MPC Funding Pending Approval
+                </h2>
+                <p className={ui.stepDesc}>
+                  The aggregate batch USDC transfer is awaiting Fystack MPC policy approval. The Merkle
+                  root is not committed on Soroban and no claim links are issued until the transfer
+                  executes.
+                </p>
+              </div>
+            </div>
+            <span className={ui.badgeWarn} role="status">
+              {pendingBatch.fystack.status}
+            </span>
+          </div>
+          <div
+            className="mb-3.5 mt-1 grid grid-cols-1 gap-2.5 md:grid-cols-2"
+            aria-label="Fystack MPC Funding Pending"
+          >
+            <div className={ui.batchField}>
+              <div className={ui.batchFieldLabel}>Batch ID</div>
+              <div className={`${ui.batchFieldValue} font-mono`}>{pendingBatch.batchId}</div>
+            </div>
+            <div className={ui.batchField}>
+              <div className={ui.batchFieldLabel}>Escrow · {pendingBatch.escrow.status}</div>
+              <div className={`${ui.batchFieldValue} font-mono`}>{pendingBatch.escrow.contractId}</div>
+            </div>
+            <div className={ui.batchField}>
+              <div className={ui.batchFieldLabel}>Aggregate funding total</div>
+              <div className={ui.batchFieldValue}>
+                {pendingBatch.totalUsdc} USDC{" "}
+                <span className="font-mono text-[11px] text-dim">
+                  ({pendingBatch.totalUsdcStroops} stroops)
+                </span>
+              </div>
+            </div>
+            <div className={ui.batchField}>
+              <div className={ui.batchFieldLabel}>Fystack transfer ID</div>
+              <div className={`${ui.batchFieldValue} font-mono`} data-testid="fystack-pending-transfer-id">
+                {pendingBatch.fystack.transferId}
+              </div>
+            </div>
+            <div className={ui.batchField}>
+              <div className={ui.batchFieldLabel}>Idempotency key</div>
+              <div
+                className={`${ui.batchFieldValue} break-all font-mono text-[11px]`}
+                data-testid="fystack-pending-idempotency-key"
+              >
+                {pendingBatch.fystack.idempotencyKey}
+              </div>
+            </div>
+            <div className={ui.batchField}>
+              <div className={ui.batchFieldLabel}>Lifecycle status</div>
+              <div className={ui.batchFieldValue} data-testid="fystack-pending-status">
+                <span className={ui.badgeWarn} role="status">
+                  {pendingBatch.fystack.status}
+                </span>
+              </div>
+            </div>
+          </div>
+          <div className="flex flex-wrap items-center gap-3">
+            <button
+              className={ui.btnAccent}
+              onClick={handleRefreshFunding}
+              disabled={refreshingFunding || isTerminalTransferStatus(pendingBatch.fystack.status)}
+            >
+              {refreshingFunding ? "Refreshing Fystack Transfer…" : "Refresh Fystack Transfer Status"}
+            </button>
+            {pendingBatch.fystack.explorerUrl ? (
+              <a
+                className={ui.explorerLink}
+                href={pendingBatch.fystack.explorerUrl}
+                target="_blank"
+                rel="noreferrer"
+              >
+                View Fystack MPC funding on Stellar Explorer ↗
+              </a>
+            ) : (
+              <span className={ui.muted}>Explorer link appears once Fystack executes the transfer.</span>
+            )}
+          </div>
+        </section>
+      ) : null}
 
       {lockedBatch ? (
         <section className={ui.card} aria-labelledby="escrow-heading">
@@ -1064,6 +1228,71 @@ export default function EmployerDashboard() {
               <div className={ui.batchFieldLabel}>Merkle Root</div>
               <div className={`${ui.batchFieldValue} font-mono`}>{lockedBatch.merkleRootHex}</div>
             </div>
+          </div>
+          <div
+            className="mb-3.5 rounded-[11px] border border-white/[0.08] bg-white/[0.025] px-4 py-4"
+            aria-label="Fystack MPC Funding"
+            data-testid="fystack-funding-card"
+          >
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+              <div className="font-mono text-[9.5px] uppercase tracking-[0.08em] text-dim">
+                Fystack MPC Funding Transfer · Corporate Treasury → Trustless Work Escrow
+              </div>
+              <span className={ui.badgeOk} role="status" data-testid="fystack-funding-status">
+                {lockedBatch.fystack.status}
+              </span>
+            </div>
+            <div className="grid grid-cols-1 gap-2.5 md:grid-cols-2">
+              <div className={ui.batchField}>
+                <div className={ui.batchFieldLabel}>Fystack transfer ID</div>
+                <div
+                  className={`${ui.batchFieldValue} font-mono`}
+                  data-testid="fystack-transfer-id"
+                >
+                  {lockedBatch.fystack.transferId}
+                </div>
+              </div>
+              <div className={ui.batchField}>
+                <div className={ui.batchFieldLabel}>Idempotency key</div>
+                <div
+                  className={`${ui.batchFieldValue} break-all font-mono text-[11px]`}
+                  data-testid="fystack-idempotency-key"
+                >
+                  {lockedBatch.fystack.idempotencyKey}
+                </div>
+              </div>
+              <div className={ui.batchField}>
+                <div className={ui.batchFieldLabel}>Aggregate USDC transfer</div>
+                <div className={ui.batchFieldValue}>
+                  {formatStroops(BigInt(lockedBatch.fystack.amountStroops))} USDC{" "}
+                  <span className="font-mono text-[11px] text-dim">
+                    ({lockedBatch.fystack.amountStroops} stroops)
+                  </span>
+                </div>
+              </div>
+              <div className={ui.batchField}>
+                <div className={ui.batchFieldLabel}>MPC Treasury wallet source</div>
+                <div className={`${ui.batchFieldValue} break-all font-mono text-[11px]`}>
+                  {lockedBatch.fystack.walletId} · {lockedBatch.fystack.adapter}
+                </div>
+              </div>
+            </div>
+            <p className={`${ui.muted} mb-0 mt-3 text-[11.5px]`}>
+              Fystack received only the aggregate batch total, escrow destination, asset identifier, and
+              opaque batch reference — zero salaries, identities, Merkle leaves, or claim secrets.
+            </p>
+            {lockedBatch.fystack.explorerUrl ? (
+              <div className="mt-2.5 flex flex-wrap items-center gap-3.5 text-[12.5px]">
+                <a
+                  className={ui.explorerLink}
+                  href={lockedBatch.fystack.explorerUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  View Fystack MPC funding on Stellar Explorer ↗
+                </a>
+              </div>
+            ) : null}
           </div>
           <p className={`${ui.muted} my-0 mt-1`}>
             On-chain commitment contains only batch ID, Merkle root, escrow linkage, and total amount — no

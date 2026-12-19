@@ -4,7 +4,7 @@
 
 **Blocked by:** `02: Fystack MPC Treasury Config, Wallet Status & Live Solvency Reserve Check`
 
-**Status:** ready-for-agent
+**Status:** done
 
 **Labels:** enhancement, ready-for-agent
 
@@ -14,10 +14,10 @@ covering the problem, fix, evidence, verification command, and residual risks.
 
 ## Acceptance Criteria
 
-- [ ] Locking a batch triggers an idempotent Fystack MPC USDC withdrawal (`X-Idempotency-Key` derived deterministically from the batch ID) for the exact aggregate batch Stroops total into the Trustless Work Escrow, preventing duplicate treasury debits on retry.
-- [ ] The Fystack withdrawal payload receives only the aggregate total, destination address, asset identifier, and opaque batch reference—never individual contractor labels, individual salaries, Merkle leaves, or Claim Credentials.
-- [ ] The AI Auditor remains strictly read/analyze-only and has zero access to Fystack credentials, adapter instances, or withdrawal endpoints.
-- [ ] Fystack transfer lifecycle states (`PENDING_APPROVAL`, `QUEUED`, `FUNDING_GAS`, `PROCESSING`, `EXECUTED`, `FAILED`, `CANCELLED`) are modeled as an exhaustive discriminated union, persisted with the batch record, and refreshable via a dedicated status polling endpoint.
-- [ ] If the Fystack MPC transfer fails or is cancelled, the batch lock aborts cleanly with a structured error and does not commit a Merkle Root on Soroban or issue claim links.
-- [ ] The Employer Dashboard displays the Fystack MPC funding card alongside Trustless Work Escrow and Soroban Verifier commitment details (transfer ID, idempotency key, lifecycle status badge, refresh button when pending, and Stellar Testnet Explorer link).
-- [ ] Verified through Playwright API and browser E2E tests covering end-to-end Employer Audit -> Reflector FX & Fystack Solvency -> Fystack-Funded Escrow Lock -> Contractor Passkey & Real Groth16 Private Claim, idempotency protection, failed-transfer abort behavior, and zero salary/secret leakage into Fystack transfer records.
+- [x] Locking a batch triggers an idempotent Fystack MPC USDC withdrawal (`X-Idempotency-Key` derived deterministically from the batch ID) for the exact aggregate batch Stroops total into the Trustless Work Escrow, preventing duplicate treasury debits on retry.
+- [x] The Fystack withdrawal payload receives only the aggregate total, destination address, asset identifier, and opaque batch reference—never individual contractor labels, individual salaries, Merkle leaves, or Claim Credentials.
+- [x] The AI Auditor remains strictly read/analyze-only and has zero access to Fystack credentials, adapter instances, or withdrawal endpoints.
+- [x] Fystack transfer lifecycle states (`PENDING_APPROVAL`, `QUEUED`, `FUNDING_GAS`, `PROCESSING`, `EXECUTED`, `FAILED`, `CANCELLED`) are modeled as an exhaustive discriminated union, persisted with the batch record, and refreshable via a dedicated status polling endpoint.
+- [x] If the Fystack MPC transfer fails or is cancelled, the batch lock aborts cleanly with a structured error and does not commit a Merkle Root on Soroban or issue claim links.
+- [x] The Employer Dashboard displays the Fystack MPC funding card alongside Trustless Work Escrow and Soroban Verifier commitment details (transfer ID, idempotency key, lifecycle status badge, refresh button when pending, and Stellar Testnet Explorer link).
+- [x] Verified through Playwright API and browser E2E tests covering end-to-end Employer Audit -> Reflector FX & Fystack Solvency -> Fystack-Funded Escrow Lock -> Contractor Passkey & Real Groth16 Private Claim, idempotency protection, failed-transfer abort behavior, and zero salary/secret leakage into Fystack transfer records.

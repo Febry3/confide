@@ -24,6 +24,15 @@ export const StoredClaimSchema = z.object({
   claimLink: z.string().url(),
 });
 
+export const StoredEscrowSchema = z.object({
+  adapter: z.string(),
+  contractId: z.string(),
+  status: z.literal("funded"),
+  deployTxHash: z.string(),
+  fundTxHash: z.string(),
+  explorerUrl: z.string().url(),
+});
+
 export const StoredBatchSchema = z.object({
   batchId: z.string(),
   createdAt: z.string(),
@@ -45,6 +54,32 @@ export const StoredBatchSchema = z.object({
   fystackFunding: FystackTransferRecordSchema.optional(),
 });
 
+export const PendingBatchLeafSchema = z.object({
+  secret: z.string().regex(/^\d+$/),
+  amountUsdcStroops: StroopsIntegerSchema,
+});
+
+export const PendingBatchQuoteSchema = z.object({
+  id: z.string(),
+  recipientLabel: z.string(),
+  amountUsdcStroops: StroopsIntegerSchema,
+  amountUsdc: z.string(),
+});
+
+export const PendingBatchSchema = z.object({
+  batchId: z.string(),
+  createdAt: z.string(),
+  merkleRootDecimal: z.string().regex(/^\d+$/),
+  merkleRootHex: z.string().regex(/^[0-9a-f]{64}$/),
+  totalUsdcStroops: StroopsIntegerSchema,
+  totalUsdc: z.string(),
+  leaves: z.array(PendingBatchLeafSchema),
+  quotes: z.array(PendingBatchQuoteSchema),
+  escrow: StoredEscrowSchema,
+  fystackFunding: FystackTransferRecordSchema,
+});
+export type PendingBatch = z.infer<typeof PendingBatchSchema>;
+
 export const StoreSchema = z.object({
   batches: z.record(z.string(), StoredBatchSchema),
   nullifiers: z.record(z.string(), z.boolean()),
@@ -62,6 +97,7 @@ export const StoreSchema = z.object({
     )
     .default([]),
   fystack: FystackStoreStateSchema.default(() => createEmptyFystackStoreState()),
+  pendingBatches: z.record(z.string(), PendingBatchSchema).default({}),
 });
 
 export const ClaimLinkResponseSchema = z.object({
@@ -81,19 +117,13 @@ export const CommittedBatchMetadataSchema = z.object({
 });
 
 export const BatchLockResponseSchema = z.object({
+  status: z.literal("completed"),
   batchId: z.string(),
   merkleRootHex: z.string(),
   totalUsdcStroops: StroopsIntegerSchema,
   totalUsdc: z.string(),
   createdAt: z.string(),
-  escrow: z.object({
-    adapter: z.string(),
-    contractId: z.string(),
-    status: z.literal("funded"),
-    deployTxHash: z.string(),
-    fundTxHash: z.string(),
-    explorerUrl: z.string().url(),
-  }),
+  escrow: StoredEscrowSchema,
   verifier: z.object({
     adapter: z.string(),
     contractId: z.string(),
@@ -102,7 +132,23 @@ export const BatchLockResponseSchema = z.object({
     committedData: CommittedBatchMetadataSchema,
   }),
   claims: z.array(ClaimLinkResponseSchema),
+  fystack: FystackTransferRecordSchema,
 });
+
+export const BatchLockPendingResponseSchema = z.object({
+  status: z.literal("pending"),
+  batchId: z.string(),
+  createdAt: z.string(),
+  totalUsdcStroops: StroopsIntegerSchema,
+  totalUsdc: z.string(),
+  escrow: StoredEscrowSchema,
+  fystack: FystackTransferRecordSchema,
+});
+
+export const BatchLockResultSchema = z.union([
+  BatchLockResponseSchema,
+  BatchLockPendingResponseSchema,
+]);
 
 export const BatchDetailResponseSchema = z.object({
   batchId: z.string(),
@@ -116,6 +162,7 @@ export const BatchDetailResponseSchema = z.object({
   commitExplorerUrl: z.string().url(),
   escrowExplorerUrl: z.string().url(),
   claimCount: z.number().int().nonnegative(),
+  fystack: FystackTransferRecordSchema.optional(),
 });
 
 export const BatchErrorResponseSchema = z.object({
@@ -131,4 +178,6 @@ export type StoredClaim = z.infer<typeof StoredClaimSchema>;
 export type StoredBatch = z.infer<typeof StoredBatchSchema>;
 export type StoreData = z.infer<typeof StoreSchema>;
 export type BatchLockResponse = z.infer<typeof BatchLockResponseSchema>;
+export type BatchLockPendingResponse = z.infer<typeof BatchLockPendingResponseSchema>;
+export type BatchLockResult = z.infer<typeof BatchLockResultSchema>;
 export type BatchDetailResponse = z.infer<typeof BatchDetailResponseSchema>;

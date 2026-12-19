@@ -34,6 +34,7 @@ export async function GET(
     commitExplorerUrl: batch.commitExplorerUrl,
     escrowExplorerUrl: batch.escrowExplorerUrl,
     claimCount: batch.claims.length,
+    fystack: batch.fystackFunding,
   });
   return NextResponse.json(detail, { status: 200 });
 }

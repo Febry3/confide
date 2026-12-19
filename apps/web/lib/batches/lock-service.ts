@@ -16,11 +16,26 @@ import { getEscrowAdapter } from "../adapters/escrow-adapter";
 import { getSorobanVerifierAdapter } from "../adapters/soroban-verifier-adapter";
 import { getFystackTreasuryAdapter } from "../adapters/fystack-treasury-adapter";
 import { TreasuryDomainError } from "../fystack/errors";
+import { deriveFystackIdempotencyKey } from "../fystack/idempotency";
 import { evaluateTreasuryCoverage } from "../fystack/solvency";
 import { ensureTreasuryWallet } from "../fystack/service";
+import { isFailedTransferStatus, isTerminalTransferStatus } from "../fystack/schema";
+import type { FystackTransferRecord } from "../fystack/schema";
 import { readStore, updateStore } from "../store";
-import { BatchLockResponseSchema } from "./schema";
-import type { BatchLockRequest, BatchLockResponse, StoredClaim } from "./schema";
+import {
+  BatchLockPendingResponseSchema,
+  BatchLockResponseSchema,
+  PendingBatchSchema,
+} from "./schema";
+import type {
+  BatchLockPendingResponse,
+  BatchLockRequest,
+  BatchLockResponse,
+  BatchLockResult,
+  PendingBatch,
+  StoredBatch,
+  StoredClaim,
+} from "./schema";
 
 export class BatchDomainError extends Error {
   readonly code: string;
@@ -36,6 +51,199 @@ export class BatchDomainError extends Error {
   }
 }
 
+function throwFundingFailed(transfer: FystackTransferRecord): never {
+  const code = transfer.status === "CANCELLED" ? "FSTACK_TRANSFER_CANCELLED" : "FSTACK_TRANSFER_FAILED";
+  const details = [
+    `transferId: ${transfer.transferId}`,
+    `status: ${transfer.status}`,
+    `idempotencyKey: ${transfer.idempotencyKey}`,
+  ];
+  if (transfer.failureReason) details.push(`reason: ${transfer.failureReason}`);
+  throw new BatchDomainError(
+    code,
+    `Fystack MPC funding transfer ${transfer.transferId} ended with status ${transfer.status}${
+      transfer.failureReason ? `: ${transfer.failureReason}` : ""
+    }`,
+    422,
+    details,
+  );
+}
+
+function pendingToResponse(pending: PendingBatch): BatchLockPendingResponse {
+  return BatchLockPendingResponseSchema.parse({
+    status: "pending",
+    batchId: pending.batchId,
+    createdAt: pending.createdAt,
+    totalUsdcStroops: pending.totalUsdcStroops,
+    totalUsdc: pending.totalUsdc,
+    escrow: pending.escrow,
+    fystack: pending.fystackFunding,
+  });
+}
+
+async function finalizePendingBatch(
+  pending: PendingBatch,
+  dependencies: {
+    sorobanAdapter?: ReturnType<typeof getSorobanVerifierAdapter>;
+  } = {},
+): Promise<BatchLockResponse> {
+  const config = getConfig();
+  const sorobanAdapter = dependencies.sorobanAdapter ?? getSorobanVerifierAdapter();
+  const batchIdField = batchIdToField(pending.batchId);
+  const leaves = pending.leaves.map((leaf) => ({
+    secret: BigInt(leaf.secret),
+    amountUsdcStroops: BigInt(leaf.amountUsdcStroops),
+    kycVerified: true,
+    batchId: batchIdField,
+  }));
+  const tree = buildPayoutMerkleTree(leaves, config.zk.circuitDepth);
+  const recomputedRootHex = bytesToHexString(fieldToBytes32(tree.root));
+  if (recomputedRootHex !== pending.merkleRootHex) {
+    throw new BatchDomainError(
+      "MERKLE_ROOT_MISMATCH",
+      "Pending batch Merkle root could not be reproduced from stored leaves",
+      500,
+    );
+  }
+
+  const commit = await sorobanAdapter.commitRoot({
+    batchId: pending.batchId,
+    merkleRootHex: pending.merkleRootHex,
+    employerAddress: config.stellar.deployerPublicKey || "GEMPLOYERSTUB",
+    escrowContractId: pending.escrow.contractId,
+    totalAmountStroops: pending.totalUsdcStroops,
+  });
+
+  const claimLinks: StoredClaim[] = pending.quotes.map((quote, index) => {
+    const leaf = pending.leaves[index];
+    if (!leaf) throw new Error("Missing leaf while creating claim link");
+    const path = tree.getProof(index);
+    const credential = createClaimCredential({
+      batchId: pending.batchId,
+      invoiceId: quote.id,
+      recipientLabel: quote.recipientLabel,
+      amountUsdcStroops: quote.amountUsdcStroops,
+      secret: leaf.secret,
+      merkleRoot: tree.root,
+      pathElements: path.pathElements,
+      pathIndices: path.pathIndices,
+    });
+    const token = encodeClaimCredential(credential);
+    const claimLink = `${config.app.baseUrl.replace(/\/$/, "")}/claim/${encodeURIComponent(token)}`;
+    return {
+      invoiceId: quote.id,
+      recipientLabel: quote.recipientLabel,
+      amountUsdcStroops: quote.amountUsdcStroops,
+      amountUsdc: quote.amountUsdc,
+      claimToken: token,
+      claimLink,
+    };
+  });
+
+  const storedBatch: StoredBatch = {
+    batchId: pending.batchId,
+    createdAt: pending.createdAt,
+    merkleRootDecimal: pending.merkleRootDecimal,
+    merkleRootHex: pending.merkleRootHex,
+    totalUsdcStroops: pending.totalUsdcStroops,
+    totalUsdc: pending.totalUsdc,
+    escrowAdapter: pending.escrow.adapter,
+    escrowContractId: pending.escrow.contractId,
+    escrowStatus: "funded",
+    escrowDeployTxHash: pending.escrow.deployTxHash,
+    escrowFundTxHash: pending.escrow.fundTxHash,
+    escrowExplorerUrl: pending.escrow.explorerUrl,
+    sorobanAdapter: sorobanAdapter.name,
+    verifierContractId: commit.contractId,
+    commitTxHash: commit.txHash,
+    commitExplorerUrl: commit.explorerUrl,
+    claims: claimLinks,
+    fystackFunding: pending.fystackFunding,
+  };
+  updateStore((store) => {
+    store.batches[pending.batchId] = storedBatch;
+    delete store.pendingBatches[pending.batchId];
+  });
+
+  return BatchLockResponseSchema.parse({
+    status: "completed",
+    batchId: pending.batchId,
+    merkleRootHex: pending.merkleRootHex,
+    totalUsdcStroops: pending.totalUsdcStroops,
+    totalUsdc: pending.totalUsdc,
+    createdAt: pending.createdAt,
+    escrow: pending.escrow,
+    verifier: {
+      adapter: sorobanAdapter.name,
+      contractId: commit.contractId,
+      commitTxHash: commit.txHash,
+      explorerUrl: commit.explorerUrl,
+      committedData: {
+        batchId: pending.batchId,
+        merkleRootHex: pending.merkleRootHex,
+        escrowContractId: pending.escrow.contractId,
+        verifierContractId: commit.contractId,
+        totalAmountStroops: pending.totalUsdcStroops,
+      },
+    },
+    claims: claimLinks.map((claim) => ({
+      invoiceId: claim.invoiceId,
+      recipientLabel: claim.recipientLabel,
+      amountUsdcStroops: claim.amountUsdcStroops,
+      amountUsdc: claim.amountUsdc,
+      claimLink: claim.claimLink,
+    })),
+    fystack: pending.fystackFunding,
+  });
+}
+
+function batchLockResponseFromStored(batch: StoredBatch): BatchLockResponse {
+  if (!batch.fystackFunding) {
+    throw new BatchDomainError(
+      "FSTACK_FUNDING_NOT_FOUND",
+      `Batch ${batch.batchId} has no Fystack MPC funding record`,
+      404,
+    );
+  }
+  return BatchLockResponseSchema.parse({
+    status: "completed",
+    batchId: batch.batchId,
+    merkleRootHex: batch.merkleRootHex,
+    totalUsdcStroops: batch.totalUsdcStroops,
+    totalUsdc: batch.totalUsdc,
+    createdAt: batch.createdAt,
+    escrow: {
+      adapter: batch.escrowAdapter,
+      contractId: batch.escrowContractId,
+      status: "funded",
+      deployTxHash: batch.escrowDeployTxHash,
+      fundTxHash: batch.escrowFundTxHash,
+      explorerUrl: batch.escrowExplorerUrl,
+    },
+    verifier: {
+      adapter: batch.sorobanAdapter,
+      contractId: batch.verifierContractId,
+      commitTxHash: batch.commitTxHash,
+      explorerUrl: batch.commitExplorerUrl,
+      committedData: {
+        batchId: batch.batchId,
+        merkleRootHex: batch.merkleRootHex,
+        escrowContractId: batch.escrowContractId,
+        verifierContractId: batch.verifierContractId,
+        totalAmountStroops: batch.totalUsdcStroops,
+      },
+    },
+    claims: batch.claims.map((claim) => ({
+      invoiceId: claim.invoiceId,
+      recipientLabel: claim.recipientLabel,
+      amountUsdcStroops: claim.amountUsdcStroops,
+      amountUsdc: claim.amountUsdc,
+      claimLink: claim.claimLink,
+    })),
+    fystack: batch.fystackFunding,
+  });
+}
+
 export async function lockBatch(
   request: BatchLockRequest,
   dependencies: {
@@ -44,7 +252,7 @@ export async function lockBatch(
     reflectorAdapter?: ReturnType<typeof getReflectorAdapter>;
     treasuryAdapter?: ReturnType<typeof getFystackTreasuryAdapter>;
   } = {},
-): Promise<BatchLockResponse> {
+): Promise<BatchLockResult> {
   const config = getConfig();
   const escrowAdapter = dependencies.escrowAdapter ?? getEscrowAdapter();
   const sorobanAdapter = dependencies.sorobanAdapter ?? getSorobanVerifierAdapter();
@@ -109,6 +317,10 @@ export async function lockBatch(
   if (storeBefore.batches[batchId]) {
     throw new BatchDomainError("BATCH_EXISTS", `Batch ${batchId} already exists`, 409);
   }
+  const existingPending = storeBefore.pendingBatches[batchId];
+  if (existingPending) {
+    return pendingToResponse(existingPending);
+  }
 
   let treasuryWallet;
   try {
@@ -146,9 +358,13 @@ export async function lockBatch(
 
   const batchIdField = batchIdToField(batchId);
   const secrets = fx.quotes.map(() => randomFieldElement());
-  const leaves = fx.quotes.map((quote, index) => ({
+  const leafRecords = fx.quotes.map((quote, index) => ({
     secret: secrets[index] ?? randomFieldElement(),
     amountUsdcStroops: BigInt(quote.amountUsdcStroops),
+  }));
+  const leaves = leafRecords.map((leaf) => ({
+    secret: leaf.secret,
+    amountUsdcStroops: leaf.amountUsdcStroops,
     kycVerified: true,
     batchId: batchIdField,
   }));
@@ -162,70 +378,43 @@ export async function lockBatch(
     itemCount: fx.quotes.length,
   });
 
-  const commit = await sorobanAdapter.commitRoot({
-    batchId,
-    merkleRootHex,
-    employerAddress: config.stellar.deployerPublicKey || "GEMPLOYERSTUB",
-    escrowContractId: escrow.escrowContractId,
-    totalAmountStroops: fx.totalUsdcStroops,
-  });
-
-  const claimLinks: StoredClaim[] = fx.quotes.map((quote, index) => {
-    const leaf = leaves[index];
-    if (!leaf) throw new Error("Missing leaf while creating claim link");
-    const path = tree.getProof(index);
-    const credential = createClaimCredential({
+  const idempotencyKey = deriveFystackIdempotencyKey(batchId);
+  let transfer: FystackTransferRecord;
+  try {
+    transfer = await treasuryAdapter.createFundingTransfer({
       batchId,
-      invoiceId: quote.id,
-      recipientLabel: quote.recipientLabel,
-      amountUsdcStroops: quote.amountUsdcStroops,
-      secret: leaf.secret.toString(),
-      merkleRoot: tree.root,
-      pathElements: path.pathElements,
-      pathIndices: path.pathIndices,
+      amountStroops: fx.totalUsdcStroops,
+      destinationAddress: escrow.escrowContractId,
+      idempotencyKey,
     });
-    const token = encodeClaimCredential(credential);
-    const claimLink = `${config.app.baseUrl.replace(/\/$/, "")}/claim/${encodeURIComponent(token)}`;
-    return {
-      invoiceId: quote.id,
-      recipientLabel: quote.recipientLabel,
-      amountUsdcStroops: quote.amountUsdcStroops,
-      amountUsdc: quote.amountUsdc,
-      claimToken: token,
-      claimLink,
-    };
-  });
+  } catch (error) {
+    if (error instanceof TreasuryDomainError) {
+      throw new BatchDomainError(error.code, error.message, error.status, error.details);
+    }
+    throw error;
+  }
+  if (isFailedTransferStatus(transfer.status)) {
+    throwFundingFailed(transfer);
+  }
 
   const createdAt = new Date().toISOString();
-  const storedBatch = {
+  const pending = PendingBatchSchema.parse({
     batchId,
     createdAt,
     merkleRootDecimal: tree.root.toString(),
     merkleRootHex,
     totalUsdcStroops: fx.totalUsdcStroops,
     totalUsdc: fx.totalUsdc,
-    escrowAdapter: escrow.adapter,
-    escrowContractId: escrow.escrowContractId,
-    escrowStatus: "funded" as const,
-    escrowDeployTxHash: escrow.deployTxHash,
-    escrowFundTxHash: escrow.fundTxHash,
-    escrowExplorerUrl: escrow.explorerUrl,
-    sorobanAdapter: sorobanAdapter.name,
-    verifierContractId: commit.contractId,
-    commitTxHash: commit.txHash,
-    commitExplorerUrl: commit.explorerUrl,
-    claims: claimLinks,
-  };
-  updateStore((store) => {
-    store.batches[batchId] = storedBatch;
-  });
-
-  return BatchLockResponseSchema.parse({
-    batchId,
-    merkleRootHex,
-    totalUsdcStroops: fx.totalUsdcStroops,
-    totalUsdc: fx.totalUsdc,
-    createdAt,
+    leaves: leafRecords.map((leaf) => ({
+      secret: leaf.secret.toString(),
+      amountUsdcStroops: leaf.amountUsdcStroops.toString(),
+    })),
+    quotes: fx.quotes.map((quote) => ({
+      id: quote.id,
+      recipientLabel: quote.recipientLabel,
+      amountUsdcStroops: quote.amountUsdcStroops,
+      amountUsdc: quote.amountUsdc,
+    })),
     escrow: {
       adapter: escrow.adapter,
       contractId: escrow.escrowContractId,
@@ -234,25 +423,63 @@ export async function lockBatch(
       fundTxHash: escrow.fundTxHash,
       explorerUrl: escrow.explorerUrl,
     },
-    verifier: {
-      adapter: sorobanAdapter.name,
-      contractId: commit.contractId,
-      commitTxHash: commit.txHash,
-      explorerUrl: commit.explorerUrl,
-      committedData: {
-        batchId,
-        merkleRootHex,
-        escrowContractId: escrow.escrowContractId,
-        verifierContractId: commit.contractId,
-        totalAmountStroops: fx.totalUsdcStroops,
-      },
-    },
-    claims: claimLinks.map((claim) => ({
-      invoiceId: claim.invoiceId,
-      recipientLabel: claim.recipientLabel,
-      amountUsdcStroops: claim.amountUsdcStroops,
-      amountUsdc: claim.amountUsdc,
-      claimLink: claim.claimLink,
-    })),
+    fystackFunding: transfer,
   });
+
+  if (!isTerminalTransferStatus(transfer.status)) {
+    updateStore((store) => {
+      store.pendingBatches[batchId] = pending;
+    });
+    return pendingToResponse(pending);
+  }
+  return finalizePendingBatch(pending, { sorobanAdapter });
+}
+
+export async function refreshPendingBatchFunding(
+  batchId: string,
+  dependencies: {
+    sorobanAdapter?: ReturnType<typeof getSorobanVerifierAdapter>;
+    treasuryAdapter?: ReturnType<typeof getFystackTreasuryAdapter>;
+  } = {},
+): Promise<BatchLockResult> {
+  const store = readStore();
+  const pending = store.pendingBatches[batchId];
+  if (!pending) {
+    const committed = store.batches[batchId];
+    if (!committed) {
+      throw new BatchDomainError("BATCH_NOT_FOUND", `Batch ${batchId} was not found`, 404);
+    }
+    return batchLockResponseFromStored(committed);
+  }
+  const treasuryAdapter = dependencies.treasuryAdapter ?? getFystackTreasuryAdapter();
+  const sorobanAdapter = dependencies.sorobanAdapter ?? getSorobanVerifierAdapter();
+  let transfer: FystackTransferRecord;
+  try {
+    transfer = await treasuryAdapter.getFundingTransferStatus({
+      batchId,
+      transferId: pending.fystackFunding.transferId,
+      idempotencyKey: pending.fystackFunding.idempotencyKey,
+    });
+  } catch (error) {
+    if (error instanceof TreasuryDomainError) {
+      throw new BatchDomainError(error.code, error.message, error.status, error.details);
+    }
+    throw error;
+  }
+  const updatedPending = PendingBatchSchema.parse({ ...pending, fystackFunding: transfer });
+  if (isFailedTransferStatus(transfer.status)) {
+    updateStore((state) => {
+      delete state.pendingBatches[batchId];
+    });
+    throwFundingFailed(transfer);
+  }
+  if (!isTerminalTransferStatus(transfer.status)) {
+    updateStore((state) => {
+      if (state.pendingBatches[batchId]) {
+        state.pendingBatches[batchId] = updatedPending;
+      }
+    });
+    return pendingToResponse(updatedPending);
+  }
+  return finalizePendingBatch(updatedPending, { sorobanAdapter });
 }

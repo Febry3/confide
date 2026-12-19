@@ -113,6 +113,7 @@ export const FystackStoreStateSchema = z.object({
   wallet: StoredTreasuryWalletSchema.nullable().default(null),
   stub: StubTreasuryStateSchema.default(DEFAULT_STUB_TREASURY_STATE),
   transfers: z.record(z.string(), FystackTransferRecordSchema).default({}),
+  stubTransferPolls: z.record(z.string(), z.number().int().nonnegative()).default({}),
 });
 export type FystackStoreState = z.infer<typeof FystackStoreStateSchema>;
 

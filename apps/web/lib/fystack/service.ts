@@ -64,6 +64,7 @@ export function updateStubTreasuryState(input: unknown): StubStateResponse {
   const updated = updateStore((state) => {
     if (parsed.reset) {
       state.fystack = createEmptyFystackStoreState();
+      state.pendingBatches = {};
     }
     if (parsed.xlmBalanceStroops !== undefined) {
       state.fystack.stub.xlmBalanceStroops = parsed.xlmBalanceStroops;

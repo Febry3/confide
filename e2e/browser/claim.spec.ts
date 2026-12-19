@@ -2,6 +2,15 @@ import { expect, test } from "@playwright/test";
 import { parseClaimCredential } from "@payroll/zk-compliance";
 
 test.describe("Contractor claim portal browser journey", () => {
+  test.beforeEach(async ({ request }) => {
+    const response = await request.put("/api/treasury/stub-state", { data: { reset: true } });
+    expect(response.status()).toBe(200);
+  });
+
+  test.afterEach(async ({ request }) => {
+    await request.put("/api/treasury/stub-state", { data: { reset: true } });
+  });
+
   test("invalid or malformed claim token shows a clear error state", async ({ page }) => {
     await page.goto("/claim/not-a-valid-claim-token");
     await page.locator('main[data-ready="true"]').waitFor();
@@ -16,8 +25,19 @@ test.describe("Contractor claim portal browser journey", () => {
     await page.getByRole("button", { name: "Resolve missing KYC for INV-IDR-003" }).click();
     await page.getByRole("button", { name: "Approve batch" }).click();
     await page.getByRole("button", { name: "Fetch Reflector FX quotes" }).click();
+    await expect(page.getByText("100% Solvent / Reserve Check passed")).toBeVisible();
+    await expect(page.locator('[aria-label="Fystack MPC Treasury"]').getByText("USDC trustline active")).toBeVisible();
     await page.getByRole("button", { name: "Lock Batch Escrow" }).click();
     await expect(page.getByText("Escrow funded & root committed")).toBeVisible();
+    await expect(page.getByTestId("fystack-funding-status")).toHaveText("EXECUTED");
+    await expect(page.getByTestId("fystack-transfer-id")).toHaveText(/^fys_stub_/);
+    await expect(page.getByTestId("fystack-idempotency-key")).toHaveText(/^[0-9a-f-]{36}$/);
+    await expect(
+      page.getByRole("link", { name: "View Fystack MPC funding on Stellar Explorer" }).first(),
+    ).toHaveAttribute(
+      "href",
+      /https:\/\/stellar\.expert\/explorer\/testnet\/tx\/[0-9a-f]{64}/,
+    );
     const claimLink = await page.getByLabel("Claim link for INV-CLP-001").inputValue();
     const token = claimLink.split("/claim/")[1] ?? "";
     const credential = parseClaimCredential(token);
