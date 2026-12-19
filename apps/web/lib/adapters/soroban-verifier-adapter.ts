@@ -7,12 +7,14 @@ import {
   Contract,
   Keypair,
   StrKey,
+  Transaction,
   TransactionBuilder,
   nativeToScVal,
   rpc,
   scValToNative,
   xdr,
 } from "@stellar/stellar-sdk";
+import type { Account } from "@stellar/stellar-sdk";
 import { z } from "zod";
 import {
   Groth16ProofSchema,
@@ -22,6 +24,7 @@ import {
 } from "@payroll/zk-compliance";
 import { getCircuitArtifactsDir, getConfig } from "../config";
 import { readStore, updateStore } from "../store";
+import type { StoreData } from "../batches/schema";
 import { testnetExplorerTxUrl } from "./escrow-adapter";
 
 export type CommitRootInput = {
@@ -155,16 +158,41 @@ function buildBytes32ScVal(hex: string): xdr.ScVal {
   return hexToBytesN(hex, 32);
 }
 
-export function createLiveSorobanVerifierAdapter(options: {
-  rpcUrl: string;
-  networkPassphrase: string;
-  contractId: string;
-  deployerSecretKey: string;
-  deployerPublicKey: string;
-}): SorobanVerifierAdapter {
-  const server = new rpc.Server(options.rpcUrl, {
-    allowHttp: options.rpcUrl.startsWith("http://"),
-  });
+export type LiveSorobanRpcClient = {
+  getAccount(address: string): Promise<Account>;
+  prepareTransaction(tx: Transaction): Promise<Transaction>;
+  sendTransaction(tx: Transaction): Promise<{ hash: string }>;
+  getTransaction(hash: string): Promise<{ status: rpc.Api.GetTransactionStatus }>;
+  simulateTransaction(tx: Transaction): Promise<rpc.Api.SimulateTransactionResponse>;
+};
+
+export type LiveSorobanVerifierDependencies = {
+  rpcClient?: LiveSorobanRpcClient;
+  readStore?: () => StoreData;
+  updateStore?: (mutator: (state: StoreData) => void) => void;
+};
+
+export function createLiveSorobanVerifierAdapter(
+  options: {
+    rpcUrl: string;
+    networkPassphrase: string;
+    contractId: string;
+    deployerSecretKey: string;
+    deployerPublicKey: string;
+  },
+  dependencies: LiveSorobanVerifierDependencies = {},
+): SorobanVerifierAdapter {
+  const server: LiveSorobanRpcClient =
+    dependencies.rpcClient ??
+    new rpc.Server(options.rpcUrl, {
+      allowHttp: options.rpcUrl.startsWith("http://"),
+    });
+  const readStoreFn = dependencies.readStore ?? readStore;
+  const updateStoreFn =
+    dependencies.updateStore ??
+    ((mutator: (state: StoreData) => void) => {
+      updateStore(mutator);
+    });
   const requireDeployer = () => {
     if (!options.contractId) {
       throw new Error("Live Soroban adapter requires stellar.verifier_contract_id");
@@ -179,13 +207,13 @@ export function createLiveSorobanVerifierAdapter(options: {
     const sourcePublicKey = sign
       ? options.deployerPublicKey
       : options.deployerPublicKey || "GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWHF";
-    let account;
+    let account: Account;
     try {
       account = await server.getAccount(sourcePublicKey);
     } catch {
       if (!sign) {
-        const { Account } = await import("@stellar/stellar-sdk");
-        account = new Account(sourcePublicKey, "0");
+        const { Account: StellarAccount } = await import("@stellar/stellar-sdk");
+        account = new StellarAccount(sourcePublicKey, "0");
       } else {
         throw new Error(`Source account ${sourcePublicKey} not found on Testnet`);
       }
@@ -259,7 +287,7 @@ export function createLiveSorobanVerifierAdapter(options: {
       if (!parsedProof.success || !parsedSignals.success) {
         return { accepted: false, code: "INVALID_PROOF_FORMAT", message: "Proof payload is malformed" };
       }
-      const store = readStore();
+      const store = readStoreFn();
       const batch = store.batches[input.batchId];
       if (!batch) {
         return { accepted: false, code: "BATCH_NOT_FOUND", message: "Batch not found" };
@@ -273,9 +301,9 @@ export function createLiveSorobanVerifierAdapter(options: {
         new Address(input.recipientAddress).toScVal(),
       ];
       try {
-        const txHash = await submitInvocation("verify_claim", args, false);
+        const txHash = await submitInvocation("verify_claim", args, true);
         const nullifierHex = BigInt(parsedSignals.data[1]).toString(16).padStart(64, "0");
-        updateStore((state) => {
+        updateStoreFn((state) => {
           state.nullifiers[nullifierHex] = true;
           state.verifyCount += 1;
         });
