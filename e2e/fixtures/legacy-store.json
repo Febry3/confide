@@ -1,0 +1,257 @@
+{
+  "batches": {
+    "batch-legacy-001": {
+      "batchId": "batch-legacy-001",
+      "orgId": "org_legacy_import",
+      "createdAt": "2026-01-02T00:00:00.000Z",
+      "merkleRootDecimal": "12345678901234567890",
+      "merkleRootHex": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "totalUsdcStroops": "12600000000",
+      "totalUsdc": "1260.0000000",
+      "escrowAdapter": "stub-trustless-work",
+      "escrowContractId": "CAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD2KM",
+      "escrowStatus": "funded",
+      "escrowDeployTxHash": "1111111111111111111111111111111111111111111111111111111111111111",
+      "escrowFundTxHash": "2222222222222222222222222222222222222222222222222222222222222222",
+      "escrowExplorerUrl": "https://stellar.expert/explorer/testnet/tx/2222222222222222222222222222222222222222222222222222222222222222",
+      "sorobanAdapter": "stub-soroban-rpc",
+      "verifierContractId": "CDXJPJ2YHBQYMZ4XTMJOYVSCYQ47B6ZIJRM3C3WUG7U2C5CMDXB5DR6S",
+      "commitTxHash": "3333333333333333333333333333333333333333333333333333333333333333",
+      "commitExplorerUrl": "https://stellar.expert/explorer/testnet/tx/3333333333333333333333333333333333333333333333333333333333333333",
+      "claims": [
+        {
+          "invoiceId": "INV-LEGACY-001",
+          "recipientLabel": "Legacy Contractor",
+          "recipientEmail": "legacy@example.com",
+          "amountUsdcStroops": "12600000000",
+          "amountUsdc": "1260.0000000",
+          "claimToken": "legacy-claim-token-v1",
+          "claimLink": "http://localhost:3100/claim/legacy-claim-token-v1"
+        }
+      ],
+      "fystackFunding": {
+        "adapter": "stub-fystack-mpc-treasury",
+        "walletId": "stub-fystack-mpc-wallet-testnet",
+        "transferId": "fys_stub_legacy001",
+        "idempotencyKey": "11111111-1111-5111-8111-111111111111",
+        "status": "EXECUTED",
+        "amountStroops": "12600000000",
+        "assetId": "stellar-testnet-usdc-stub-asset",
+        "destinationAddress": "CAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD2KM",
+        "batchRef": "batch-legacy-001",
+        "txHash": "4444444444444444444444444444444444444444444444444444444444444444",
+        "explorerUrl": "https://stellar.expert/explorer/testnet/tx/4444444444444444444444444444444444444444444444444444444444444444",
+        "failureReason": null,
+        "createdAt": "2026-01-02T00:00:00.000Z",
+        "updatedAt": "2026-01-02T00:00:01.000Z"
+      }
+    }
+  },
+  "pendingBatches": {
+    "batch-legacy-pending": {
+      "batchId": "batch-legacy-pending",
+      "orgId": "org_legacy_import",
+      "createdAt": "2026-01-03T00:00:00.000Z",
+      "merkleRootDecimal": "98765432109876543210",
+      "merkleRootHex": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "totalUsdcStroops": "10000000",
+      "totalUsdc": "1.0000000",
+      "leaves": [{ "secret": "123456789", "amountUsdcStroops": "10000000" }],
+      "quotes": [
+        {
+          "id": "INV-LEGACY-002",
+          "recipientLabel": "Pending Contractor",
+          "recipientEmail": "pending@example.com",
+          "amountUsdcStroops": "10000000",
+          "amountUsdc": "1.0000000"
+        }
+      ],
+      "escrow": {
+        "adapter": "stub-trustless-work",
+        "contractId": "CAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD2KM",
+        "status": "funded",
+        "deployTxHash": "5555555555555555555555555555555555555555555555555555555555555555",
+        "fundTxHash": "6666666666666666666666666666666666666666666666666666666666666666",
+        "explorerUrl": "https://stellar.expert/explorer/testnet/tx/6666666666666666666666666666666666666666666666666666666666666666"
+      },
+      "fystackFunding": {
+        "adapter": "stub-fystack-mpc-treasury",
+        "walletId": "stub-fystack-mpc-wallet-testnet",
+        "transferId": "fys_stub_legacy002",
+        "idempotencyKey": "22222222-2222-5222-8222-222222222222",
+        "status": "PENDING_APPROVAL",
+        "amountStroops": "10000000",
+        "assetId": "stellar-testnet-usdc-stub-asset",
+        "destinationAddress": "CAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD2KM",
+        "batchRef": "batch-legacy-pending",
+        "txHash": null,
+        "explorerUrl": null,
+        "failureReason": null,
+        "createdAt": "2026-01-03T00:00:00.000Z",
+        "updatedAt": "2026-01-03T00:00:00.000Z"
+      }
+    }
+  },
+  "nullifiers": {
+    "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa": true,
+    "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb": false
+  },
+  "verifyCount": 1,
+  "escrowReleases": [
+    {
+      "escrowContractId": "CAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD2KM",
+      "recipientAddress": "CADQOBYHA4DQOBYHA4DQOBYHA4DQOBYHA4DQOBYHA4DQOBYHA4DQP5KR",
+      "amountStroops": "12600000000",
+      "claimRefHex": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "txHash": "7777777777777777777777777777777777777777777777777777777777777777",
+      "explorerUrl": "https://stellar.expert/explorer/testnet/tx/7777777777777777777777777777777777777777777777777777777777777777"
+    }
+  ],
+  "fystack": {
+    "wallet": {
+      "walletId": "stub-fystack-mpc-wallet-testnet",
+      "stellarAddress": "GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWHF",
+      "provisionedAt": "2026-01-01T00:00:00.000Z"
+    },
+    "stub": {
+      "xlmBalanceStroops": "100000000000",
+      "usdcBalanceStroops": "500000000000",
+      "usdcTrustlineActive": true,
+      "transferBehavior": "auto",
+      "pendingPollsBeforeExecuted": 1
+    },
+    "transfers": {
+      "fys_stub_legacy001": {
+        "adapter": "stub-fystack-mpc-treasury",
+        "walletId": "stub-fystack-mpc-wallet-testnet",
+        "transferId": "fys_stub_legacy001",
+        "idempotencyKey": "11111111-1111-5111-8111-111111111111",
+        "status": "EXECUTED",
+        "amountStroops": "12600000000",
+        "assetId": "stellar-testnet-usdc-stub-asset",
+        "destinationAddress": "CAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD2KM",
+        "batchRef": "batch-legacy-001",
+        "txHash": "4444444444444444444444444444444444444444444444444444444444444444",
+        "explorerUrl": "https://stellar.expert/explorer/testnet/tx/4444444444444444444444444444444444444444444444444444444444444444",
+        "failureReason": null,
+        "createdAt": "2026-01-02T00:00:00.000Z",
+        "updatedAt": "2026-01-02T00:00:01.000Z"
+      }
+    },
+    "stubTransferPolls": {}
+  },
+  "auth": {
+    "organizations": [
+      {
+        "id": "org_legacy_import",
+        "name": "Legacy Import Co.",
+        "legalName": "Legacy Import Co. S.A.",
+        "taxId": "LEGACY-001",
+        "address": "100 Legacy Way",
+        "defaultPolicyCapUsd": 10000,
+        "createdAt": "2026-01-01T00:00:00.000Z"
+      }
+    ],
+    "users": [
+      {
+        "id": "usr_legacy_import",
+        "email": "legacy-import@confide.test",
+        "name": "Legacy Finance Manager",
+        "passwordHash": "00",
+        "passwordSalt": "00",
+        "organizationIds": ["org_legacy_import"],
+        "createdAt": "2026-01-01T00:00:00.000Z"
+      }
+    ],
+    "auditEvents": [
+      {
+        "id": "evt_legacy_import_1",
+        "orgId": "org_legacy_import",
+        "actorEmail": "legacy-import@confide.test",
+        "type": "ORG_CREATED",
+        "summary": "Created legacy organization",
+        "metadata": { "orgId": "org_legacy_import" },
+        "createdAt": "2026-01-01T00:00:01.000Z"
+      }
+    ]
+  },
+  "invoiceTemplates": [
+    {
+      "id": "tpl_org_legacy_import_executive_minimal",
+      "orgId": "org_legacy_import",
+      "name": "Executive Minimal",
+      "theme": "executive-minimal",
+      "accentColor": "#C8F169",
+      "legalHeader": "Legacy Import Co. · Confidential Payroll Statement",
+      "footer": "Confidential B2B payment document · Stellar Testnet settlement in USDC",
+      "createdAt": "2026-01-01T00:00:00.000Z"
+    },
+    {
+      "id": "tpl_legacy_custom_001",
+      "orgId": "org_legacy_import",
+      "name": "Legacy Custom Retainer",
+      "theme": "custom",
+      "accentColor": "#3366FF",
+      "legalHeader": "Legacy Import Co. · Custom Retainer",
+      "footer": "Imported footer",
+      "createdAt": "2026-01-01T00:00:00.000Z"
+    }
+  ],
+  "invoices": [
+    {
+      "id": "INV-LEGACY-001",
+      "orgId": "org_legacy_import",
+      "recipientName": "Legacy Contractor",
+      "recipientEmail": "legacy@example.com",
+      "taxId": "LEGACY-TAX-1",
+      "kycVerified": true,
+      "currency": "USD",
+      "lineItems": [{ "description": "Legacy services", "amount": 1260 }],
+      "totalAmount": 1260,
+      "milestone": "Legacy migration",
+      "dueDate": "2026-01-15",
+      "notes": "Imported invoice",
+      "templateId": "tpl_org_legacy_import_executive_minimal",
+      "status": "sent",
+      "createdAt": "2026-01-01T00:00:02.000Z",
+      "updatedAt": "2026-01-01T00:00:03.000Z",
+      "lastEmailedAt": "2026-01-01T00:00:04.000Z"
+    }
+  ],
+  "emails": [
+    {
+      "id": "eml_legacy_0001",
+      "orgId": "org_legacy_import",
+      "type": "invoice",
+      "recipientEmail": "legacy@example.com",
+      "recipientName": "Legacy Contractor",
+      "subject": "Invoice INV-LEGACY-001 · Legacy Import Co.",
+      "html": "<html><body><p>Legacy invoice</p></body></html>",
+      "text": "Legacy invoice",
+      "status": "delivered_sandbox",
+      "deliveryMode": "sandbox",
+      "providerMessageId": "sandbox_legacy0001",
+      "claimLink": null,
+      "invoiceId": "INV-LEGACY-001",
+      "batchId": null,
+      "createdAt": "2026-01-01T00:00:05.000Z"
+    },
+    {
+      "id": "eml_legacy_0002",
+      "orgId": "org_legacy_import",
+      "type": "claim",
+      "recipientEmail": "legacy@example.com",
+      "recipientName": "Legacy Contractor",
+      "subject": "Confidential Payout Claim · Legacy Import Co. · INV-LEGACY-001",
+      "html": "<html><body><a href=\"http://localhost:3100/claim/legacy-claim-token-v1\">Claim</a></body></html>",
+      "text": "Claim your payout",
+      "status": "delivered_sandbox",
+      "deliveryMode": "sandbox",
+      "providerMessageId": "sandbox_legacy0002",
+      "claimLink": "http://localhost:3100/claim/legacy-claim-token-v1",
+      "invoiceId": "INV-LEGACY-001",
+      "batchId": "batch-legacy-001",
+      "createdAt": "2026-01-01T00:00:06.000Z"
+    }
+  ]
+}

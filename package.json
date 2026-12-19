@@ -12,7 +12,8 @@
     "test:e2e": "pnpm --filter @payroll/e2e test",
     "fystack:smoke": "node scripts/fystack-sandbox-smoke.mjs",
     "db:generate": "pnpm --filter @payroll/web db:generate",
-    "db:migrate": "pnpm --filter @payroll/web db:migrate"
+    "db:migrate": "pnpm --filter @payroll/web db:migrate",
+    "db:import-json": "pnpm --filter @payroll/web db:import-json"
   },
   "devDependencies": {
     "@types/node": "^24.10.1",

@@ -1,15 +1,8 @@
 import { z } from "zod";
 import { ExtractedPayoutItemSchema } from "../audit/schema";
 import { StroopsIntegerSchema } from "../fx/schema";
-import {
-  FystackStoreStateSchema,
-  FystackTransferRecordSchema,
-  createEmptyFystackStoreState,
-} from "../fystack/schema";
-import { AuthStoreStateSchema } from "../auth/schema";
+import { FystackTransferRecordSchema } from "../fystack/schema";
 import { PRIMARY_DEMO_ORG_ID } from "../auth/constants";
-import { InvoiceTemplateSchema, StoredInvoiceSchema } from "../invoices/schema";
-import { StoredEmailSchema } from "../email/schema";
 
 export const BatchIdSchema = z.string().regex(/^[A-Za-z0-9_-]{3,64}$/);
 
@@ -89,34 +82,6 @@ export const PendingBatchSchema = z.object({
   fystackFunding: FystackTransferRecordSchema,
 });
 export type PendingBatch = z.infer<typeof PendingBatchSchema>;
-
-export const StoreSchema = z.object({
-  batches: z.record(z.string(), StoredBatchSchema),
-  nullifiers: z.record(z.string(), z.boolean()),
-  verifyCount: z.number().int().nonnegative().default(0),
-  escrowReleases: z
-    .array(
-      z.object({
-        escrowContractId: z.string(),
-        recipientAddress: z.string(),
-        amountStroops: StroopsIntegerSchema,
-        claimRefHex: z.string(),
-        txHash: z.string(),
-        explorerUrl: z.string().url(),
-      }),
-    )
-    .default([]),
-  fystack: FystackStoreStateSchema.default(() => createEmptyFystackStoreState()),
-  pendingBatches: z.record(z.string(), PendingBatchSchema).default({}),
-  auth: AuthStoreStateSchema.default(() => ({
-    users: [],
-    organizations: [],
-    auditEvents: [],
-  })),
-  invoiceTemplates: z.array(InvoiceTemplateSchema).default([]),
-  invoices: z.array(StoredInvoiceSchema).default([]),
-  emails: z.array(StoredEmailSchema).default([]),
-});
 
 export const ClaimLinkResponseSchema = z.object({
   invoiceId: z.string(),
@@ -200,7 +165,6 @@ export const BatchErrorResponseSchema = z.object({
 export type BatchLockRequest = z.infer<typeof BatchLockRequestSchema>;
 export type StoredClaim = z.infer<typeof StoredClaimSchema>;
 export type StoredBatch = z.infer<typeof StoredBatchSchema>;
-export type StoreData = z.infer<typeof StoreSchema>;
 export type BatchLockResponse = z.infer<typeof BatchLockResponseSchema>;
 export type BatchLockPendingResponse = z.infer<typeof BatchLockPendingResponseSchema>;
 export type BatchLockResult = z.infer<typeof BatchLockResultSchema>;

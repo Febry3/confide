@@ -22,7 +22,7 @@ Companies pay global contractors and vendors in USDC confidentially while mathem
 
 | Tool | Integration |
 | --- | --- |
-| **Fystack MPC Treasury** | Swappable `FystackTreasuryAdapter` — deterministic store-backed `stub` mode for offline E2E + `live` mode using official `@fystack/sdk` with `Environment.Sandbox` for Stellar Testnet XLM/USDC wallet provisioning, trustline/balance inspection, idempotent aggregate batch funding, and withdrawal lifecycle polling |
+| **Fystack MPC Treasury** | Swappable `FystackTreasuryAdapter` — deterministic PostgreSQL-backed `stub` mode for offline E2E + `live` mode using official `@fystack/sdk` with `Environment.Sandbox` for Stellar Testnet XLM/USDC wallet provisioning, trustline/balance inspection, idempotent aggregate batch funding, and withdrawal lifecycle polling |
 | **ZK on Soroban** | Circom BN254 Groth16 payroll compliance circuit + Soroban verifier contract using Protocol 25 native BN254 host functions (`env.crypto().bn254()`) |
 | **Trustless Work** | Swappable escrow adapter (`@trustless-work/escrow` REST live mode + deterministic stub) for deploy/fund/release lifecycle |
 | **Passkey Smart Wallets** | Swappable `passkey-kit` WebAuthn adapter (stub mode for headless E2E + live browser wallet provisioning via relayer proxy route) |
@@ -36,8 +36,10 @@ Companies pay global contractors and vendors in USDC confidentially while mathem
 ├── apps/web/                         # Next.js App Router employer dashboard, claim portal & API routes
 │   ├── app/employer/                 # AI upload/audit, Fystack treasury panel, FX pricing, escrow lock, claim links
 │   ├── app/claim/[token]/            # Passkey onboarding + client-side snarkjs ZK claim portal
-│   ├── app/api/                      # /audit, /fx/*, /treasury/*, /batches/*, /batches/[id]/funding/refresh, /claims/*, /passkey/relay, /zk/artifacts/*
-│   └── lib/                          # env.ini Zod config loader, domain services, Fystack/escrow/oracle adapters, store
+│   ├── app/api/                      # /audit, /fx/*, /treasury/*, /batches/*, /claims/*, /invoices/*, /emails/*, /dashboard/*, /health/db
+│   ├── lib/db/                       # Drizzle schema, pg/PGlite client bootstrap, repositories, seeds, legacy import
+│   ├── drizzle/                      # Generated versioned PostgreSQL SQL migrations
+│   └── lib/                          # env.ini Zod config loader, async domain services and adapters
 ├── packages/zk-compliance/           # Reusable ZK Compliance SDK (Merkle, claim credential, prover, Soroban bindings)
 ├── circuits/payroll_compliance.circom# Circom circuit (Merkle inclusion + KYC flag + nullifier)
 ├── contracts/
@@ -104,6 +106,20 @@ Contractor Claim Portal (/claim/[token])
 - Stellar CLI >= 30 (`stellar --version`)
 - `circom2` and `snarkjs` are installed via pnpm workspace dependencies (no global circom install needed)
 
+### Local PostgreSQL (Docker) or Embedded PGlite
+
+The default `[database]` section in `env.example.ini` targets a local PostgreSQL 16 container on port `5439`:
+
+```bash
+docker compose up -d postgres
+# apply Drizzle SQL migrations (idempotent)
+pnpm db:migrate
+# optional: import an existing legacy .data/store.json snapshot (idempotent)
+pnpm db:import-json -- --file=apps/web/.data/store.json
+```
+
+The dev database is `postgresql://confide:confide_local_dev@localhost:5439/confide_payroll` and the isolated E2E database is `confide_payroll_test`. For zero-Docker local runs or CI, set `database.driver=pglite` (or `DATABASE_DRIVER=pglite`) with `pglite_data_dir` / `DATABASE_PGLITE_DATA_DIR` (e.g. `memory://` or a local directory); PGlite executes the exact same Drizzle schema, SQL migrations, constraints, and transactions in-process. Database readiness is verifiable at `GET /api/health/db` (`{ status, driver, migrationsApplied }` without exposing connection credentials).
+
 ### Configure `env.ini`
 
 ```bash
@@ -130,7 +146,7 @@ JS
 curl "https://friendbot.stellar.org?addr=<deployer_public_key>"
 ```
 
-Add `deployer_public_key` and `deployer_secret_key` to `[stellar]` in `env.ini`. `process.env` overrides exist for CI/hosting (e.g. `AI_PROVIDER`, `STELLAR_VERIFIER_CONTRACT_ID`, `FYSTACK_ADAPTER_MODE`, `FYSTACK_ENVIRONMENT`, `*_ADAPTER_MODE`, `DATA_DIR`, `ENV_INI_PATH`).
+Add `deployer_public_key` and `deployer_secret_key` to `[stellar]` in `env.ini`. `process.env` overrides exist for CI/hosting (e.g. `AI_PROVIDER`, `STELLAR_VERIFIER_CONTRACT_ID`, `FYSTACK_ADAPTER_MODE`, `FYSTACK_ENVIRONMENT`, `*_ADAPTER_MODE`, `DATA_DIR`, `ENV_INI_PATH`, `DATABASE_DRIVER`, `DATABASE_URL`, `DATABASE_PGLITE_DATA_DIR`, `DATABASE_SSL`).
 
 > **Testnet / Sandbox-only guard:** The Zod config loader rejects `mainnet`/`pubnet`, requires the Testnet passphrase `Test SDF Network ; September 2015`, requires Testnet RPC/Horizon URLs, restricts `fystack.environment` to `sandbox`, and rejects production Fystack hosts such as `api.fystack.io` at runtime. The `[fystack]` section is documented in `env.example.ini`; the default `adapter_mode=stub` works offline with zero third-party credentials.
 
@@ -169,7 +185,7 @@ pnpm --filter @payroll/e2e exec playwright test
 cd contracts/zk-payroll-verifier && cargo test
 ```
 
-The Playwright suite starts its own Next.js dev server on port 3100 with stub adapters (`FYSTACK_ADAPTER_MODE=stub`, etc.) and runs real Groth16 proof generation in both Node and browser. The optional live Fystack smoke check never runs in CI.
+The Playwright suite starts its own Next.js dev server on port 3100 with stub adapters (`FYSTACK_ADAPTER_MODE=stub`, etc.) and runs real Groth16 proof generation in both Node and browser. By default it runs against an isolated file-backed embedded `pglite` database per test run (migrations auto-applied); export `DATABASE_URL=postgresql://confide:confide_local_dev@localhost:5439/confide_payroll_test` to target PostgreSQL via `pg` instead. The optional live Fystack smoke check never runs in CI.
 
 ## Free Stellar Testnet Activation Guide
 
@@ -327,6 +343,7 @@ Additional docs:
 
 - Domain glossary: `docs/GLOSSARY.md`
 - ADR 0001 (Poseidon nullifier + public-input address binding): `docs/adr/0001-poseidon-nullifier-and-address-binding.md`
+- ADR 0002 (PostgreSQL + Drizzle ORM persistence with pg / PGlite): `docs/adr/0002-postgresql-drizzle-persistence.md`
 - E2E suite: `e2e/README.md`
 - Ticket fix records: `.scratch/fystack-mpc-treasury/fixes/`
 
@@ -337,6 +354,6 @@ Additional docs:
 - **Custody separation:** Fystack is the upstream corporate MPC treasury; Trustless Work is the per-batch non-custodial escrow; OpenZeppelin Relayer only sponsors contractor gas fees and never controls treasury funds.
 - **On-chain confidentiality:** Individual salaries, recipient labels, and claim secrets never enter Soroban contract storage or `commit_batch` payloads; only batch ID, Merkle root, escrow linkage, and total amount are committed after Fystack funding reaches `EXECUTED`.
 - **Claim secrets stay client-side:** Claim secrets remain in the private claim link and browser prover; `/api/claims/submit` uses a strict Zod schema that rejects extra fields such as `secret`.
-- **Anti-replay:** Nullifiers are recorded persistently on-chain (and in the stub verifier store for tests) to prevent double-claiming.
+- **Anti-replay:** Nullifiers are recorded persistently on-chain and in the PostgreSQL `nullifiers` primary-key table inside a claim transaction to prevent double-claiming.
 - **Public input binding:** Public inputs bind recipient address field and exact stroops amount, preventing relayer front-running/tampering.
 - **Strict Testnet/Sandbox guard:** The Zod config loader and optional Fystack smoke script reject Mainnet/Pubnet and Fystack Production environments/hosts at runtime.

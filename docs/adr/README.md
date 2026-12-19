@@ -5,6 +5,7 @@ Record significant architectural, cryptographic, protocol, or integration decisi
 ## Index
 
 - [0001 — Poseidon Nullifier Derivation and Groth16 Public-Input Address Binding](0001-poseidon-nullifier-and-address-binding.md)
+- [0002 — PostgreSQL Relational Persistence with Drizzle ORM and pg / PGlite Drivers](0002-postgresql-drizzle-persistence.md)
 
 ## Template
 

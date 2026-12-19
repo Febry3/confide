@@ -40,4 +40,4 @@ pnpm --filter @payroll/e2e exec playwright test --project=api
 pnpm --filter @payroll/e2e exec playwright test --project=browser
 ```
 
-Test runtime state is written to the gitignored `e2e/.data/store.json`; external boundaries are swapped via environment overrides (`AI_PROVIDER=stub`, `*_ADAPTER_MODE=stub`) in `playwright.config.ts`.
+The harness runs against an isolated file-backed embedded `pglite` database under gitignored `e2e/.data/` by default (fresh per test run, migrations auto-applied), or targets an explicit `DATABASE_URL` PostgreSQL database (for example `confide_payroll_test`) via `pg` when provided. External boundaries are swapped via environment overrides (`AI_PROVIDER=stub`, `*_ADAPTER_MODE=stub`) in `playwright.config.ts`.

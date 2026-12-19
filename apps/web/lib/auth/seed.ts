@@ -64,38 +64,3 @@ export function createDemoAuthState(): AuthStoreState {
     auditEvents: [],
   });
 }
-
-/**
- * Backward-compatible hydration: existing store files without an `auth` block, or
- * with empty organizations, automatically receive the two demo organizations and
- * the demo finance-manager account.
- */
-export function hydrateAuthState(input: AuthStoreState): AuthStoreState {
-  let organizations = input.organizations;
-  let users = input.users;
-  if (organizations.length === 0) {
-    organizations = demoOrganizations();
-  }
-  if (users.length === 0) {
-    const demoOrgs = demoOrganizations();
-    const orgIds = demoOrgs
-      .filter((org) => organizations.some((existing) => existing.id === org.id))
-      .map((org) => org.id);
-    users = [
-      {
-        id: DEMO_USER_ID,
-        email: DEMO_USER_EMAIL,
-        name: DEMO_USER_NAME,
-        passwordHash: demoPasswordHash(),
-        passwordSalt: DEMO_PASSWORD_SALT,
-        organizationIds: orgIds.length > 0 ? orgIds : organizations.map((org) => org.id),
-        createdAt: DEMO_CREATED_AT,
-      },
-    ];
-  }
-  return AuthStoreStateSchema.parse({
-    ...input,
-    organizations,
-    users,
-  });
-}
