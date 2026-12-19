@@ -1,5 +1,4 @@
 import { NextResponse } from "next/server";
-import { z } from "zod";
 import {
   ActiveOrgResponseSchema,
   AuthErrorResponseSchema,
@@ -28,7 +27,7 @@ function errorResponse(
 
 export async function GET(request: Request) {
   const payload = getSessionPayloadFromRequest(request);
-  const context = resolveRequestOrgContext(payload);
+  const context = await resolveRequestOrgContext(payload);
   return NextResponse.json(
     ActiveOrgResponseSchema.parse({ authenticated: context.authenticated, org: context.org }),
     { status: 200 },
@@ -37,7 +36,7 @@ export async function GET(request: Request) {
 
 export async function PATCH(request: Request) {
   const payload = getSessionPayloadFromRequest(request);
-  const context = payload ? resolveRequestOrgContext(payload) : null;
+  const context = payload ? await resolveRequestOrgContext(payload) : null;
   if (!context || !context.authenticated || !context.user) {
     return errorResponse(401, "UNAUTHENTICATED", "Sign in to update organization settings");
   }
@@ -66,7 +65,7 @@ export async function PATCH(request: Request) {
     return errorResponse(400, "VALIDATION_FAILED", "Provide at least one organization field to update");
   }
   try {
-    const org = updateOrganizationById(context.org.id, parsed.data, context.user.email);
+    const org = await updateOrganizationById(context.org.id, parsed.data, context.user.email);
     return NextResponse.json(
       ActiveOrgResponseSchema.parse({ authenticated: true, org }),
       { status: 200 },

@@ -22,13 +22,13 @@ async function handleRefresh(request: Request, batchId: string): Promise<NextRes
   const storeBefore = readStore();
   const pendingBefore = storeBefore.pendingBatches[batchId];
   const payload = getSessionPayloadFromRequest(request);
-  const orgContext = resolveRequestOrgContext(payload);
+  const orgContext = await resolveRequestOrgContext(payload);
   const actorEmail = orgContext.user?.email ?? "demo@confide.test";
   try {
     const result = await refreshPendingBatchFunding(batchId);
     if (pendingBefore && result.status === "completed") {
       const orgId = batchOrgId(pendingBefore);
-      recordAuditEvent({
+      await recordAuditEvent({
         orgId,
         actorEmail,
         type: "MPC_FUNDING_EXECUTED",
@@ -39,7 +39,7 @@ async function handleRefresh(request: Request, batchId: string): Promise<NextRes
           idempotencyKey: result.fystack.idempotencyKey,
         },
       });
-      recordAuditEvent({
+      await recordAuditEvent({
         orgId,
         actorEmail,
         type: "BATCH_LOCKED",
@@ -54,7 +54,7 @@ async function handleRefresh(request: Request, batchId: string): Promise<NextRes
     return NextResponse.json(result, { status: result.status === "pending" ? 202 : 200 });
   } catch (error) {
     if (pendingBefore) {
-      recordAuditEvent({
+      await recordAuditEvent({
         orgId: batchOrgId(pendingBefore),
         actorEmail,
         type: "MPC_FUNDING_FAILED",

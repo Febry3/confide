@@ -40,9 +40,9 @@ export async function PATCH(
   }
   try {
     const payload = getSessionPayloadFromRequest(request);
-    const orgContext = resolveRequestOrgContext(payload);
+    const orgContext = await resolveRequestOrgContext(payload);
     attachClaimEmails(orgContext.org.id, batchId, parsed.data.contacts);
-    const detail = getManagedBatchDetail(orgContext.org.id, batchId);
+    const detail = await getManagedBatchDetail(orgContext.org.id, batchId);
     return NextResponse.json(detail, { status: 200 });
   } catch (error) {
     if (error instanceof EmailDomainError) {

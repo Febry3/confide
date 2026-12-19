@@ -21,12 +21,12 @@ import {
   renderInvoiceEmailText,
 } from "./templates";
 
-function resolveOrg(orgId: string): Organization {
-  return getOrganizationById(orgId) ?? getDemoOrganization(readStore());
+async function resolveOrg(orgId: string): Promise<Organization> {
+  return (await getOrganizationById(orgId)) ?? (await getDemoOrganization());
 }
 
-export function listEmailsForOrg(orgId: string): EmailListResponse {
-  const organization = resolveOrg(orgId);
+export async function listEmailsForOrg(orgId: string): Promise<EmailListResponse> {
+  const organization = await resolveOrg(orgId);
   const store = readStore();
   return EmailListResponseSchema.parse({
     organization,
@@ -57,7 +57,7 @@ export async function sendInvoiceEmail(
   overrideRecipientEmail: string | undefined,
   adapter: EmailDeliveryAdapter = getEmailDeliveryAdapter(),
 ): Promise<StoredEmail> {
-  const organization = resolveOrg(orgId);
+  const organization = await resolveOrg(orgId);
   const store = readStore();
   const invoice = getInvoiceForOrg(organization.id, invoiceId);
   const template =
@@ -79,7 +79,7 @@ export async function sendInvoiceEmail(
     invoiceId: invoice.id,
   });
   markInvoiceEmailed(organization.id, invoice.id);
-  recordAuditEvent({
+  await recordAuditEvent({
     orgId: organization.id,
     actorEmail,
     type: "EMAIL_DISPATCHED",
@@ -188,7 +188,7 @@ export async function sendClaimEmails(
   request: SendClaimEmailRequest,
   adapter: EmailDeliveryAdapter = getEmailDeliveryAdapter(),
 ): Promise<{ emails: StoredEmail[] }> {
-  const organization = resolveOrg(orgId);
+  const organization = await resolveOrg(orgId);
   const store = readStore();
   const targets = resolveClaimTargets(store, request.batchId, request, organization.id);
 
@@ -234,7 +234,7 @@ export async function sendClaimEmails(
       batchId: request.batchId,
     });
     records.push(record);
-    recordAuditEvent({
+    await recordAuditEvent({
       orgId: organization.id,
       actorEmail,
       type: "EMAIL_DISPATCHED",

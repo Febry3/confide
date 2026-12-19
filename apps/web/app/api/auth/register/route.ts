@@ -8,7 +8,6 @@ import {
   recordAuditEvent,
   registerUserAndOrganization,
 } from "@/lib/auth/service";
-import { readStore } from "@/lib/store";
 
 export const runtime = "nodejs";
 
@@ -41,8 +40,8 @@ export async function POST(request: Request) {
     );
   }
   try {
-    const { user, org } = registerUserAndOrganization(parsed.data);
-    recordAuditEvent({
+    const { user, org } = await registerUserAndOrganization(parsed.data);
+    await recordAuditEvent({
       orgId: org.id,
       actorEmail: user.email,
       type: "AUTH_SIGN_IN",
@@ -50,8 +49,9 @@ export async function POST(request: Request) {
       metadata: { mode: "register" },
     });
     const token = createSessionToken(user.id, org.id);
-    const store = readStore();
-    const response = SessionResponseSchema.parse(buildSessionResponse(store, user, org.id));
+    const response = SessionResponseSchema.parse(
+      await buildSessionResponse(user, org.id),
+    );
     const next = NextResponse.json(response, { status: 201 });
     next.cookies.set(SESSION_COOKIE_NAME, token, cookieOptions());
     return next;

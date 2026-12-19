@@ -47,12 +47,12 @@ export class DashboardDomainError extends Error {
 
 const FX_STRIP_CURRENCIES = ["CLP", "TRY", "IDR", "USD"] as const;
 
-export function resolveOrganization(orgId: string | undefined): Organization {
+export async function resolveOrganization(orgId: string | undefined): Promise<Organization> {
   if (orgId) {
-    const match = getOrganizationById(orgId);
+    const match = await getOrganizationById(orgId);
     if (match) return match;
   }
-  return getDemoOrganization(readStore());
+  return getDemoOrganization();
 }
 
 export function claimNullifierHex(claim: StoredClaim): string | null {
@@ -136,15 +136,15 @@ export function listOrgBatches(orgId: string): BatchSummary[] {
   );
 }
 
-export function getBatchListForOrg(orgId: string): BatchListResponse {
-  const organization = resolveOrganization(orgId);
+export async function getBatchListForOrg(orgId: string): Promise<BatchListResponse> {
+  const organization = await resolveOrganization(orgId);
   return BatchListResponseSchema.parse({
     organization,
     batches: listOrgBatches(organization.id),
   });
 }
 
-export function getManagedBatchDetail(orgId: string, batchId: string): ManagedBatchDetail {
+export async function getManagedBatchDetail(orgId: string, batchId: string): Promise<ManagedBatchDetail> {
   const store = readStore();
   const committed = store.batches[batchId];
   if (committed && batchOrgId(committed) === orgId) {
@@ -210,7 +210,7 @@ export function getManagedBatchDetail(orgId: string, batchId: string): ManagedBa
   throw new DashboardDomainError("BATCH_NOT_FOUND", `Batch ${batchId} was not found`, 404);
 }
 
-export function getComplianceAttestation(orgId: string, batchId: string): ComplianceAttestation {
+export async function getComplianceAttestation(orgId: string, batchId: string): Promise<ComplianceAttestation> {
   const store = readStore();
   const batch = store.batches[batchId];
   if (!batch || batchOrgId(batch) !== orgId) {
@@ -220,7 +220,7 @@ export function getComplianceAttestation(orgId: string, batchId: string): Compli
       404,
     );
   }
-  const organization = resolveOrganization(orgId);
+  const organization = await resolveOrganization(orgId);
   const progress = computeClaimProgress(batch, store);
   const nullifiers = getBatchClaimNullifiers(batch);
   const spentNullifiers = [...new Set(nullifiers.filter((hash) => store.nullifiers[hash] === true))];
@@ -326,7 +326,7 @@ export async function getDashboardSummary(
   } = {},
 ): Promise<DashboardSummary> {
   const store = readStore();
-  const organization = resolveOrganization(orgId);
+  const organization = await resolveOrganization(orgId);
   const batches = listOrgBatches(organization.id);
   const locked = batches.filter((batch) => batch.status === "locked");
   const pending = batches.filter((batch) => batch.status === "pending");
@@ -402,6 +402,6 @@ export async function getDashboardSummary(
     fxStrip,
     checklist,
     recentBatches: batches.slice(0, 6),
-    auditLog: listAuditEvents(organization.id, 60),
+    auditLog: await listAuditEvents(organization.id, 60),
   });
 }

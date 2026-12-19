@@ -7,9 +7,9 @@ export const runtime = "nodejs";
 
 export async function POST(request: Request) {
   const payload = getSessionPayloadFromRequest(request);
-  const context = payload ? resolveSessionContext(payload) : null;
+  const context = payload ? await resolveSessionContext(payload) : null;
   if (context) {
-    recordAuditEvent({
+    await recordAuditEvent({
       orgId: context.activeOrg.id,
       actorEmail: context.user.email,
       type: "AUTH_SIGN_OUT",

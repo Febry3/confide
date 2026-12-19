@@ -86,7 +86,7 @@ export async function POST(request: Request) {
       });
     }
     const sessionPayload = getSessionPayloadFromRequest(request);
-    const orgContext = resolveRequestOrgContext(sessionPayload);
+    const orgContext = await resolveRequestOrgContext(sessionPayload);
     const response = await runAuditDocuments(inputs, getAuditAdapter(), {
       policyCapUsd: orgContext.org.defaultPolicyCapUsd,
     });

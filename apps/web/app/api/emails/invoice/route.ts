@@ -38,7 +38,7 @@ export async function POST(request: Request) {
   }
   try {
     const payload = getSessionPayloadFromRequest(request);
-    const context = resolveRequestOrgContext(payload);
+    const context = await resolveRequestOrgContext(payload);
     const actorEmail = context.user?.email ?? "demo@confide.test";
     const record = await sendInvoiceEmail(
       context.org.id,

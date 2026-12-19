@@ -32,7 +32,7 @@ export async function GET(
   const { invoiceId } = await context.params;
   try {
     const payload = getSessionPayloadFromRequest(request);
-    const orgContext = resolveRequestOrgContext(payload);
+    const orgContext = await resolveRequestOrgContext(payload);
     return NextResponse.json(getInvoiceForOrg(orgContext.org.id, decodeURIComponent(invoiceId)), {
       status: 200,
     });
@@ -70,7 +70,7 @@ export async function PATCH(
   }
   try {
     const payload = getSessionPayloadFromRequest(request);
-    const orgContext = resolveRequestOrgContext(payload);
+    const orgContext = await resolveRequestOrgContext(payload);
     const invoice = updateInvoiceForOrg(
       orgContext.org.id,
       decodeURIComponent(invoiceId),

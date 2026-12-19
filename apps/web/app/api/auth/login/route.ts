@@ -7,7 +7,6 @@ import {
   buildSessionResponse,
   recordAuditEvent,
 } from "@/lib/auth/service";
-import { readStore } from "@/lib/store";
 
 export const runtime = "nodejs";
 
@@ -30,21 +29,22 @@ export async function POST(request: Request) {
       parsed.error.issues.map((issue) => `${issue.path.join(".")}: ${issue.message}`).join("; "),
     );
   }
-  const authenticated = authenticateCredentials(parsed.data);
+  const authenticated = await authenticateCredentials(parsed.data);
   if (!authenticated) {
     return errorResponse(401, "INVALID_CREDENTIALS", "Invalid email or password");
   }
   const { user, org } = authenticated;
   const token = createSessionToken(user.id, org.id);
-  recordAuditEvent({
+  await recordAuditEvent({
     orgId: org.id,
     actorEmail: user.email,
     type: "AUTH_SIGN_IN",
     summary: `${user.name} signed in`,
     metadata: { mode: "password" },
   });
-  const store = readStore();
-  const response = SessionResponseSchema.parse(buildSessionResponse(store, user, org.id));
+  const response = SessionResponseSchema.parse(
+    await buildSessionResponse(user, org.id),
+  );
   const next = NextResponse.json(response, { status: 200 });
   next.cookies.set(SESSION_COOKIE_NAME, token, cookieOptions());
   return next;

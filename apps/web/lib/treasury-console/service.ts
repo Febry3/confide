@@ -11,15 +11,15 @@ import {
 } from "./schema";
 import type { TreasuryConsoleResponse } from "./schema";
 
-function resolveOrganization(orgId: string): Organization {
-  return getOrganizationById(orgId) ?? getDemoOrganization(readStore());
+async function resolveOrganization(orgId: string): Promise<Organization> {
+  return (await getOrganizationById(orgId)) ?? (await getDemoOrganization());
 }
 
 export async function getTreasuryConsoleData(
   orgId: string,
   walletLoader: () => Promise<TreasuryWalletSummary> = getTreasuryWallet,
 ): Promise<TreasuryConsoleResponse> {
-  const organization = resolveOrganization(orgId);
+  const organization = await resolveOrganization(orgId);
   const store = readStore();
   let wallet: TreasuryWalletSummary | null = null;
   try {

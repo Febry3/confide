@@ -12,7 +12,6 @@ import {
   resolveSessionContext,
   switchOrganizationForUser,
 } from "@/lib/auth/service";
-import { readStore } from "@/lib/store";
 
 export const runtime = "nodejs";
 
@@ -30,7 +29,7 @@ function errorResponse(
 
 export async function POST(request: Request) {
   const payload = getSessionPayloadFromRequest(request);
-  const context = payload ? resolveSessionContext(payload) : null;
+  const context = payload ? await resolveSessionContext(payload) : null;
   if (!context) {
     return errorResponse(401, "UNAUTHENTICATED", "Sign in to switch organizations");
   }
@@ -45,11 +44,10 @@ export async function POST(request: Request) {
     return errorResponse(400, "VALIDATION_FAILED", "orgId is required");
   }
   try {
-    const { user, org } = switchOrganizationForUser(context.user.id, parsed.data.orgId);
-    const store = readStore();
+    const { user, org } = await switchOrganizationForUser(context.user.id, parsed.data.orgId);
     const token = createSessionToken(user.id, org.id);
     const response = NextResponse.json(
-      SessionResponseSchema.parse(buildSessionResponse(store, user, org.id)),
+      SessionResponseSchema.parse(await buildSessionResponse(user, org.id)),
       { status: 200 },
     );
     response.cookies.set(SESSION_COOKIE_NAME, token, cookieOptions());

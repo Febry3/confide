@@ -68,8 +68,8 @@ export const PRIVACY_CUSTODY_LAYERS: CustodyLayer[] = [
   },
 ];
 
-function resolveOrganization(orgId: string): Organization {
-  return getOrganizationById(orgId) ?? getDemoOrganization(readStore());
+async function resolveOrganization(orgId: string): Promise<Organization> {
+  return (await getOrganizationById(orgId)) ?? (await getDemoOrganization());
 }
 
 function buildPublicPane(batch: StoredBatch, store: ReturnType<typeof readStore>): PublicPane {
@@ -98,11 +98,11 @@ function buildPublicPane(batch: StoredBatch, store: ReturnType<typeof readStore>
   });
 }
 
-export function buildPrivacyExplorer(
+export async function buildPrivacyExplorer(
   orgId: string,
   requestedBatchId?: string,
-): PrivacyExplorerResponse {
-  const organization = resolveOrganization(orgId);
+): Promise<PrivacyExplorerResponse> {
+  const organization = await resolveOrganization(orgId);
   const store = readStore();
   const commitments = Object.values(store.batches)
     .filter((batch) => batchOrgId(batch) === organization.id)
@@ -137,7 +137,7 @@ export function buildPrivacyExplorer(
     commitments.find((batch) => batch.batchId === requestedBatchId) ?? commitments[0] ?? null;
 
   if (!store.auth.auditEvents.some((event) => event.orgId === organization.id && event.type === "PRIVACY_EXPLORER_VIEWED")) {
-    recordAuditEvent({
+    await recordAuditEvent({
       orgId: organization.id,
       actorEmail: "demo@confide.test",
       type: "PRIVACY_EXPLORER_VIEWED",

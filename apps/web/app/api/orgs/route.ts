@@ -12,7 +12,6 @@ import {
   createOrganizationForUser,
   resolveSessionContext,
 } from "@/lib/auth/service";
-import { readStore } from "@/lib/store";
 
 export const runtime = "nodejs";
 
@@ -30,20 +29,21 @@ function errorResponse(
 
 export async function GET(request: Request) {
   const payload = getSessionPayloadFromRequest(request);
-  const context = payload ? resolveSessionContext(payload) : null;
+  const context = payload ? await resolveSessionContext(payload) : null;
   if (!context) {
     return errorResponse(401, "UNAUTHENTICATED", "Sign in to list organizations");
   }
-  const store = readStore();
   return NextResponse.json(
-    SessionResponseSchema.parse(buildSessionResponse(store, context.user, context.activeOrg.id)),
+    SessionResponseSchema.parse(
+      await buildSessionResponse(context.user, context.activeOrg.id),
+    ),
     { status: 200 },
   );
 }
 
 export async function POST(request: Request) {
   const payload = getSessionPayloadFromRequest(request);
-  const context = payload ? resolveSessionContext(payload) : null;
+  const context = payload ? await resolveSessionContext(payload) : null;
   if (!context) {
     return errorResponse(401, "UNAUTHENTICATED", "Sign in to create an organization");
   }
@@ -63,11 +63,10 @@ export async function POST(request: Request) {
     );
   }
   try {
-    const { user, org } = createOrganizationForUser(context.user.id, parsed.data);
-    const store = readStore();
+    const { user, org } = await createOrganizationForUser(context.user.id, parsed.data);
     const token = createSessionToken(user.id, org.id);
     const response = NextResponse.json(
-      SessionResponseSchema.parse(buildSessionResponse(store, user, org.id)),
+      SessionResponseSchema.parse(await buildSessionResponse(user, org.id)),
       { status: 201 },
     );
     response.cookies.set(SESSION_COOKIE_NAME, token, cookieOptions());

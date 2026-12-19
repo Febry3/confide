@@ -7,23 +7,23 @@ import {
   demoLogin,
   recordAuditEvent,
 } from "@/lib/auth/service";
-import { readStore } from "@/lib/store";
 
 export const runtime = "nodejs";
 
 export async function POST() {
   try {
-    const { user, org } = demoLogin();
+    const { user, org } = await demoLogin();
     const token = createSessionToken(user.id, org.id);
-    recordAuditEvent({
+    await recordAuditEvent({
       orgId: org.id,
       actorEmail: user.email,
       type: "AUTH_SIGN_IN",
       summary: `${user.name} entered the demo workspace`,
       metadata: { mode: "demo" },
     });
-    const store = readStore();
-    const response = SessionResponseSchema.parse(buildSessionResponse(store, user, org.id));
+    const response = SessionResponseSchema.parse(
+      await buildSessionResponse(user, org.id),
+    );
     const next = NextResponse.json(response, { status: 200 });
     next.cookies.set(SESSION_COOKIE_NAME, token, cookieOptions());
     return next;

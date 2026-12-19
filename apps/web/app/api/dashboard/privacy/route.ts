@@ -11,8 +11,8 @@ export async function GET(request: Request) {
   const batchId = url.searchParams.get("batchId") ?? undefined;
   try {
     const payload = getSessionPayloadFromRequest(request);
-    const context = resolveRequestOrgContext(payload);
-    const data = buildPrivacyExplorer(context.org.id, batchId || undefined);
+    const context = await resolveRequestOrgContext(payload);
+    const data = await buildPrivacyExplorer(context.org.id, batchId || undefined);
     return NextResponse.json(data, { status: 200 });
   } catch (error) {
     if (error instanceof PrivacyDomainError) {

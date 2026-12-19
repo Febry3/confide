@@ -3,7 +3,6 @@ import { redirect } from "next/navigation";
 import { SESSION_COOKIE_NAME } from "./constants";
 import { buildSessionResponse, resolveSessionContext } from "./service";
 import type { SessionContext } from "./service";
-import { readStore } from "../store";
 import { verifySessionToken } from "./session";
 import type { SessionResponse } from "./schema";
 
@@ -26,6 +25,5 @@ export async function requirePageSession(nextPath: string): Promise<SessionConte
 export async function getOptionalServerSessionResponse(): Promise<SessionResponse | null> {
   const context = await getServerSessionContext();
   if (!context) return null;
-  const store = readStore();
-  return buildSessionResponse(store, context.user, context.activeOrg.id);
+  return buildSessionResponse(context.user, context.activeOrg.id);
 }

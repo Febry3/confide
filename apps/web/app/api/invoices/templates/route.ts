@@ -28,7 +28,7 @@ function errorResponse(
 
 export async function GET(request: Request) {
   const payload = getSessionPayloadFromRequest(request);
-  const context = resolveRequestOrgContext(payload);
+  const context = await resolveRequestOrgContext(payload);
   return NextResponse.json(
     InvoiceTemplateListResponseSchema.parse({
       templates: listInvoiceTemplatesForOrg(context.org.id),
@@ -55,9 +55,9 @@ export async function POST(request: Request) {
   }
   try {
     const payload = getSessionPayloadFromRequest(request);
-    const context = resolveRequestOrgContext(payload);
+    const context = await resolveRequestOrgContext(payload);
     const actorEmail = context.user?.email ?? "demo@confide.test";
-    const template = createInvoiceTemplateForOrg(context.org.id, actorEmail, parsed.data);
+    const template = await createInvoiceTemplateForOrg(context.org.id, actorEmail, parsed.data);
     return NextResponse.json(template, { status: 201 });
   } catch (error) {
     if (error instanceof InvoiceDomainError) {

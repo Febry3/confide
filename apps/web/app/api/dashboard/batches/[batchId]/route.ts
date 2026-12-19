@@ -13,8 +13,8 @@ export async function GET(
   const { batchId } = await context.params;
   try {
     const payload = getSessionPayloadFromRequest(request);
-    const orgContext = resolveRequestOrgContext(payload);
-    const detail = getManagedBatchDetail(orgContext.org.id, batchId);
+    const orgContext = await resolveRequestOrgContext(payload);
+    const detail = await getManagedBatchDetail(orgContext.org.id, batchId);
     return NextResponse.json(detail, { status: 200 });
   } catch (error) {
     if (error instanceof DashboardDomainError) {

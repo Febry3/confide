@@ -9,7 +9,7 @@ export const runtime = "nodejs";
 export async function GET(request: Request) {
   try {
     const payload = getSessionPayloadFromRequest(request);
-    const context = resolveRequestOrgContext(payload);
+    const context = await resolveRequestOrgContext(payload);
     const data = await getTreasuryConsoleData(context.org.id);
     return NextResponse.json(data, { status: 200 });
   } catch (error) {

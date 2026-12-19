@@ -1,8 +1,8 @@
 import crypto from "node:crypto";
-import { readStore, updateStore } from "../store";
 import {
   DEMO_ORG_ID,
   DEMO_USER_EMAIL,
+  DEMO_USER_ID,
   PRIMARY_DEMO_ORG_ID,
 } from "./constants";
 import { hashPassword, verifyPassword } from "./password";
@@ -23,8 +23,24 @@ import type {
   SessionResponse,
   UpdateActiveOrganizationRequest,
 } from "./schema";
-import { createDemoAuthState } from "./seed";
-import type { StoreData } from "../batches/schema";
+import { getDb } from "../db/client";
+import { isUniqueViolation } from "../db/errors";
+import {
+  findDefaultOrPrimaryOrganization,
+  findOrganizationById,
+  findUserByEmail,
+  findUserById,
+  hasOrganizationMembership,
+  insertAuditEvent,
+  insertMembership,
+  insertOrganization,
+  insertUser,
+  listAuditEventRows,
+  listOrganizationsForUser,
+  updateOrganizationRow,
+} from "../db/repositories/auth";
+import { seedDefaultTemplatesForOrg } from "../db/seed-templates";
+import { organizationSlug } from "../db/slug";
 
 export class AuthDomainError extends Error {
   readonly code: string;
@@ -56,16 +72,12 @@ export function toPublicUser(user: AuthUser): PublicUser {
   return { id: user.id, email: user.email, name: user.name };
 }
 
-export function organizationsForUser(store: StoreData, user: AuthUser): Organization[] {
-  return store.auth.organizations.filter((org) => user.organizationIds.includes(org.id));
-}
-
-export function buildSessionResponse(
-  store: StoreData,
+export async function buildSessionResponse(
   user: AuthUser,
   preferredOrgId?: string,
-): SessionResponse {
-  const organizations = organizationsForUser(store, user);
+): Promise<SessionResponse> {
+  const db = await getDb();
+  const organizations = await listOrganizationsForUser(db, user.id);
   const activeOrg =
     organizations.find((org) => org.id === preferredOrgId) ?? organizations[0] ?? null;
   return SessionResponseSchema.parse({
@@ -76,43 +88,44 @@ export function buildSessionResponse(
   });
 }
 
-export function resolveSessionContext(payload: SessionPayload): SessionContext | null {
-  const store = readStore();
-  const user = store.auth.users.find((candidate) => candidate.id === payload.userId);
+export async function resolveSessionContext(
+  payload: SessionPayload,
+): Promise<SessionContext | null> {
+  const db = await getDb();
+  const user = await findUserById(db, payload.userId);
   if (!user) return null;
   if (!user.organizationIds.includes(payload.orgId)) return null;
-  const activeOrg = store.auth.organizations.find((org) => org.id === payload.orgId);
+  const activeOrg = await findOrganizationById(db, payload.orgId);
   if (!activeOrg) return null;
+  const organizations = await listOrganizationsForUser(db, user.id);
   return {
     user,
     activeOrg,
-    organizations: organizationsForUser(store, user),
+    organizations,
   };
 }
 
-export function requireSessionContextFromPayload(payload: SessionPayload | null): SessionContext | null {
+export async function requireSessionContextFromPayload(
+  payload: SessionPayload | null,
+): Promise<SessionContext | null> {
   if (!payload) return null;
   return resolveSessionContext(payload);
 }
 
-export function getDemoOrganization(store: StoreData): Organization {
-  const existing =
-    store.auth.organizations.find((org) => org.id === PRIMARY_DEMO_ORG_ID) ??
-    store.auth.organizations[0];
-  if (existing) return existing;
-  const seeded = createDemoAuthState();
-  const fallback = seeded.organizations.find((org) => org.id === DEMO_ORG_ID) ?? seeded.organizations[0];
-  if (!fallback) {
+export async function getDemoOrganization(): Promise<Organization> {
+  const db = await getDb();
+  const org = await findDefaultOrPrimaryOrganization(db);
+  if (!org) {
     throw new AuthDomainError("ORG_NOT_FOUND", "No demo organization is configured", 500);
   }
-  return fallback;
+  return org;
 }
 
-export function resolveRequestOrgContext(
+export async function resolveRequestOrgContext(
   payload: SessionPayload | null,
-): RequestOrgContext {
+): Promise<RequestOrgContext> {
   if (payload) {
-    const context = resolveSessionContext(payload);
+    const context = await resolveSessionContext(payload);
     if (context) {
       return {
         authenticated: true,
@@ -121,223 +134,194 @@ export function resolveRequestOrgContext(
       };
     }
   }
-  const store = readStore();
   return {
     authenticated: false,
     user: null,
-    org: getDemoOrganization(store),
+    org: await getDemoOrganization(),
   };
 }
 
-export function appendAuditEventInStore(
-  store: StoreData,
-  input: {
-    orgId: string;
-    actorEmail: string;
-    type: string;
-    summary: string;
-    metadata?: Record<string, string>;
-  },
-): AuditEvent {
-  const event = AuditEventSchema.parse({
-    id: `evt_${crypto.randomBytes(8).toString("hex")}`,
-    orgId: input.orgId,
-    actorEmail: input.actorEmail,
-    type: input.type,
-    summary: input.summary,
-    metadata: input.metadata ?? {},
-    createdAt: new Date().toISOString(),
-  });
-  store.auth.auditEvents.push(event);
-  return event;
-}
-
-export function recordAuditEvent(input: {
+export async function recordAuditEvent(input: {
   orgId: string;
   actorEmail: string;
   type: string;
   summary: string;
   metadata?: Record<string, string>;
-}): AuditEvent {
-  let created: AuditEvent | null = null;
-  updateStore((store) => {
-    created = appendAuditEventInStore(store, input);
-  });
-  if (!created) {
-    return AuditEventSchema.parse({
-      id: `evt_${crypto.randomBytes(8).toString("hex")}`,
-      orgId: input.orgId,
-      actorEmail: input.actorEmail,
-      type: input.type,
-      summary: input.summary,
-      metadata: input.metadata ?? {},
-      createdAt: new Date().toISOString(),
-    });
-  }
-  return created;
+}): Promise<AuditEvent> {
+  const db = await getDb();
+  return insertAuditEvent(db, input);
 }
 
-export function listAuditEvents(orgId: string, limit = 100): AuditEvent[] {
-  const store = readStore();
-  return store.auth.auditEvents
-    .filter((event) => event.orgId === orgId)
-    .slice()
-    .sort((left, right) => right.createdAt.localeCompare(left.createdAt))
-    .slice(0, limit);
+export async function listAuditEvents(orgId: string, limit = 100): Promise<AuditEvent[]> {
+  const db = await getDb();
+  return listAuditEventRows(db, orgId, limit);
 }
 
-export function demoLogin(): { user: AuthUser; org: Organization } {
-  const store = readStore();
+export async function demoLogin(): Promise<{ user: AuthUser; org: Organization }> {
+  const db = await getDb();
   const user =
-    store.auth.users.find((candidate) => candidate.id === "usr_demo_finance") ??
-    store.auth.users.find((candidate) => candidate.email === DEMO_USER_EMAIL) ??
-    store.auth.users[0];
+    (await findUserById(db, DEMO_USER_ID)) ??
+    (await findUserByEmail(db, DEMO_USER_EMAIL));
   if (!user) {
     throw new AuthDomainError("DEMO_USER_MISSING", "Demo workspace user is not available", 500);
   }
-  const org =
-    store.auth.organizations.find((candidate) => candidate.id === DEMO_ORG_ID) ??
-    organizationsForUser(store, user)[0] ??
-    getDemoOrganization(store);
-  if (!user.organizationIds.includes(org.id)) {
-    return loginWithDemoSeed(user, org);
+  let org =
+    (await findOrganizationById(db, DEMO_ORG_ID)) ??
+    (await listOrganizationsForUser(db, user.id))[0] ??
+    (await getDemoOrganization());
+  if (!(await hasOrganizationMembership(db, user.id, org.id))) {
+    await insertMembership(db, org.id, user.id, new Date().toISOString());
+    const refreshed = await findUserById(db, user.id);
+    if (refreshed) {
+      const refreshedOrgs = await listOrganizationsForUser(db, refreshed.id);
+      org = refreshedOrgs.find((candidate) => candidate.id === org.id) ?? refreshedOrgs[0] ?? org;
+      return { user: refreshed, org };
+    }
   }
   return { user, org };
 }
 
-function loginWithDemoSeed(user: AuthUser, org: Organization): { user: AuthUser; org: Organization } {
-  const updated = updateStore((store) => {
-    const targetUser = store.auth.users.find((candidate) => candidate.id === user.id);
-    if (targetUser && !targetUser.organizationIds.includes(org.id)) {
-      targetUser.organizationIds.push(org.id);
-    }
-  });
-  const refreshedUser = updated.auth.users.find((candidate) => candidate.id === user.id) ?? user;
-  return { user: refreshedUser, org };
-}
-
-export function authenticateCredentials(input: LoginRequest): { user: AuthUser; org: Organization } | null {
-  const store = readStore();
-  const normalizedEmail = input.email.trim().toLowerCase();
-  const user = store.auth.users.find((candidate) => candidate.email.toLowerCase() === normalizedEmail);
+export async function authenticateCredentials(
+  input: LoginRequest,
+): Promise<{ user: AuthUser; org: Organization } | null> {
+  const db = await getDb();
+  const user = await findUserByEmail(db, input.email);
   if (!user) return null;
   if (!verifyPassword(input.password, user)) return null;
   const org =
-    organizationsForUser(store, user)[0] ?? getDemoOrganization(store);
+    (await listOrganizationsForUser(db, user.id))[0] ?? (await getDemoOrganization());
   return { user, org };
 }
 
-export function registerUserAndOrganization(input: RegisterRequest): {
+export async function registerUserAndOrganization(input: RegisterRequest): Promise<{
   user: AuthUser;
   org: Organization;
-} {
+}> {
+  const db = await getDb();
   const normalizedEmail = input.email.trim().toLowerCase();
-  const store = readStore();
-  if (store.auth.users.some((candidate) => candidate.email.toLowerCase() === normalizedEmail)) {
-    throw new AuthDomainError("EMAIL_EXISTS", "An account with this email already exists", 409);
-  }
   const now = new Date().toISOString();
-  const org = OrganizationSchema.parse({
-    id: `org_${crypto.randomBytes(6).toString("hex")}`,
-    name: input.organizationName.trim(),
-    legalName: input.legalName?.trim() ?? input.organizationName.trim(),
-    taxId: "",
-    address: "",
-    defaultPolicyCapUsd: input.defaultPolicyCapUsd ?? 10000,
-    createdAt: now,
-  });
+  const orgId = `org_${crypto.randomBytes(6).toString("hex")}`;
+  const userId = `usr_${crypto.randomBytes(6).toString("hex")}`;
   const { passwordHash, passwordSalt } = hashPassword(input.password);
-  const user: AuthUser = {
-    id: `usr_${crypto.randomBytes(6).toString("hex")}`,
-    email: normalizedEmail,
-    name: input.name.trim(),
-    passwordHash,
-    passwordSalt,
-    organizationIds: [org.id],
-    createdAt: now,
-  };
-  updateStore((state) => {
-    state.auth.organizations.push(org);
-    state.auth.users.push(user);
-    appendAuditEventInStore(state, {
-      orgId: org.id,
-      actorEmail: user.email,
-      type: "ORG_REGISTERED",
-      summary: `Registered organization ${org.name}`,
-      metadata: { orgId: org.id },
+  try {
+    return await db.transaction(async (tx) => {
+      const org = await insertOrganization(tx, {
+        id: orgId,
+        name: input.organizationName.trim(),
+        legalName: input.legalName?.trim() ?? input.organizationName.trim(),
+        slug: organizationSlug(input.organizationName, orgId),
+        taxId: "",
+        address: "",
+        defaultPolicyCapUsd: input.defaultPolicyCapUsd ?? 10000,
+        createdAt: now,
+      });
+      const user = await insertUser(tx, {
+        id: userId,
+        email: normalizedEmail,
+        name: input.name.trim(),
+        passwordHash,
+        passwordSalt,
+        createdAt: now,
+      });
+      await insertMembership(tx, org.id, user.id, now);
+      await seedDefaultTemplatesForOrg(tx, org.id, org.legalName);
+      await insertAuditEvent(tx, {
+        orgId: org.id,
+        actorEmail: user.email,
+        actorName: user.name,
+        type: "ORG_REGISTERED",
+        summary: `Registered organization ${org.name}`,
+        metadata: { orgId: org.id },
+      });
+      return { user: { ...user, organizationIds: [org.id] }, org };
     });
-  });
-  return { user, org };
+  } catch (error) {
+    if (isUniqueViolation(error)) {
+      throw new AuthDomainError(
+        "EMAIL_EXISTS",
+        "An account with this email already exists",
+        409,
+      );
+    }
+    throw error;
+  }
 }
 
-export function createOrganizationForUser(
+export async function createOrganizationForUser(
   userId: string,
   input: CreateOrganizationRequest,
-): { user: AuthUser; org: Organization } {
-  const store = readStore();
-  const user = store.auth.users.find((candidate) => candidate.id === userId);
-  if (!user) {
-    throw new AuthDomainError("UNAUTHENTICATED", "Sign in to create an organization", 401);
-  }
+): Promise<{ user: AuthUser; org: Organization }> {
+  const db = await getDb();
   const now = new Date().toISOString();
-  const org = OrganizationSchema.parse({
-    id: `org_${crypto.randomBytes(6).toString("hex")}`,
-    name: input.name.trim(),
-    legalName: input.legalName?.trim() ?? input.name.trim(),
-    taxId: input.taxId?.trim() ?? "",
-    address: input.address?.trim() ?? "",
-    defaultPolicyCapUsd: input.defaultPolicyCapUsd ?? 10000,
-    createdAt: now,
-  });
-  const updated = updateStore((state) => {
-    state.auth.organizations.push(org);
-    const target = state.auth.users.find((candidate) => candidate.id === userId);
-    if (target && !target.organizationIds.includes(org.id)) {
-      target.organizationIds.push(org.id);
-    }
-    appendAuditEventInStore(state, {
-      orgId: org.id,
-      actorEmail: user.email,
-      type: "ORG_CREATED",
-      summary: `Created organization ${org.name}`,
-      metadata: { orgId: org.id },
+  const orgId = `org_${crypto.randomBytes(6).toString("hex")}`;
+  try {
+    const result = await db.transaction(async (tx) => {
+      const user = await findUserById(tx, userId);
+      if (!user) {
+        throw new AuthDomainError("UNAUTHENTICATED", "Sign in to create an organization", 401);
+      }
+      const org = await insertOrganization(tx, {
+        id: orgId,
+        name: input.name.trim(),
+        legalName: input.legalName?.trim() ?? input.name.trim(),
+        slug: organizationSlug(input.name, orgId),
+        taxId: input.taxId?.trim() ?? "",
+        address: input.address?.trim() ?? "",
+        defaultPolicyCapUsd: input.defaultPolicyCapUsd ?? 10000,
+        createdAt: now,
+      });
+      await insertMembership(tx, org.id, user.id, now);
+      await seedDefaultTemplatesForOrg(tx, org.id, org.legalName);
+      await insertAuditEvent(tx, {
+        orgId: org.id,
+        actorEmail: user.email,
+        actorName: user.name,
+        type: "ORG_CREATED",
+        summary: `Created organization ${org.name}`,
+        metadata: { orgId: org.id },
+      });
+      return {
+        user: { ...user, organizationIds: [...user.organizationIds, org.id] },
+        org,
+      };
     });
-  });
-  const updatedUser = updated.auth.users.find((candidate) => candidate.id === userId) ?? user;
-  return { user: updatedUser, org };
+    return result;
+  } catch (error) {
+    if (error instanceof AuthDomainError) throw error;
+    if (isUniqueViolation(error)) {
+      throw new AuthDomainError("ORG_EXISTS", "An organization with this slug already exists", 409);
+    }
+    throw error;
+  }
 }
 
-export function switchOrganizationForUser(
+export async function switchOrganizationForUser(
   userId: string,
   orgId: string,
-): { user: AuthUser; org: Organization } {
-  const store = readStore();
-  const user = store.auth.users.find((candidate) => candidate.id === userId);
+): Promise<{ user: AuthUser; org: Organization }> {
+  const db = await getDb();
+  const user = await findUserById(db, userId);
   if (!user) {
     throw new AuthDomainError("UNAUTHENTICATED", "Sign in to switch organizations", 401);
   }
   if (!user.organizationIds.includes(orgId)) {
     throw new AuthDomainError("ORG_FORBIDDEN", "You do not have access to this organization", 403);
   }
-  const org = store.auth.organizations.find((candidate) => candidate.id === orgId);
+  const org = await findOrganizationById(db, orgId);
   if (!org) {
     throw new AuthDomainError("ORG_NOT_FOUND", "Organization was not found", 404);
   }
   return { user, org };
 }
 
-export function updateOrganizationById(
+export async function updateOrganizationById(
   orgId: string,
   patch: UpdateActiveOrganizationRequest,
   actorEmail: string,
-): Organization {
-  let updatedOrg: Organization | null = null;
-  updateStore((store) => {
-    const index = store.auth.organizations.findIndex((candidate) => candidate.id === orgId);
-    if (index === -1) {
-      throw new AuthDomainError("ORG_NOT_FOUND", "Organization was not found", 404);
-    }
-    const existing = store.auth.organizations[index];
+): Promise<Organization> {
+  const db = await getDb();
+  return db.transaction(async (tx) => {
+    const existing = await findOrganizationById(tx, orgId);
     if (!existing) {
       throw new AuthDomainError("ORG_NOT_FOUND", "Organization was not found", 404);
     }
@@ -349,40 +333,51 @@ export function updateOrganizationById(
       address: patch.address ?? existing.address,
       defaultPolicyCapUsd: patch.defaultPolicyCapUsd ?? existing.defaultPolicyCapUsd,
     });
-    store.auth.organizations[index] = merged;
-    updatedOrg = merged;
-    const changed = Object.keys(patch).filter((key) => patch[key as keyof UpdateActiveOrganizationRequest] !== undefined);
-    appendAuditEventInStore(store, {
+    const updated = await updateOrganizationRow(tx, orgId, {
+      name: merged.name,
+      legalName: merged.legalName,
+      taxId: merged.taxId,
+      address: merged.address,
+      defaultPolicyCapUsd: merged.defaultPolicyCapUsd,
+    });
+    if (!updated) {
+      throw new AuthDomainError("ORG_NOT_FOUND", "Organization was not found", 404);
+    }
+    const changed = Object.entries(patch)
+      .filter(([, value]) => value !== undefined)
+      .map(([key]) => key);
+    await insertAuditEvent(tx, {
       orgId,
       actorEmail,
       type: "ORG_POLICY_UPDATED",
       summary:
         patch.defaultPolicyCapUsd !== undefined
-          ? `Updated ${merged.name} policy cap to $${merged.defaultPolicyCapUsd}`
-          : `Updated organization settings for ${merged.name}`,
+          ? `Updated ${updated.name} policy cap to $${updated.defaultPolicyCapUsd}`
+          : `Updated organization settings for ${updated.name}`,
       metadata: {
         changed: changed.join(","),
-        defaultPolicyCapUsd: merged.defaultPolicyCapUsd.toString(),
+        defaultPolicyCapUsd: updated.defaultPolicyCapUsd.toString(),
       },
     });
+    return updated;
   });
-  if (!updatedOrg) {
-    throw new AuthDomainError("ORG_NOT_FOUND", "Organization was not found", 404);
-  }
-  return updatedOrg;
 }
 
-export function getOrganizationById(orgId: string): Organization | null {
-  const store = readStore();
-  return store.auth.organizations.find((candidate) => candidate.id === orgId) ?? null;
+export async function getOrganizationById(orgId: string): Promise<Organization | null> {
+  const db = await getDb();
+  return findOrganizationById(db, orgId);
 }
 
-export function listOrganizationsForRequestOrg(orgId: string): Organization[] {
-  const store = readStore();
-  return store.auth.organizations.filter((org) => org.id === orgId);
+export async function listOrganizationsForRequestOrg(
+  orgId: string,
+): Promise<Organization[]> {
+  const org = await getOrganizationById(orgId);
+  return org ? [org] : [];
 }
 
-export function getUserById(userId: string): AuthUser | null {
-  const store = readStore();
-  return store.auth.users.find((candidate) => candidate.id === userId) ?? null;
+export async function getUserById(userId: string): Promise<AuthUser | null> {
+  const db = await getDb();
+  return findUserById(db, userId);
 }
+
+export { AuditEventSchema };

@@ -45,8 +45,8 @@ Line item amounts must be positive numbers in the requested local currency and t
 equal totalAmount. Supported currencies: CLP, TRY, IDR, USD. You cannot sign transactions,
 hold keys, or move funds.`;
 
-function resolveOrg(orgId: string): Organization {
-  return getOrganizationById(orgId) ?? getDemoOrganization(readStore());
+async function resolveOrg(orgId: string): Promise<Organization> {
+  return (await getOrganizationById(orgId)) ?? (await getDemoOrganization());
 }
 
 function defaultDueDate(): string {
@@ -55,8 +55,8 @@ function defaultDueDate(): string {
   return date.toISOString().slice(0, 10);
 }
 
-export function listInvoicesForOrg(orgId: string): InvoiceListResponse {
-  const organization = resolveOrg(orgId);
+export async function listInvoicesForOrg(orgId: string): Promise<InvoiceListResponse> {
+  const organization = await resolveOrg(orgId);
   const store = readStore();
   return InvoiceListResponseSchema.parse({
     organization,
@@ -84,13 +84,13 @@ export function getInvoiceForOrg(orgId: string, invoiceId: string): StoredInvoic
   return invoice;
 }
 
-export function createInvoiceForOrg(
+export async function createInvoiceForOrg(
   orgId: string,
   actorEmail: string,
   input: InvoiceCreateRequest,
-): StoredInvoice {
+): Promise<StoredInvoice> {
   const store = readStore();
-  const organization = resolveOrg(orgId);
+  const organization = await resolveOrg(orgId);
   const orgTemplates = store.invoiceTemplates.filter((template) => template.orgId === organization.id);
   const templateId = input.templateId ?? orgTemplates[0]?.id ?? `tpl_${organization.id}_executive_minimal`;
   if (input.templateId && !orgTemplates.some((template) => template.id === input.templateId)) {
@@ -125,7 +125,7 @@ export function createInvoiceForOrg(
   updateStore((state) => {
     state.invoices.push(invoice);
   });
-  recordAuditEvent({
+  await recordAuditEvent({
     orgId: organization.id,
     actorEmail,
     type: "INVOICE_CREATED",
@@ -139,12 +139,12 @@ export function createInvoiceForOrg(
   return invoice;
 }
 
-export function createInvoiceTemplateForOrg(
+export async function createInvoiceTemplateForOrg(
   orgId: string,
   actorEmail: string,
   input: InvoiceTemplateCreateRequest,
-): InvoiceTemplate {
-  const organization = resolveOrg(orgId);
+): Promise<InvoiceTemplate> {
+  const organization = await resolveOrg(orgId);
   const template = InvoiceTemplateSchema.parse({
     id: `tpl_${crypto.randomBytes(6).toString("hex")}`,
     orgId: organization.id,
@@ -158,7 +158,7 @@ export function createInvoiceTemplateForOrg(
   updateStore((state) => {
     state.invoiceTemplates.push(template);
   });
-  recordAuditEvent({
+  await recordAuditEvent({
     orgId: organization.id,
     actorEmail,
     type: "INVOICE_TEMPLATE_CREATED",

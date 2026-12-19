@@ -16,9 +16,9 @@ export async function GET(
   const { batchId } = await context.params;
   try {
     const payload = getSessionPayloadFromRequest(request);
-    const orgContext = resolveRequestOrgContext(payload);
-    const attestation = getComplianceAttestation(orgContext.org.id, batchId);
-    recordAuditEvent({
+    const orgContext = await resolveRequestOrgContext(payload);
+    const attestation = await getComplianceAttestation(orgContext.org.id, batchId);
+    await recordAuditEvent({
       orgId: orgContext.org.id,
       actorEmail: orgContext.user?.email ?? "demo@confide.test",
       type: "COMPLIANCE_ATTESTATION_EXPORTED",

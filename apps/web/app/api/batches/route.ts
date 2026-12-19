@@ -9,8 +9,8 @@ export const runtime = "nodejs";
 export async function GET(request: Request) {
   try {
     const payload = getSessionPayloadFromRequest(request);
-    const context = resolveRequestOrgContext(payload);
-    const response = getBatchListForOrg(context.org.id);
+    const context = await resolveRequestOrgContext(payload);
+    const response = await getBatchListForOrg(context.org.id);
     return NextResponse.json(response, { status: 200 });
   } catch (error) {
     return NextResponse.json(

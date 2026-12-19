@@ -12,11 +12,13 @@ import { z } from "zod";
 import { getConfig } from "../config";
 import type { DatabaseDriver, DatabaseSslMode } from "../config";
 import * as schema from "./schema";
+import { seedDatabase } from "./seeds";
 
 export type AppDatabase = PgDatabase<PgQueryResultHKT, typeof schema>;
 export type AppTransaction = Parameters<
   Parameters<AppDatabase["transaction"]>[0]
 >[0];
+export type AppDbClient = AppDatabase | AppTransaction;
 
 type DatabaseRuntime = {
   readonly driver: DatabaseDriver;
@@ -95,19 +97,13 @@ function createRuntime(): DatabaseRuntime {
   const db: AppDatabase =
     driver === "postgres" && pool
       ? drizzleNode(pool, { schema })
-      : drizzlePglite(pglite ?? new PGlite("memory://"), { schema });
+      : drizzlePglite(pglite ?? (() => { throw new Error("PGlite client unavailable"); })(), { schema });
 
-  const runtime: DatabaseRuntime = {
-    driver,
-    db,
-    pool,
-    pglite,
-    ready: Promise.resolve(),
-  };
   const ready = (async () => {
     await runMigrations(driver, db);
+    await seedDatabase(db);
   })();
-  return { ...runtime, ready };
+  return { driver, db, pool, pglite, ready };
 }
 
 function getRuntime(): DatabaseRuntime {

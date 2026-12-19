@@ -41,7 +41,7 @@ export async function POST(request: Request) {
   }
   try {
     const payload = getSessionPayloadFromRequest(request);
-    const context = resolveRequestOrgContext(payload);
+    const context = await resolveRequestOrgContext(payload);
     const actorEmail = context.user?.email ?? "demo@confide.test";
     const result = await sendClaimEmails(context.org.id, actorEmail, parsed.data);
     if (parsed.data.invoiceId) {

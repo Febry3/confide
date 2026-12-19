@@ -25,8 +25,8 @@ function errorResponse(
 export async function GET(request: Request) {
   try {
     const payload = getSessionPayloadFromRequest(request);
-    const context = resolveRequestOrgContext(payload);
-    return NextResponse.json(listInvoicesForOrg(context.org.id), { status: 200 });
+    const context = await resolveRequestOrgContext(payload);
+    return NextResponse.json(await listInvoicesForOrg(context.org.id), { status: 200 });
   } catch (error) {
     return errorResponse(
       500,
@@ -54,9 +54,9 @@ export async function POST(request: Request) {
   }
   try {
     const payload = getSessionPayloadFromRequest(request);
-    const context = resolveRequestOrgContext(payload);
+    const context = await resolveRequestOrgContext(payload);
     const actorEmail = context.user?.email ?? "demo@confide.test";
-    const invoice = createInvoiceForOrg(context.org.id, actorEmail, parsed.data);
+    const invoice = await createInvoiceForOrg(context.org.id, actorEmail, parsed.data);
     return NextResponse.json(invoice, { status: 201 });
   } catch (error) {
     if (error instanceof InvoiceDomainError) {

@@ -37,13 +37,13 @@ export async function POST(request: Request) {
   }
   try {
     const payload = getSessionPayloadFromRequest(request);
-    const orgContext = resolveRequestOrgContext(payload);
+    const orgContext = await resolveRequestOrgContext(payload);
     const result = await lockBatch(parsed.data, {
       orgId: orgContext.org.id,
       policyCapUsd: orgContext.org.defaultPolicyCapUsd,
     });
     const actorEmail = orgContext.user?.email ?? "demo@confide.test";
-    recordAuditEvent({
+    await recordAuditEvent({
       orgId: orgContext.org.id,
       actorEmail,
       type: "BATCH_LOCKED",
@@ -61,7 +61,7 @@ export async function POST(request: Request) {
       },
     });
     if (result.status === "completed" && result.fystack.status === "EXECUTED") {
-      recordAuditEvent({
+      await recordAuditEvent({
         orgId: orgContext.org.id,
         actorEmail,
         type: "MPC_FUNDING_EXECUTED",
