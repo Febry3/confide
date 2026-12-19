@@ -1,5 +1,5 @@
 import { getConfig } from "../config";
-import { createOpenAiAuditAdapter } from "./openai-adapter";
+import { createOpenAiCompatibleAuditAdapter } from "./openai-compatible-adapter";
 import { stubLlmAuditAdapter } from "./stub-adapter";
 import { AuditResponseSchema } from "./schema";
 import type { AuditResponse } from "./schema";
@@ -8,10 +8,12 @@ import type { AuditInput, LlmAuditAdapter } from "./types";
 
 export function getAuditAdapter(): LlmAuditAdapter {
   const config = getConfig();
-  if (config.ai.provider === "openai") {
-    return createOpenAiAuditAdapter({
-      apiKey: config.ai.openaiApiKey,
-      model: config.ai.openaiModel,
+  if (config.ai.provider === "openai-compatible") {
+    return createOpenAiCompatibleAuditAdapter({
+      baseUrl: config.ai.baseUrl,
+      apiKey: config.ai.apiKey,
+      model: config.ai.model,
+      apiStyle: config.ai.apiStyle,
     });
   }
   return stubLlmAuditAdapter;

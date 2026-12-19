@@ -153,6 +153,8 @@ Live end-to-end verifier transactions (real Groth16 proof verified on-chain, nul
 
 Live Reflector Pulse Testnet read-only query (Soroban RPC simulation on `CAVLP5DH2GJPZMVO7IJY4CVOD5MWEFTJFVPD2YY2FQXOQHRGHK4D6HLP`, asset `CAWH4XMRQL7AJZCXEJVRHHMT6Y7ZPFCQCSKLIFJL3AVIQNC5TSVWKQOR`, `decimals = 14`, timestamp `1797347400`) succeeded. Note: the public Testnet Pulse deployment exposes Stellar-asset feeds only; the CLP/TRY/IDR fiat symbols used in the 2-minute demo are served by the deterministic stub adapter unless a Testnet fiat feed contract is configured in `[reflector] contract_id`.
 
+The AI extraction adapter is provider-agnostic: set `[ai] provider=openai-compatible` with any OpenAI-format endpoint (`base_url`, `api_key`, `model`, and `api_style=chat` for `/chat/completions` or `responses` for `/responses`). OpenAI, OpenRouter, Groq, Together, Ollama, LM Studio, and vLLM all work through the same adapter; legacy `provider=openai` / `openai_api_key` / `openai_model` keys remain accepted.
+
 Live `Reflector` adapter, `Trustless Work` REST adapter, and `passkey-kit` live adapter are selected with `adapter_mode=live` in `[reflector]`, `[trustless_work]`, and `[passkey]`. Third-party credentials required for live Trustless Work / relayer submissions (`trustless_work.api_key`, `passkey.relayer_base_url` + `passkey.relayer_api_key`) are intentionally left blank in `env.example.ini`; the deterministic E2E suite exercises all application boundaries in stub mode while still generating real Groth16 proofs.
 
 ## 2-Minute Judges Demo Walkthrough

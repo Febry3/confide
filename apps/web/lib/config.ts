@@ -13,10 +13,15 @@ const AppSchema = z.object({
   dataDir: z.string().min(1),
 });
 
+const AiProviderSchema = z.enum(["stub", "openai-compatible"]);
+const AiApiStyleSchema = z.enum(["chat", "responses"]);
+
 const AiSchema = z.object({
-  provider: z.enum(["stub", "openai"]),
-  openaiApiKey: z.string(),
-  openaiModel: z.string().min(1),
+  provider: AiProviderSchema,
+  baseUrl: z.string().url(),
+  apiKey: z.string(),
+  model: z.string().min(1),
+  apiStyle: AiApiStyleSchema,
   policyCapUsd: z.number().positive(),
 });
 
@@ -121,6 +126,22 @@ function optionalNumber(value: string | undefined): number | undefined {
   return Number.isFinite(parsed) ? parsed : undefined;
 }
 
+function firstNonEmpty(...values: Array<string | undefined>): string {
+  return values.find((value): value is string => typeof value === "string" && value.trim() !== "")?.trim() ?? "";
+}
+
+function normalizeAiProvider(value: string): string {
+  const normalized = value.trim().toLowerCase();
+  if (normalized === "openai" || normalized === "openai_compatible") return "openai-compatible";
+  return normalized;
+}
+
+function normalizeAiApiStyle(value: string): string {
+  const normalized = value.trim().toLowerCase();
+  if (normalized === "chat_completions" || normalized === "chat-completions") return "chat";
+  return normalized;
+}
+
 function buildConfig(): AppConfig {
   const iniPath = findEnvIniPath();
   const ini = iniPath ? parseIni(fs.readFileSync(iniPath, "utf8")) : {};
@@ -134,9 +155,30 @@ function buildConfig(): AppConfig {
       dataDir: env("DATA_DIR", get("app", "data_dir", ".data")),
     },
     ai: {
-      provider: env("AI_PROVIDER", get("ai", "provider", "stub")),
-      openaiApiKey: env("OPENAI_API_KEY", get("ai", "openai_api_key", "")),
-      openaiModel: env("AI_OPENAI_MODEL", get("ai", "openai_model", "gpt-4o-mini")),
+      provider: normalizeAiProvider(env("AI_PROVIDER", get("ai", "provider", "stub"))),
+      baseUrl: firstNonEmpty(
+        process.env.AI_BASE_URL,
+        process.env.OPENAI_BASE_URL,
+        get("ai", "base_url"),
+        get("ai", "openai_base_url"),
+        "https://api.openai.com/v1",
+      ),
+      apiKey: firstNonEmpty(
+        process.env.AI_API_KEY,
+        process.env.OPENAI_API_KEY,
+        get("ai", "api_key"),
+        get("ai", "openai_api_key"),
+      ),
+      model: firstNonEmpty(
+        process.env.AI_MODEL,
+        process.env.AI_OPENAI_MODEL,
+        get("ai", "model"),
+        get("ai", "openai_model"),
+        "gpt-4o-mini",
+      ),
+      apiStyle: normalizeAiApiStyle(
+        firstNonEmpty(process.env.AI_API_STYLE, get("ai", "api_style"), "chat"),
+      ),
       policyCapUsd:
         optionalNumber(process.env.AI_POLICY_CAP_USD) ??
         optionalNumber(get("ai", "policy_cap_usd")) ??

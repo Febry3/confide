@@ -10,26 +10,54 @@ set kycVerified from explicit KYC/tax verification signals only. Include lineIte
 lists line items so deterministic server-side math can compare their sum to localAmount.
 You cannot sign transactions, hold keys, or move funds.`;
 
-export function createOpenAiAuditAdapter(options: {
+export type OpenAiCompatibleApiStyle = "chat" | "responses";
+
+export type OpenAiCompatibleAuditAdapterOptions = {
+  baseUrl: string;
   apiKey: string;
   model: string;
-}): LlmAuditAdapter {
+  apiStyle: OpenAiCompatibleApiStyle;
+  providerLabel?: string;
+};
+
+function requiresApiKey(baseUrl: string): boolean {
+  try {
+    return new URL(baseUrl).hostname === "api.openai.com";
+  } catch {
+    return true;
+  }
+}
+
+export function createOpenAiCompatibleAuditAdapter(
+  options: OpenAiCompatibleAuditAdapterOptions,
+): LlmAuditAdapter {
+  const providerLabel = options.providerLabel ?? "openai-compatible";
   return {
-    name: `openai:${options.model}`,
+    name: `${providerLabel}:${options.model}`,
     async extract(input) {
-      if (!options.apiKey) {
+      if (requiresApiKey(options.baseUrl) && !options.apiKey) {
         throw new AuditValidationError(
           "AI_NOT_CONFIGURED",
-          "OpenAI provider is selected but openai_api_key is missing",
-          ["set [ai] openai_api_key in env.ini or use provider=stub"],
+          "An OpenAI-compatible AI provider is selected but api_key is missing",
+          ["set [ai] api_key in env.ini (or AI_API_KEY) or use provider=stub"],
           503,
         );
       }
-      const provider = createOpenAI({ apiKey: options.apiKey });
+      const provider = createOpenAI({
+        name: providerLabel,
+        baseURL: options.baseUrl,
+        // Local/self-hosted OpenAI-compatible servers often ignore auth, but the
+        // AI SDK requires a non-empty key to construct the client.
+        apiKey: options.apiKey || "not-required",
+      });
+      const model =
+        options.apiStyle === "responses"
+          ? provider.responses(options.model)
+          : provider.chat(options.model);
       try {
         if (input.kind === "csv") {
           const result = await generateObject({
-            model: provider(options.model),
+            model,
             schema: AuditExtractionSchema,
             system: SYSTEM_PROMPT,
             prompt: `Extract all payroll rows from this CSV file (${input.fileName}).\n\n${input.content.toString("utf8")}`,
@@ -41,7 +69,7 @@ export function createOpenAiAuditAdapter(options: {
           // adapter boundary; multimodal models also receive the raw document bytes.
           const latin = input.content.toString("latin1");
           const result = await generateObject({
-            model: provider(options.model),
+            model,
             schema: AuditExtractionSchema,
             system: SYSTEM_PROMPT,
             messages: [
@@ -59,7 +87,7 @@ export function createOpenAiAuditAdapter(options: {
           return result.object.items;
         }
         const result = await generateObject({
-          model: provider(options.model),
+          model,
           schema: AuditExtractionSchema,
           system: SYSTEM_PROMPT,
           messages: [
