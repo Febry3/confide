@@ -5,6 +5,7 @@ import { z } from "zod";
 export const TESTNET_PASSPHRASE = "Test SDF Network ; September 2015";
 export const TESTNET_RPC_URL = "https://soroban-testnet.stellar.org";
 export const TESTNET_HORIZON_URL = "https://horizon-testnet.stellar.org";
+export const FYSTACK_SANDBOX_API_URL = "https://api.enterprise-sandbox.fystack.io/api/v1";
 
 const AdapterModeSchema = z.enum(["stub", "live"]);
 
@@ -74,6 +75,70 @@ const ZkSchema = z.object({
   setupEntropy: z.string(),
 });
 
+function isSandboxFystackHost(hostname: string): boolean {
+  const host = hostname.toLowerCase();
+  if (host === "api.fystack.io" || host.includes("production") || host.includes(".prod")) {
+    return false;
+  }
+  return host.includes("sandbox");
+}
+
+const FystackEnvironmentSchema = z.literal("sandbox", {
+  message: "Fystack environment must be sandbox on Stellar Testnet",
+});
+
+const FystackSchema = z
+  .object({
+    adapterMode: AdapterModeSchema,
+    environment: FystackEnvironmentSchema,
+    apiUrl: z.string().url(),
+    apiKey: z.string(),
+    apiSecret: z.string(),
+    workspaceId: z.string(),
+    walletId: z.string(),
+    usdcAssetId: z.string(),
+    xlmAssetId: z.string(),
+  })
+  .superRefine((value, context) => {
+    let hostname: string;
+    try {
+      hostname = new URL(value.apiUrl).hostname;
+    } catch {
+      context.addIssue({
+        code: "custom",
+        path: ["api_url"],
+        message: "Fystack API URL must be a valid Sandbox URL",
+      });
+      return;
+    }
+    if (!isSandboxFystackHost(hostname)) {
+      context.addIssue({
+        code: "custom",
+        path: ["api_url"],
+        message:
+          "Fystack API URL must target the Sandbox host (production hosts such as api.fystack.io are rejected)",
+      });
+    }
+    if (value.adapterMode === "live") {
+      const required: Array<[keyof typeof value, string]> = [
+        ["apiKey", "fystack.api_key"],
+        ["apiSecret", "fystack.api_secret"],
+        ["workspaceId", "fystack.workspace_id"],
+        ["usdcAssetId", "fystack.usdc_asset_id"],
+        ["xlmAssetId", "fystack.xlm_asset_id"],
+      ];
+      for (const [field, label] of required) {
+        if (String(value[field] ?? "").trim() === "") {
+          context.addIssue({
+            code: "custom",
+            path: [field],
+            message: `Fystack live mode requires ${label} (Sandbox credentials and Stellar Testnet asset IDs)`,
+          });
+        }
+      }
+    }
+  });
+
 export const ConfigSchema = z.object({
   app: AppSchema,
   ai: AiSchema,
@@ -82,6 +147,7 @@ export const ConfigSchema = z.object({
   trustlessWork: TrustlessWorkSchema,
   passkey: PasskeySchema,
   zk: ZkSchema,
+  fystack: FystackSchema,
 });
 
 export type AppConfig = z.infer<typeof ConfigSchema>;
@@ -142,7 +208,7 @@ function normalizeAiApiStyle(value: string): string {
   return normalized;
 }
 
-function buildConfig(): AppConfig {
+export function buildConfig(): AppConfig {
   const iniPath = findEnvIniPath();
   const ini = iniPath ? parseIni(fs.readFileSync(iniPath, "utf8")) : {};
   const get = (section: string, key: string, fallback = ""): string =>
@@ -271,6 +337,19 @@ function buildConfig(): AppConfig {
         get("zk", "claim_signing_secret", ""),
       ),
       setupEntropy: env("ZK_SETUP_ENTROPY", get("zk", "setup_entropy", "")),
+    },
+    fystack: {
+      adapterMode: env("FYSTACK_ADAPTER_MODE", get("fystack", "adapter_mode", "stub")),
+      environment: env("FYSTACK_ENVIRONMENT", get("fystack", "environment", "sandbox"))
+        .trim()
+        .toLowerCase(),
+      apiUrl: env("FYSTACK_API_URL", get("fystack", "api_url", FYSTACK_SANDBOX_API_URL)),
+      apiKey: env("FYSTACK_API_KEY", get("fystack", "api_key", "")),
+      apiSecret: env("FYSTACK_API_SECRET", get("fystack", "api_secret", "")),
+      workspaceId: env("FYSTACK_WORKSPACE_ID", get("fystack", "workspace_id", "")),
+      walletId: env("FYSTACK_WALLET_ID", get("fystack", "wallet_id", "")),
+      usdcAssetId: env("FYSTACK_USDC_ASSET_ID", get("fystack", "usdc_asset_id", "")),
+      xlmAssetId: env("FYSTACK_XLM_ASSET_ID", get("fystack", "xlm_asset_id", "")),
     },
   };
 

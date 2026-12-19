@@ -30,6 +30,8 @@ export default defineConfig({
       TRUSTLESS_WORK_ADAPTER_MODE: "stub",
       PASSKEY_ADAPTER_MODE: "stub",
       ZK_ADAPTER_MODE: "stub",
+      FYSTACK_ADAPTER_MODE: "stub",
+      FYSTACK_ENVIRONMENT: "sandbox",
     },
   },
   projects: [

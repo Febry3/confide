@@ -33,6 +33,13 @@ export const SolvencyResultSchema = z.object({
   leafSumStroops: StroopsIntegerSchema,
   fundingTotalStroops: StroopsIntegerSchema,
   differenceStroops: StroopsIntegerSchema,
+  treasurySufficient: z.boolean().optional(),
+  treasuryUsdcStroops: StroopsIntegerSchema.optional(),
+  shortfallStroops: StroopsIntegerSchema.optional(),
+  treasuryTrustlineActive: z.boolean().optional(),
+  treasuryWalletId: z.string().optional(),
+  treasuryStellarAddress: z.string().optional(),
+  treasuryAdapter: z.string().optional(),
 });
 
 export const FxErrorSchema = z.object({

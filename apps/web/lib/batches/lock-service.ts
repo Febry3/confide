@@ -14,6 +14,10 @@ import { getReflectorAdapter } from "../fx/reflector-adapter";
 import { quoteBatch, enforceSolvency, FxDomainError } from "../fx/service";
 import { getEscrowAdapter } from "../adapters/escrow-adapter";
 import { getSorobanVerifierAdapter } from "../adapters/soroban-verifier-adapter";
+import { getFystackTreasuryAdapter } from "../adapters/fystack-treasury-adapter";
+import { TreasuryDomainError } from "../fystack/errors";
+import { evaluateTreasuryCoverage } from "../fystack/solvency";
+import { ensureTreasuryWallet } from "../fystack/service";
 import { readStore, updateStore } from "../store";
 import { BatchLockResponseSchema } from "./schema";
 import type { BatchLockRequest, BatchLockResponse, StoredClaim } from "./schema";
@@ -38,12 +42,14 @@ export async function lockBatch(
     escrowAdapter?: ReturnType<typeof getEscrowAdapter>;
     sorobanAdapter?: ReturnType<typeof getSorobanVerifierAdapter>;
     reflectorAdapter?: ReturnType<typeof getReflectorAdapter>;
+    treasuryAdapter?: ReturnType<typeof getFystackTreasuryAdapter>;
   } = {},
 ): Promise<BatchLockResponse> {
   const config = getConfig();
   const escrowAdapter = dependencies.escrowAdapter ?? getEscrowAdapter();
   const sorobanAdapter = dependencies.sorobanAdapter ?? getSorobanVerifierAdapter();
   const reflectorAdapter = dependencies.reflectorAdapter ?? getReflectorAdapter();
+  const treasuryAdapter = dependencies.treasuryAdapter ?? getFystackTreasuryAdapter();
 
   const audited = validateAuditItems(request.items, {
     policyCapUsd: config.ai.policyCapUsd,
@@ -102,6 +108,40 @@ export async function lockBatch(
   const storeBefore = readStore();
   if (storeBefore.batches[batchId]) {
     throw new BatchDomainError("BATCH_EXISTS", `Batch ${batchId} already exists`, 409);
+  }
+
+  let treasuryWallet;
+  try {
+    treasuryWallet = await ensureTreasuryWallet(treasuryAdapter);
+  } catch (error) {
+    if (error instanceof TreasuryDomainError) {
+      throw new BatchDomainError(error.code, error.message, error.status, error.details);
+    }
+    throw error;
+  }
+  const treasuryCoverage = evaluateTreasuryCoverage(treasuryWallet, fx.totalUsdcStroops);
+  if (!treasuryCoverage.treasuryTrustlineActive) {
+    throw new BatchDomainError(
+      "TREASURY_TRUSTLINE_INACTIVE",
+      "Fystack MPC Treasury USDC trustline is not active. Enable the Stellar Testnet USDC trustline before locking escrow.",
+      422,
+      [
+        `treasuryWalletId: ${treasuryCoverage.treasuryWalletId}`,
+        `treasuryStellarAddress: ${treasuryCoverage.treasuryStellarAddress}`,
+      ],
+    );
+  }
+  if (!treasuryCoverage.treasurySufficient) {
+    throw new BatchDomainError(
+      "TREASURY_INSUFFICIENT_BALANCE",
+      `Fystack MPC Treasury USDC balance ${treasuryCoverage.treasuryUsdcStroops} stroops is below the required batch total ${fx.totalUsdcStroops} stroops (shortfall ${treasuryCoverage.shortfallStroops} stroops).`,
+      422,
+      [
+        `shortfallStroops: ${treasuryCoverage.shortfallStroops}`,
+        `treasuryUsdcStroops: ${treasuryCoverage.treasuryUsdcStroops}`,
+        `requiredStroops: ${fx.totalUsdcStroops}`,
+      ],
+    );
   }
 
   const batchIdField = batchIdToField(batchId);

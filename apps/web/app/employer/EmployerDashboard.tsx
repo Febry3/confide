@@ -5,13 +5,41 @@ import type { ChangeEvent } from "react";
 import { AuditResponseSchema } from "@/lib/audit/schema";
 import type { AuditedPayoutItem, AuditResponse, ExtractedPayoutItem } from "@/lib/audit/schema";
 import { countAnomalies, validateAuditItems } from "@/lib/audit/validator";
-import { FxQuoteResponseSchema } from "@/lib/fx/schema";
+import { FxErrorResponseSchema, FxQuoteResponseSchema } from "@/lib/fx/schema";
 import type { FxQuoteResponse } from "@/lib/fx/schema";
+import { formatStroops } from "@/lib/fx/math";
+import {
+  SolvencyCheckResponseSchema,
+  TreasuryWalletSummarySchema,
+} from "@/lib/fystack/schema";
+import type { TreasuryWalletSummary } from "@/lib/fystack/schema";
 import { BatchLockResponseSchema } from "@/lib/batches/schema";
 import type { BatchLockResponse } from "@/lib/batches/schema";
 import { ui } from "@/lib/ui";
 
 type RowState = AuditedPayoutItem & { rowKey: string };
+
+type TreasuryCheckState = {
+  treasurySufficient: boolean;
+  treasuryUsdcStroops: string;
+  shortfallStroops: string;
+  treasuryTrustlineActive: boolean;
+};
+
+function apiErrorMessage(payload: unknown, fallback: string): string {
+  if (
+    typeof payload === "object" &&
+    payload !== null &&
+    "error" in payload &&
+    typeof payload.error === "object" &&
+    payload.error !== null &&
+    "message" in payload.error &&
+    typeof payload.error.message === "string"
+  ) {
+    return payload.error.message;
+  }
+  return fallback;
+}
 
 function withKeys(items: AuditedPayoutItem[]): RowState[] {
   return items.map((item, index) => ({
@@ -38,9 +66,22 @@ export default function EmployerDashboard() {
   const [lockError, setLockError] = useState<string | null>(null);
   const [lockedBatch, setLockedBatch] = useState<BatchLockResponse | null>(null);
   const [copiedInvoice, setCopiedInvoice] = useState<string | null>(null);
+  const [treasury, setTreasury] = useState<TreasuryWalletSummary | null>(null);
+  const [treasuryLoading, setTreasuryLoading] = useState(false);
+  const [treasuryProvisioning, setTreasuryProvisioning] = useState(false);
+  const [treasuryError, setTreasuryError] = useState<string | null>(null);
+  const [treasuryCheck, setTreasuryCheck] = useState<TreasuryCheckState | null>(null);
+  const [treasuryBlockError, setTreasuryBlockError] = useState<string | null>(null);
 
   const counts = useMemo(() => countAnomalies(rows), [rows]);
   const approveDisabled = rows.length === 0 || counts.hasBlockingErrors || loading;
+  const treasuryReady =
+    treasuryCheck?.treasurySufficient === true && treasuryCheck.treasuryTrustlineActive === true;
+
+  useEffect(() => {
+    void handleLoadTreasury();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   function toExtractedPayload(items: readonly RowState[]): ExtractedPayoutItem[] {
     return items.map(({ rowKey: _rowKey, anomalies: _anomalies, ...item }) => item);
@@ -52,10 +93,145 @@ export default function EmployerDashboard() {
     setFxError(null);
     setLockError(null);
     setLockedBatch(null);
+    setTreasuryCheck(null);
+    setTreasuryBlockError(null);
+  }
+
+  async function handleLoadTreasury() {
+    setTreasuryLoading(true);
+    setTreasuryError(null);
+    try {
+      const response = await fetch("/api/treasury");
+      const payload: unknown = await response.json();
+      if (response.status === 404) {
+        setTreasury(null);
+        return;
+      }
+      if (!response.ok) {
+        setTreasuryError(apiErrorMessage(payload, `Treasury read failed with HTTP ${response.status}`));
+        return;
+      }
+      const parsed = TreasuryWalletSummarySchema.safeParse(payload);
+      if (!parsed.success) {
+        setTreasuryError("Treasury wallet response failed schema validation");
+        return;
+      }
+      setTreasury(parsed.data);
+    } catch (err) {
+      setTreasuryError(err instanceof Error ? err.message : "Network error reading MPC treasury");
+    } finally {
+      setTreasuryLoading(false);
+    }
+  }
+
+  async function handleProvisionTreasury() {
+    setTreasuryProvisioning(true);
+    setTreasuryError(null);
+    try {
+      const response = await fetch("/api/treasury/provision", { method: "POST" });
+      const payload: unknown = await response.json();
+      if (!response.ok) {
+        setTreasuryError(
+          apiErrorMessage(payload, `Treasury provisioning failed with HTTP ${response.status}`),
+        );
+        return;
+      }
+      const parsed = TreasuryWalletSummarySchema.safeParse(payload);
+      if (!parsed.success) {
+        setTreasuryError("Treasury provisioning response failed schema validation");
+        return;
+      }
+      setTreasury(parsed.data);
+      if (approved && fx?.valid && fx.solvency.balanced) {
+        await handleCheckTreasurySolvency(fx.totalUsdcStroops);
+      }
+    } catch (err) {
+      setTreasuryError(err instanceof Error ? err.message : "Network error provisioning MPC treasury");
+    } finally {
+      setTreasuryProvisioning(false);
+    }
+  }
+
+  async function handleRefreshTreasury() {
+    setTreasuryLoading(true);
+    setTreasuryError(null);
+    try {
+      const response = await fetch("/api/treasury/refresh", { method: "POST" });
+      const payload: unknown = await response.json();
+      if (!response.ok) {
+        setTreasuryError(
+          apiErrorMessage(payload, `Treasury refresh failed with HTTP ${response.status}`),
+        );
+        return;
+      }
+      const parsed = TreasuryWalletSummarySchema.safeParse(payload);
+      if (!parsed.success) {
+        setTreasuryError("Treasury refresh response failed schema validation");
+        return;
+      }
+      setTreasury(parsed.data);
+      if (approved && fx?.valid && fx.solvency.balanced) {
+        await handleCheckTreasurySolvency(fx.totalUsdcStroops);
+      }
+    } catch (err) {
+      setTreasuryError(err instanceof Error ? err.message : "Network error refreshing MPC treasury");
+    } finally {
+      setTreasuryLoading(false);
+    }
+  }
+
+  async function handleCheckTreasurySolvency(fundingTotalStroops: string) {
+    try {
+      const response = await fetch("/api/fx/solvency", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          items: toExtractedPayload(rows),
+          fundingTotalStroops,
+        }),
+      });
+      const payload: unknown = await response.json();
+      if (!response.ok) {
+        setTreasuryBlockError(
+          apiErrorMessage(payload, `Treasury solvency check failed with HTTP ${response.status}`),
+        );
+        const parsedError = FxErrorResponseSchema.safeParse(payload);
+        const solvency = parsedError.success ? parsedError.data.error.solvency : undefined;
+        if (solvency) {
+          setTreasuryCheck({
+            treasurySufficient: solvency.treasurySufficient === true,
+            treasuryUsdcStroops: solvency.treasuryUsdcStroops ?? "0",
+            shortfallStroops: solvency.shortfallStroops ?? "0",
+            treasuryTrustlineActive: solvency.treasuryTrustlineActive === true,
+          });
+        }
+        if (parsedError.success && parsedError.data.error.code.startsWith("TREASURY_")) {
+          await handleLoadTreasury();
+        }
+        return;
+      }
+      const parsed = SolvencyCheckResponseSchema.safeParse(payload);
+      if (!parsed.success) {
+        setTreasuryBlockError("Treasury solvency response failed schema validation");
+        return;
+      }
+      setTreasury(parsed.data.treasury);
+      setTreasuryCheck({
+        treasurySufficient: parsed.data.solvency.treasurySufficient === true,
+        treasuryUsdcStroops: parsed.data.solvency.treasuryUsdcStroops ?? "0",
+        shortfallStroops: parsed.data.solvency.shortfallStroops ?? "0",
+        treasuryTrustlineActive: parsed.data.solvency.treasuryTrustlineActive === true,
+      });
+      setTreasuryBlockError(null);
+    } catch (err) {
+      setTreasuryBlockError(
+        err instanceof Error ? err.message : "Network error checking MPC treasury reserves",
+      );
+    }
   }
 
   async function handleLockBatch() {
-    if (!fx || !fx.valid || !fx.solvency.balanced) return;
+    if (!fx || !fx.valid || !fx.solvency.balanced || !treasuryReady) return;
     setLocking(true);
     setLockError(null);
     try {
@@ -224,6 +400,11 @@ export default function EmployerDashboard() {
         return;
       }
       setFx(parsedFx.data);
+      setTreasuryCheck(null);
+      setTreasuryBlockError(null);
+      if (parsedFx.data.valid && parsedFx.data.solvency.balanced) {
+        await handleCheckTreasurySolvency(parsedFx.data.totalUsdcStroops);
+      }
     } catch (err) {
       setFxError(err instanceof Error ? err.message : "Network error fetching FX quotes");
     } finally {
@@ -579,8 +760,119 @@ export default function EmployerDashboard() {
             {fxLoading ? "Fetching quotes…" : "Fetch Reflector FX quotes"}
           </button>
         </div>
+        <div
+          className="mt-4 rounded-[11px] border border-white/[0.08] bg-white/[0.025] px-4 py-4"
+          aria-label="Fystack MPC Treasury"
+        >
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <div className="font-mono text-[9.5px] uppercase tracking-[0.08em] text-dim">
+                Fystack MPC Treasury · Corporate custody · Stellar Testnet
+              </div>
+              <p className="mb-0 mt-1 text-[12px] text-muted">
+                Upstream enterprise MPC wallet for XLM gas and USDC reserves. Only the single aggregate
+                batch total is ever sent to Fystack — never individual salaries or identities.
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              {treasury ? (
+                <button
+                  className={ui.btnSecondary}
+                  onClick={handleRefreshTreasury}
+                  disabled={treasuryLoading}
+                >
+                  {treasuryLoading ? "Refreshing…" : "Refresh MPC Treasury Balance"}
+                </button>
+              ) : (
+                <button
+                  className={ui.btnSecondary}
+                  onClick={handleProvisionTreasury}
+                  disabled={treasuryProvisioning}
+                >
+                  {treasuryProvisioning ? "Provisioning…" : "Provision MPC Treasury Wallet"}
+                </button>
+              )}
+            </div>
+          </div>
+          {treasuryError ? (
+            <p className={`${ui.alertBase} ${ui.alertError} mt-3`} role="alert">
+              {treasuryError}
+            </p>
+          ) : null}
+          {treasury ? (
+            <div className="mt-3 grid grid-cols-1 gap-2.5 md:grid-cols-2 lg:grid-cols-4">
+              <div className={ui.batchField}>
+                <div className={ui.batchFieldLabel}>MPC Treasury Stellar Address</div>
+                <div
+                  className={`${ui.batchFieldValue} break-all font-mono text-[11px]`}
+                  data-testid="treasury-stellar-address"
+                >
+                  {treasury.stellarAddress}
+                </div>
+              </div>
+              <div className={ui.batchField}>
+                <div className={ui.batchFieldLabel}>XLM gas balance</div>
+                <div className={ui.batchFieldValue}>
+                  {formatStroops(BigInt(treasury.xlmBalanceStroops))} XLM{" "}
+                  <span className="font-mono text-[11px] text-dim">
+                    ({treasury.xlmBalanceStroops} stroops)
+                  </span>
+                </div>
+              </div>
+              <div className={ui.batchField}>
+                <div className={ui.batchFieldLabel}>USDC treasury balance</div>
+                <div className={ui.batchFieldValue} data-testid="treasury-usdc-balance">
+                  {treasury.usdcBalance} USDC{" "}
+                  <span className="font-mono text-[11px] text-dim">
+                    ({treasury.usdcBalanceStroops} stroops)
+                  </span>
+                </div>
+              </div>
+              <div className={ui.batchField}>
+                <div className={ui.batchFieldLabel}>USDC trustline &amp; adapter</div>
+                <div className={`${ui.batchFieldValue} flex flex-wrap items-center gap-2`}>
+                  <span
+                    className={treasury.usdcTrustlineActive ? ui.badgeOk : ui.badgeError}
+                    role="status"
+                  >
+                    {treasury.usdcTrustlineActive
+                      ? "USDC trustline active"
+                      : "USDC trustline inactive"}
+                  </span>
+                  <span className="font-mono text-[11px] text-dim">{treasury.adapter}</span>
+                </div>
+              </div>
+            </div>
+          ) : (
+            <p className={`${ui.muted} mb-0 mt-3`} role="status">
+              {treasuryLoading
+                ? "Loading Fystack MPC Treasury wallet…"
+                : "No Fystack MPC Treasury wallet provisioned yet. Provision a Stellar Testnet MPC wallet to verify reserves."}
+            </p>
+          )}
+          {treasuryCheck && !treasuryCheck.treasuryTrustlineActive ? (
+            <p className={`${ui.alertBase} ${ui.alertError} mt-3`} role="alert">
+              Fystack MPC Treasury USDC trustline is inactive. Enable the Stellar Testnet USDC trustline
+              before locking escrow.
+            </p>
+          ) : null}
+          {treasuryCheck &&
+          treasuryCheck.treasuryTrustlineActive &&
+          !treasuryCheck.treasurySufficient ? (
+            <p className={`${ui.alertBase} ${ui.alertError} mt-3`} role="alert">
+              Fystack MPC Treasury USDC balance {treasuryCheck.treasuryUsdcStroops} stroops is below the
+              batch total. Exact shortfall: {treasuryCheck.shortfallStroops} stroops. Fund the MPC wallet
+              with Testnet USDC and refresh balances.
+            </p>
+          ) : null}
+          {treasuryBlockError ? (
+            <p className={`${ui.alertBase} ${ui.alertError} mt-3`} role="alert">
+              {treasuryBlockError}
+            </p>
+          ) : null}
+        </div>
         {!approved ? (
-          <p className={`${ui.muted} m-0`}>
+          <p className={`${ui.muted} m-0 mt-3`}>
             Approve the clean batch above to price every payout with live Reflector Oracle quotes.
           </p>
         ) : null}
@@ -619,9 +911,13 @@ export default function EmployerDashboard() {
                     Solvency / reserve check
                   </div>
                   <div className="mt-2">
-                    {fx.valid && fx.solvency.balanced ? (
+                    {fx.valid && fx.solvency.balanced && treasuryReady ? (
                       <span className={ui.badgeOk} role="status">
                         100% Solvent / Reserve Check passed
+                      </span>
+                    ) : fx.valid && fx.solvency.balanced && treasuryCheck ? (
+                      <span className={ui.badgeError} role="alert">
+                        Treasury reserve check blocked
                       </span>
                     ) : (
                       <span className={ui.badgeError} role="alert">
@@ -711,7 +1007,7 @@ export default function EmployerDashboard() {
               <div className="flex flex-wrap items-center gap-2.5">
                 <button
                   className={ui.btnAccent}
-                  disabled={!fx.valid || !fx.solvency.balanced || locking}
+                  disabled={!fx.valid || !fx.solvency.balanced || !treasuryReady || locking}
                   onClick={handleLockBatch}
                 >
                   {locking ? "Locking escrow…" : "Lock Batch Escrow"}

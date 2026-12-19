@@ -10,6 +10,7 @@
   },
   "dependencies": {
     "@ai-sdk/openai": "^4.0.134",
+    "@fystack/sdk": "0.2.0",
     "@payroll/zk-compliance": "workspace:*",
     "@stellar/stellar-sdk": "^16.3.0",
     "@trustless-work/escrow": "3.0.5",

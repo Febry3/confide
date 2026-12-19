@@ -1,6 +1,11 @@
 import { z } from "zod";
 import { ExtractedPayoutItemSchema } from "../audit/schema";
 import { StroopsIntegerSchema } from "../fx/schema";
+import {
+  FystackStoreStateSchema,
+  FystackTransferRecordSchema,
+  createEmptyFystackStoreState,
+} from "../fystack/schema";
 
 export const BatchIdSchema = z.string().regex(/^[A-Za-z0-9_-]{3,64}$/);
 
@@ -37,6 +42,7 @@ export const StoredBatchSchema = z.object({
   commitTxHash: z.string(),
   commitExplorerUrl: z.string().url(),
   claims: z.array(StoredClaimSchema),
+  fystackFunding: FystackTransferRecordSchema.optional(),
 });
 
 export const StoreSchema = z.object({
@@ -55,6 +61,7 @@ export const StoreSchema = z.object({
       }),
     )
     .default([]),
+  fystack: FystackStoreStateSchema.default(() => createEmptyFystackStoreState()),
 });
 
 export const ClaimLinkResponseSchema = z.object({

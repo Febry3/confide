@@ -2,6 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { getDataDir } from "./config";
 import { StoreSchema } from "./batches/schema";
+import { createEmptyFystackStoreState } from "./fystack/schema";
 import type { StoreData } from "./batches/schema";
 
 function storeFilePath(): string {
@@ -9,7 +10,13 @@ function storeFilePath(): string {
 }
 
 function emptyStore(): StoreData {
-  return StoreSchema.parse({ batches: {}, nullifiers: {}, verifyCount: 0, escrowReleases: [] });
+  return StoreSchema.parse({
+    batches: {},
+    nullifiers: {},
+    verifyCount: 0,
+    escrowReleases: [],
+    fystack: createEmptyFystackStoreState(),
+  });
 }
 
 export function readStore(): StoreData {

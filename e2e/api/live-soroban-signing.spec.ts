@@ -4,6 +4,7 @@ import type { Transaction } from "@stellar/stellar-sdk";
 import { createLiveSorobanVerifierAdapter } from "../../apps/web/lib/adapters/soroban-verifier-adapter";
 import type { LiveSorobanRpcClient } from "../../apps/web/lib/adapters/soroban-verifier-adapter";
 import type { StoreData } from "../../apps/web/lib/batches/schema";
+import { createEmptyFystackStoreState } from "../../apps/web/lib/fystack/schema";
 
 const NETWORK_PASSPHRASE = "Test SDF Network ; September 2015";
 const CONTRACT_ID = "CDXJPJ2YHBQYMZ4XTMJOYVSCYQ47B6ZIJRM3C3WUG7U2C5CMDXB5DR6S";
@@ -35,6 +36,7 @@ function emptyStoreWithBatch(): StoreData {
     nullifiers: {},
     verifyCount: 0,
     escrowReleases: [],
+    fystack: createEmptyFystackStoreState(),
   };
 }
 
