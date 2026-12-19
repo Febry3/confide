@@ -1,5 +1,12 @@
-import { readStore, updateStore } from "../store";
+import { getDb } from "../db/client";
+import {
+  getBatchById,
+  updateBatchClaimRecipientEmail,
+} from "../db/repositories/batches";
+import { listEmailsForOrg as listEmailRowsForOrg } from "../db/repositories/emails";
+import { findInvoiceTemplateById } from "../db/repositories/invoices";
 import { batchOrgId } from "../batches/schema";
+import type { StoredBatch } from "../batches/schema";
 import { getDemoOrganization, getOrganizationById, recordAuditEvent } from "../auth/service";
 import type { Organization } from "../auth/schema";
 import { getInvoiceForOrg, markInvoiceEmailed } from "../invoices/service";
@@ -27,13 +34,11 @@ async function resolveOrg(orgId: string): Promise<Organization> {
 
 export async function listEmailsForOrg(orgId: string): Promise<EmailListResponse> {
   const organization = await resolveOrg(orgId);
-  const store = readStore();
+  const db = await getDb();
+  const emails = await listEmailRowsForOrg(db, organization.id);
   return EmailListResponseSchema.parse({
     organization,
-    emails: store.emails
-      .filter((email) => email.orgId === organization.id)
-      .slice()
-      .sort((left, right) => right.createdAt.localeCompare(left.createdAt)),
+    emails,
   });
 }
 
@@ -58,10 +63,9 @@ export async function sendInvoiceEmail(
   adapter: EmailDeliveryAdapter = getEmailDeliveryAdapter(),
 ): Promise<StoredEmail> {
   const organization = await resolveOrg(orgId);
-  const store = readStore();
-  const invoice = getInvoiceForOrg(organization.id, invoiceId);
-  const template =
-    store.invoiceTemplates.find((candidate) => candidate.id === invoice.templateId) ?? null;
+  const db = await getDb();
+  const invoice = await getInvoiceForOrg(organization.id, invoiceId);
+  const template = await findInvoiceTemplateById(db, invoice.templateId);
   const recipientEmail = assertEmail(
     overrideRecipientEmail ?? invoice.recipientEmail,
     [`invoiceId: ${invoiceId}`],
@@ -78,7 +82,7 @@ export async function sendInvoiceEmail(
     text,
     invoiceId: invoice.id,
   });
-  markInvoiceEmailed(organization.id, invoice.id);
+  await markInvoiceEmailed(organization.id, invoice.id);
   await recordAuditEvent({
     orgId: organization.id,
     actorEmail,
@@ -95,14 +99,22 @@ export async function sendInvoiceEmail(
   return record;
 }
 
+type ClaimTarget = {
+  invoiceId: string;
+  recipientLabel: string;
+  recipientEmail: string;
+  claimLink: string;
+  amountUsdc: string;
+  amountUsdcStroops: string;
+};
+
 function resolveClaimTargets(
-  store: ReturnType<typeof readStore>,
+  batch: StoredBatch,
   batchId: string,
   request: SendClaimEmailRequest,
   orgId: string,
-): { invoiceId: string; recipientLabel: string; recipientEmail: string; claimLink: string; amountUsdc: string; amountUsdcStroops: string }[] {
-  const batch = store.batches[batchId];
-  if (!batch || batchOrgId(batch) !== orgId) {
+): ClaimTarget[] {
+  if (batchOrgId(batch) !== orgId) {
     throw new EmailDomainError(
       "BATCH_NOT_FOUND",
       `Committed batch ${batchId} was not found for this organization`,
@@ -142,7 +154,7 @@ function resolveClaimTargets(
     ];
   }
   const missing: string[] = [];
-  const targets = claims.map((claim) => {
+  const targets = claims.map((claim): ClaimTarget | null => {
     const email =
       contactMap.get(claim.invoiceId) ??
       claim.recipientEmail ??
@@ -168,18 +180,7 @@ function resolveClaimTargets(
       missing,
     );
   }
-  return targets.filter(
-    (
-      target,
-    ): target is {
-      invoiceId: string;
-      recipientLabel: string;
-      recipientEmail: string;
-      claimLink: string;
-      amountUsdc: string;
-      amountUsdcStroops: string;
-    } => target !== null,
-  );
+  return targets.filter((target): target is ClaimTarget => target !== null);
 }
 
 export async function sendClaimEmails(
@@ -189,17 +190,25 @@ export async function sendClaimEmails(
   adapter: EmailDeliveryAdapter = getEmailDeliveryAdapter(),
 ): Promise<{ emails: StoredEmail[] }> {
   const organization = await resolveOrg(orgId);
-  const store = readStore();
-  const targets = resolveClaimTargets(store, request.batchId, request, organization.id);
+  const db = await getDb();
+  const batch = await getBatchById(db, request.batchId);
+  if (!batch || batchOrgId(batch) !== organization.id) {
+    throw new EmailDomainError(
+      "BATCH_NOT_FOUND",
+      `Committed batch ${request.batchId} was not found for this organization`,
+      404,
+    );
+  }
+  const targets = resolveClaimTargets(batch, request.batchId, request, organization.id);
 
-  updateStore((state) => {
-    const batch = state.batches[request.batchId];
-    if (!batch) return;
-    for (const claim of batch.claims) {
-      const target = targets.find((candidate) => candidate.invoiceId === claim.invoiceId);
-      if (target) {
-        claim.recipientEmail = target.recipientEmail;
-      }
+  await db.transaction(async (tx) => {
+    for (const target of targets) {
+      await updateBatchClaimRecipientEmail(
+        tx,
+        request.batchId,
+        target.invoiceId,
+        target.recipientEmail,
+      );
     }
   });
 
@@ -252,30 +261,32 @@ export async function sendClaimEmails(
   return { emails: records };
 }
 
-export function attachClaimEmails(
+export async function attachClaimEmails(
   orgId: string,
   batchId: string,
   contacts: readonly ClaimContact[],
-): void {
-  updateStore((store) => {
-    const batch = store.batches[batchId];
-    if (!batch || batchOrgId(batch) !== orgId) {
+): Promise<void> {
+  const db = await getDb();
+  const batch = await getBatchById(db, batchId);
+  if (!batch || batchOrgId(batch) !== orgId) {
+    throw new EmailDomainError(
+      "BATCH_NOT_FOUND",
+      `Committed batch ${batchId} was not found for this organization`,
+      404,
+    );
+  }
+  for (const contact of contacts) {
+    if (!batch.claims.some((claim) => claim.invoiceId === contact.invoiceId)) {
       throw new EmailDomainError(
-        "BATCH_NOT_FOUND",
-        `Committed batch ${batchId} was not found for this organization`,
+        "CLAIM_NOT_FOUND",
+        `Invoice ${contact.invoiceId} was not found in batch ${batchId}`,
         404,
       );
     }
+  }
+  await db.transaction(async (tx) => {
     for (const contact of contacts) {
-      const claim = batch.claims.find((candidate) => candidate.invoiceId === contact.invoiceId);
-      if (!claim) {
-        throw new EmailDomainError(
-          "CLAIM_NOT_FOUND",
-          `Invoice ${contact.invoiceId} was not found in batch ${batchId}`,
-          404,
-        );
-      }
-      claim.recipientEmail = contact.email;
+      await updateBatchClaimRecipientEmail(tx, batchId, contact.invoiceId, contact.email);
     }
   });
 }

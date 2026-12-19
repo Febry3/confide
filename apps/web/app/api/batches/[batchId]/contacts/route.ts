@@ -41,7 +41,7 @@ export async function PATCH(
   try {
     const payload = getSessionPayloadFromRequest(request);
     const orgContext = await resolveRequestOrgContext(payload);
-    attachClaimEmails(orgContext.org.id, batchId, parsed.data.contacts);
+    await attachClaimEmails(orgContext.org.id, batchId, parsed.data.contacts);
     const detail = await getManagedBatchDetail(orgContext.org.id, batchId);
     return NextResponse.json(detail, { status: 200 });
   } catch (error) {

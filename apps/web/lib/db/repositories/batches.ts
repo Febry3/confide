@@ -1,5 +1,5 @@
 import crypto from "node:crypto";
-import { asc, desc, eq, inArray } from "drizzle-orm";
+import { and, asc, desc, eq, inArray } from "drizzle-orm";
 import type { AppDbClient, AppTransaction } from "../client";
 import { getDb } from "../client";
 import {
@@ -378,4 +378,20 @@ export async function getBatchClaimNullifierHashes(
   const hashes = getBatchClaimNullifiers(batch);
   const spent = await findSpentNullifiers(db, hashes);
   return hashes.filter((hash) => spent.has(hash));
+}
+
+export async function updateBatchClaimRecipientEmail(
+  db: AppDbClient,
+  batchId: string,
+  invoiceId: string,
+  email: string,
+): Promise<boolean> {
+  const [row] = await db
+    .update(batchClaims)
+    .set({ recipientEmail: email })
+    .where(
+      and(eq(batchClaims.batchId, batchId), eq(batchClaims.invoiceId, invoiceId)),
+    )
+    .returning({ id: batchClaims.id });
+  return Boolean(row);
 }

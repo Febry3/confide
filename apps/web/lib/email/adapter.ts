@@ -1,7 +1,8 @@
 import crypto from "node:crypto";
 import { z } from "zod";
 import { getConfig } from "../config";
-import { updateStore } from "../store";
+import { getDb } from "../db/client";
+import { insertEmailRow } from "../db/repositories/emails";
 import { EmailDomainError } from "./errors";
 import { StoredEmailSchema } from "./schema";
 import type { EmailType, StoredEmail } from "./schema";
@@ -25,12 +26,10 @@ export type EmailDeliveryAdapter = {
   deliver(input: EmailDeliveryInput): Promise<StoredEmail>;
 };
 
-function appendEmailRecord(record: StoredEmail): StoredEmail {
+async function appendEmailRecord(record: StoredEmail): Promise<StoredEmail> {
   const parsed = StoredEmailSchema.parse(record);
-  updateStore((store) => {
-    store.emails.push(parsed);
-  });
-  return parsed;
+  const db = await getDb();
+  return insertEmailRow(db, parsed);
 }
 
 function baseRecord(
@@ -69,7 +68,7 @@ export const sandboxEmailAdapter: EmailDeliveryAdapter = {
       status: "delivered_sandbox",
       providerMessageId: `sandbox_${crypto.randomBytes(6).toString("hex")}`,
     });
-    return appendEmailRecord(record);
+    return await appendEmailRecord(record);
   },
 };
 
@@ -145,7 +144,7 @@ export function createResendEmailAdapter(options: {
         status: "sent",
         providerMessageId: parsed.data.id,
       });
-      return appendEmailRecord(record);
+      return await appendEmailRecord(record);
     },
   };
 }

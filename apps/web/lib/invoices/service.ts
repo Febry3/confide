@@ -2,8 +2,20 @@ import crypto from "node:crypto";
 import { createOpenAI } from "@ai-sdk/openai";
 import { generateObject } from "ai";
 import { getConfig } from "../config";
-import { readStore, updateStore } from "../store";
-import { getDemoOrganization, getOrganizationById, recordAuditEvent } from "../auth/service";
+import { getDb } from "../db/client";
+import { isUniqueViolation } from "../db/errors";
+import { insertAuditEvent } from "../db/repositories/auth";
+import {
+  findInvoiceById,
+  findInvoiceForOrg,
+  insertInvoiceRow,
+  insertInvoiceTemplateRow,
+  listInvoiceTemplatesForOrg as listTemplateRowsForOrg,
+  listInvoicesForOrg as listInvoiceRowsForOrg,
+  updateInvoiceRow,
+} from "../db/repositories/invoices";
+import { seedDefaultTemplatesForOrg } from "../db/seed-templates";
+import { getDemoOrganization, getOrganizationById } from "../auth/service";
 import type { Organization } from "../auth/schema";
 import { computeLineItemTotal } from "./math";
 import { parseInvoiceDraftFromPrompt } from "./draft-parser";
@@ -55,29 +67,47 @@ function defaultDueDate(): string {
   return date.toISOString().slice(0, 10);
 }
 
-export async function listInvoicesForOrg(orgId: string): Promise<InvoiceListResponse> {
+async function ensureTemplatesForOrg(
+  organization: Organization,
+): Promise<InvoiceTemplate[]> {
+  const db = await getDb();
+  let templates = await listTemplateRowsForOrg(db, organization.id);
+  if (templates.length === 0) {
+    await seedDefaultTemplatesForOrg(db, organization.id, organization.legalName);
+    templates = await listTemplateRowsForOrg(db, organization.id);
+  }
+  return templates;
+}
+
+export async function listInvoicesForOrg(
+  orgId: string,
+): Promise<InvoiceListResponse> {
   const organization = await resolveOrg(orgId);
-  const store = readStore();
+  const db = await getDb();
+  const [invoices, templates] = await Promise.all([
+    listInvoiceRowsForOrg(db, organization.id),
+    ensureTemplatesForOrg(organization),
+  ]);
   return InvoiceListResponseSchema.parse({
     organization,
-    invoices: store.invoices
-      .filter((invoice) => invoice.orgId === organization.id)
-      .slice()
-      .sort((left, right) => right.createdAt.localeCompare(left.createdAt)),
-    templates: store.invoiceTemplates.filter((template) => template.orgId === organization.id),
+    invoices,
+    templates,
   });
 }
 
-export function listInvoiceTemplatesForOrg(orgId: string): InvoiceTemplate[] {
-  const store = readStore();
-  return store.invoiceTemplates.filter((template) => template.orgId === orgId);
+export async function listInvoiceTemplatesForOrg(
+  orgId: string,
+): Promise<InvoiceTemplate[]> {
+  const organization = await resolveOrg(orgId);
+  return ensureTemplatesForOrg(organization);
 }
 
-export function getInvoiceForOrg(orgId: string, invoiceId: string): StoredInvoice {
-  const store = readStore();
-  const invoice = store.invoices.find(
-    (candidate) => candidate.orgId === orgId && candidate.id === invoiceId,
-  );
+export async function getInvoiceForOrg(
+  orgId: string,
+  invoiceId: string,
+): Promise<StoredInvoice> {
+  const db = await getDb();
+  const invoice = await findInvoiceForOrg(db, orgId, invoiceId);
   if (!invoice) {
     throw new InvoiceDomainError("INVOICE_NOT_FOUND", `Invoice ${invoiceId} was not found`, 404);
   }
@@ -89,18 +119,23 @@ export async function createInvoiceForOrg(
   actorEmail: string,
   input: InvoiceCreateRequest,
 ): Promise<StoredInvoice> {
-  const store = readStore();
+  const db = await getDb();
   const organization = await resolveOrg(orgId);
-  const orgTemplates = store.invoiceTemplates.filter((template) => template.orgId === organization.id);
-  const templateId = input.templateId ?? orgTemplates[0]?.id ?? `tpl_${organization.id}_executive_minimal`;
+  const orgTemplates = await ensureTemplatesForOrg(organization);
+  const templateId =
+    input.templateId ?? orgTemplates[0]?.id ?? `tpl_${organization.id}_executive_minimal`;
   if (input.templateId && !orgTemplates.some((template) => template.id === input.templateId)) {
-    throw new InvoiceDomainError("TEMPLATE_NOT_FOUND", `Invoice template ${input.templateId} was not found`, 404);
+    throw new InvoiceDomainError(
+      "TEMPLATE_NOT_FOUND",
+      `Invoice template ${input.templateId} was not found`,
+      404,
+    );
   }
   const now = new Date().toISOString();
   const id =
     input.id ??
     `INV-${now.slice(0, 10).replace(/-/g, "")}-${crypto.randomBytes(3).toString("hex").toUpperCase()}`;
-  if (store.invoices.some((invoice) => invoice.orgId === organization.id && invoice.id === id)) {
+  if (await findInvoiceById(db, id)) {
     throw new InvoiceDomainError("INVOICE_EXISTS", `Invoice ${id} already exists`, 409);
   }
   const totalAmount = computeLineItemTotal(input.lineItems);
@@ -122,21 +157,28 @@ export async function createInvoiceForOrg(
     createdAt: now,
     updatedAt: now,
   });
-  updateStore((state) => {
-    state.invoices.push(invoice);
-  });
-  await recordAuditEvent({
-    orgId: organization.id,
-    actorEmail,
-    type: "INVOICE_CREATED",
-    summary: `Created invoice ${invoice.id} for ${invoice.recipientName}`,
-    metadata: {
-      invoiceId: invoice.id,
-      currency: invoice.currency,
-      templateId: invoice.templateId,
-    },
-  });
-  return invoice;
+  try {
+    return await db.transaction(async (tx) => {
+      const inserted = await insertInvoiceRow(tx, invoice);
+      await insertAuditEvent(tx, {
+        orgId: organization.id,
+        actorEmail,
+        type: "INVOICE_CREATED",
+        summary: `Created invoice ${inserted.id} for ${inserted.recipientName}`,
+        metadata: {
+          invoiceId: inserted.id,
+          currency: inserted.currency,
+          templateId: inserted.templateId,
+        },
+      });
+      return inserted;
+    });
+  } catch (error) {
+    if (isUniqueViolation(error)) {
+      throw new InvoiceDomainError("INVOICE_EXISTS", `Invoice ${id} already exists`, 409);
+    }
+    throw error;
+  }
 }
 
 export async function createInvoiceTemplateForOrg(
@@ -145,6 +187,7 @@ export async function createInvoiceTemplateForOrg(
   input: InvoiceTemplateCreateRequest,
 ): Promise<InvoiceTemplate> {
   const organization = await resolveOrg(orgId);
+  const db = await getDb();
   const template = InvoiceTemplateSchema.parse({
     id: `tpl_${crypto.randomBytes(6).toString("hex")}`,
     orgId: organization.id,
@@ -155,44 +198,33 @@ export async function createInvoiceTemplateForOrg(
     footer: input.footer ?? "Generated by Confide · Confidential settlement on Stellar Testnet",
     createdAt: new Date().toISOString(),
   });
-  updateStore((state) => {
-    state.invoiceTemplates.push(template);
+  return db.transaction(async (tx) => {
+    const inserted = await insertInvoiceTemplateRow(tx, template);
+    await insertAuditEvent(tx, {
+      orgId: organization.id,
+      actorEmail,
+      type: "INVOICE_TEMPLATE_CREATED",
+      summary: `Created custom invoice template ${inserted.name}`,
+      metadata: { templateId: inserted.id, accentColor: inserted.accentColor },
+    });
+    return inserted;
   });
-  await recordAuditEvent({
-    orgId: organization.id,
-    actorEmail,
-    type: "INVOICE_TEMPLATE_CREATED",
-    summary: `Created custom invoice template ${template.name}`,
-    metadata: { templateId: template.id, accentColor: template.accentColor },
-  });
-  return template;
 }
 
-export function updateInvoiceForOrg(
+export async function updateInvoiceForOrg(
   orgId: string,
   invoiceId: string,
   patch: InvoiceUpdateRequest,
-): StoredInvoice {
-  let updated: StoredInvoice | null = null;
-  updateStore((store) => {
-    const index = store.invoices.findIndex(
-      (invoice) => invoice.orgId === orgId && invoice.id === invoiceId,
-    );
-    if (index === -1) {
-      throw new InvoiceDomainError("INVOICE_NOT_FOUND", `Invoice ${invoiceId} was not found`, 404);
-    }
-    const existing = store.invoices[index];
-    if (!existing) {
-      throw new InvoiceDomainError("INVOICE_NOT_FOUND", `Invoice ${invoiceId} was not found`, 404);
-    }
-    const next = StoredInvoiceSchema.parse({
-      ...existing,
-      status: patch.status ?? existing.status,
-      recipientEmail: patch.recipientEmail ?? existing.recipientEmail,
-      updatedAt: new Date().toISOString(),
-    });
-    store.invoices[index] = next;
-    updated = next;
+): Promise<StoredInvoice> {
+  const db = await getDb();
+  const existing = await findInvoiceForOrg(db, orgId, invoiceId);
+  if (!existing) {
+    throw new InvoiceDomainError("INVOICE_NOT_FOUND", `Invoice ${invoiceId} was not found`, 404);
+  }
+  const updated = await updateInvoiceRow(db, orgId, invoiceId, {
+    ...(patch.status !== undefined ? { status: patch.status } : {}),
+    ...(patch.recipientEmail !== undefined ? { recipientEmail: patch.recipientEmail } : {}),
+    updatedAt: new Date().toISOString(),
   });
   if (!updated) {
     throw new InvoiceDomainError("INVOICE_NOT_FOUND", `Invoice ${invoiceId} was not found`, 404);
@@ -200,28 +232,16 @@ export function updateInvoiceForOrg(
   return updated;
 }
 
-export function markInvoiceEmailed(orgId: string, invoiceId: string): StoredInvoice {
-  let updated: StoredInvoice | null = null;
-  updateStore((store) => {
-    const index = store.invoices.findIndex(
-      (invoice) => invoice.orgId === orgId && invoice.id === invoiceId,
-    );
-    if (index === -1) {
-      throw new InvoiceDomainError("INVOICE_NOT_FOUND", `Invoice ${invoiceId} was not found`, 404);
-    }
-    const existing = store.invoices[index];
-    if (!existing) {
-      throw new InvoiceDomainError("INVOICE_NOT_FOUND", `Invoice ${invoiceId} was not found`, 404);
-    }
-    const now = new Date().toISOString();
-    const next = StoredInvoiceSchema.parse({
-      ...existing,
-      status: "sent",
-      lastEmailedAt: now,
-      updatedAt: now,
-    });
-    store.invoices[index] = next;
-    updated = next;
+export async function markInvoiceEmailed(
+  orgId: string,
+  invoiceId: string,
+): Promise<StoredInvoice> {
+  const db = await getDb();
+  const now = new Date().toISOString();
+  const updated = await updateInvoiceRow(db, orgId, invoiceId, {
+    status: "sent",
+    lastEmailedAt: now,
+    updatedAt: now,
   });
   if (!updated) {
     throw new InvoiceDomainError("INVOICE_NOT_FOUND", `Invoice ${invoiceId} was not found`, 404);

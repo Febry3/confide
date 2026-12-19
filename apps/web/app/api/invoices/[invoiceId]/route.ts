@@ -33,7 +33,7 @@ export async function GET(
   try {
     const payload = getSessionPayloadFromRequest(request);
     const orgContext = await resolveRequestOrgContext(payload);
-    return NextResponse.json(getInvoiceForOrg(orgContext.org.id, decodeURIComponent(invoiceId)), {
+    return NextResponse.json(await getInvoiceForOrg(orgContext.org.id, decodeURIComponent(invoiceId)), {
       status: 200,
     });
   } catch (error) {
@@ -71,7 +71,7 @@ export async function PATCH(
   try {
     const payload = getSessionPayloadFromRequest(request);
     const orgContext = await resolveRequestOrgContext(payload);
-    const invoice = updateInvoiceForOrg(
+    const invoice = await updateInvoiceForOrg(
       orgContext.org.id,
       decodeURIComponent(invoiceId),
       parsed.data,

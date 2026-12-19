@@ -31,7 +31,7 @@ export async function GET(request: Request) {
   const context = await resolveRequestOrgContext(payload);
   return NextResponse.json(
     InvoiceTemplateListResponseSchema.parse({
-      templates: listInvoiceTemplatesForOrg(context.org.id),
+      templates: await listInvoiceTemplatesForOrg(context.org.id),
     }),
     { status: 200 },
   );
