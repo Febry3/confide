@@ -1,0 +1,22 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: confide-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-confide}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-confide_local_dev}
+      POSTGRES_DB: ${POSTGRES_DB:-confide_payroll}
+    ports:
+      - "${POSTGRES_PORT:-5439}:5432"
+    volumes:
+      - confide_pgdata:/var/lib/postgresql/data
+      - ./docker/postgres/init.sql:/docker-entrypoint-initdb.d/01-create-test-db.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-confide} -d ${POSTGRES_DB:-confide_payroll}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  confide_pgdata:
