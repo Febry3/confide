@@ -2,39 +2,53 @@ import Link from "next/link";
 
 const features = [
   {
-    icon: "AI",
-    tag: "Intake",
-    title: "Read-only AI auditor",
+    icon: "FY",
+    tag: "Fystack Sandbox · MPC",
+    title: "Corporate MPC treasury",
     description:
-      "Upload multi-currency payroll CSVs or vendor invoice PDFs and images. Strict schema extraction is followed by deterministic math, duplicate, KYC and policy-cap checks.",
+      "Upstream enterprise custody for the company's Stellar Testnet XLM/USDC. Checks trustline readiness and USDC reserve coverage, then sends one idempotent aggregate lump sum to the batch escrow — never salaries, identities, leaves or claim secrets.",
   },
   {
     icon: "FX",
-    tag: "Oracle",
+    tag: "Reflector Oracle",
     title: "Reflector FX & solvency",
     description:
-      "Convert CLP, TRY, IDR and USD obligations into exact integer stroops with oracle timestamps and a hard 100% reserve invariant before any escrow lock.",
-  },
-  {
-    icon: "ZK",
-    tag: "Circom · BN254",
-    title: "Compliance proofs",
-    description:
-      "Each payout leaf commits a secret, exact USDC amount, KYC flag and batch ID inside a Poseidon Merkle tree. Only the root reaches Soroban.",
+      "Convert CLP, TRY, IDR and USD obligations into exact integer stroops with oracle timestamps, then enforce both the 100% leaf-sum invariant and Fystack MPC treasury coverage before locking.",
   },
   {
     icon: "ES",
     tag: "Trustless Work",
-    title: "Non-custodial escrow",
+    title: "Per-batch non-custodial escrow",
     description:
-      "Deploy and fund a per-batch USDC escrow for the exact solvency total, then trigger release only when a valid ZK claim is verified on-chain.",
+      "Deploy and fund a dedicated USDC escrow for each approved batch. Trustless Work ring-fences contractor obligations separately from the corporate MPC treasury and releases only on a verified ZK claim.",
+  },
+  {
+    icon: "ZK",
+    tag: "Circom · BN254",
+    title: "ZK compliance on Soroban",
+    description:
+      "Each payout leaf commits a secret, exact USDC amount, KYC flag and batch ID inside a Poseidon Merkle tree. Only the root is committed to the Soroban verifier after Fystack funding executes.",
   },
   {
     icon: "PK",
     tag: "Passkey Kit",
-    title: "Seedless contractor claims",
+    title: "Seedless contractor smart wallets",
     description:
-      "Contractors open a private claim link and use Face ID, Touch ID or Windows Hello to provision a fresh Stellar smart wallet — no seed phrases or extensions.",
+      "Contractors open a private claim link and use Face ID, Touch ID or Windows Hello to provision a fresh Stellar smart wallet — no seed phrases, extensions or linkage to the employer.",
+  },
+  {
+    icon: "OZ",
+    tag: "OpenZeppelin Relayer",
+    title: "Gasless claim submission",
+    description:
+      "OpenZeppelin Relayer Channels sponsors network fees for Passkey Smart Wallet onboarding and claims so contractors need no XLM. It never holds employer payroll funds or Fystack credentials.",
+  },
+  {
+    icon: "AI",
+    tag: "Read-only",
+    title: "Read-only AI auditor",
+    description:
+      "Upload multi-currency payroll CSVs or vendor invoice PDFs and images. Strict schema extraction is followed by deterministic math, duplicate, KYC and policy-cap checks; AI holds no keys and cannot withdraw.",
   },
   {
     icon: "SDK",
@@ -42,6 +56,45 @@ const features = [
     title: "ZK Compliance SDK",
     description:
       "Merkle builder, claim credentials, browser Groth16 prover, Soroban BN254 serializers and typed verifier bindings packaged for Stellar builders.",
+  },
+];
+
+const layers = [
+  {
+    order: "01",
+    name: "Fystack MPC Treasury",
+    role: "Upstream corporate XLM/USDC custody, policy approvals, USDC trustline and one aggregate lump-sum batch funding transfer.",
+    never: "Never sees salaries, identities, leaves or claim secrets; never acts as per-batch escrow.",
+  },
+  {
+    order: "02",
+    name: "Reflector Oracle FX",
+    role: "Testnet price feed converting local payroll currencies into exact USDC quotes with freshness timestamps.",
+    never: "Never custodies funds or signs payroll transactions.",
+  },
+  {
+    order: "03",
+    name: "Trustless Work Escrow",
+    role: "Per-batch non-custodial Stellar escrow ring-fencing each approved batch until valid claims release funds.",
+    never: "Never holds the company's operating treasury or sees individual salaries.",
+  },
+  {
+    order: "04",
+    name: "ZK Payroll Verifier on Soroban",
+    role: "Commits the Poseidon Merkle root after funding, verifies Groth16 BN254 claims and records on-chain nullifiers.",
+    never: "Never stores recipient labels, salaries, Merkle leaves or claim secrets.",
+  },
+  {
+    order: "05",
+    name: "Passkey Smart Wallet",
+    role: "Seedless contractor smart account provisioned with WebAuthn biometrics for each private claim.",
+    never: "Never requires seed phrases or links the contractor wallet to the employer.",
+  },
+  {
+    order: "06",
+    name: "OpenZeppelin Relayer",
+    role: "Channels gasless fee sponsorship for contractor Passkey onboarding and claim transactions on Stellar Testnet.",
+    never: "Never custodies employer payroll funds, Fystack keys or Fystack withdrawal permissions.",
   },
 ];
 
@@ -54,20 +107,23 @@ const steps = [
   },
   {
     index: "02",
-    title: "FX + solvency",
-    description: "Reflector prices each payout into stroops and enforces an exact batch reserve match.",
-    code: "sum(leaf) === totalFunding",
+    title: "FX + Fystack solvency",
+    description:
+      "Reflector prices every leaf into stroops; the MPC treasury must cover the exact batch total with an active USDC trustline.",
+    code: "sum(leaf) === total && mpcUsdc >= total",
   },
   {
     index: "03",
-    title: "Lock escrow",
-    description: "Trustless Work funds the batch; only Merkle root + escrow linkage are committed on Soroban.",
-    code: "commit_batch(root, escrow, total)",
+    title: "MPC funding + escrow lock",
+    description:
+      "Fystack sends one idempotent aggregate USDC transfer to Trustless Work; the Merkle root commits only after the transfer executes.",
+    code: "X-Idempotency-Key: batchId → commit_batch",
   },
   {
     index: "04",
     title: "Private claim",
-    description: "Browser Groth16 proof binds recipient smart wallet and exact amount; nullifier prevents replay.",
+    description:
+      "Passkey Smart Wallet + OpenZeppelin Relayer submit a browser Groth16 proof binding recipient and exact amount; nullifier blocks replay.",
     code: "verify_claim(proof, publicInputs)",
   },
 ];
@@ -75,7 +131,7 @@ const steps = [
 const flowRows = [
   { color: "bg-acid", label: "AI audit — deterministic schema & anomalies", meta: "2.1s" },
   { color: "bg-indigo-glow", label: "Reflector FX — CLP · TRY · IDR → USDC", meta: "fresh" },
-  { color: "bg-amber-glow", label: "Poseidon Merkle tree — depth 20", meta: "3 leaves" },
+  { color: "bg-amber-glow", label: "Fystack MPC treasury — aggregate lump sum", meta: "sandbox" },
   { color: "bg-emerald-glow", label: "Soroban verifier — BN254 pairing check", meta: "on-chain" },
 ];
 
@@ -101,7 +157,7 @@ export default function HomePage() {
             />
             <span>Stellar Testnet</span>
             <span>·</span>
-            <strong className="font-medium text-acid">4/4 bonus tools</strong>
+            <strong className="font-medium text-acid">4/4 Build Your Bridge + Fystack Sandbox</strong>
           </div>
           <h1 className="m-0 text-[clamp(42px,5.8vw,74px)] font-[620] leading-[0.98] tracking-[-0.055em]">
             Payroll that stays
@@ -109,9 +165,10 @@ export default function HomePage() {
             <em className="not-italic text-muted">private.</em> Proof that doesn&apos;t.
           </h1>
           <p className="m-0 max-w-[560px] text-base leading-[1.6] text-muted sm:text-[16.5px]">
-            Confidential B2B payroll and vendor escrow in USDC. Salaries and recipient identities never
-            touch the public ledger, while every claim proves KYC compliance with a Groth16 proof verified
-            on Soroban.
+            Confidential B2B payroll and vendor escrow in USDC on Stellar Testnet. Corporate funds move from
+            a Fystack MPC treasury as one aggregate lump sum into Trustless Work per-batch escrow, while
+            every contractor claim proves KYC compliance with a Passkey Smart Wallet and a Groth16 proof
+            verified on Soroban — salaries and identities never touch the public ledger.
           </p>
           <div className="flex flex-wrap gap-2.5">
             <Link href="/employer" className={btnPrimaryClass}>
@@ -138,9 +195,9 @@ export default function HomePage() {
               </div>
             </div>
             <div>
-              <div className="font-mono text-[9.5px] uppercase tracking-[0.08em] text-dim">Escrow</div>
+              <div className="font-mono text-[9.5px] uppercase tracking-[0.08em] text-dim">Custody</div>
               <div className="mt-0.5 text-[15px] font-semibold tracking-[-0.02em]">
-                100% reserve match
+                Fystack MPC → escrow
               </div>
             </div>
           </div>
@@ -178,7 +235,17 @@ export default function HomePage() {
                 <span className="text-[#d8f59a]">batchId</span>)
               </div>
               <div className="my-3.5 h-px bg-white/[0.08]" />
-              <div className="whitespace-pre text-dim">// committed on-chain</div>
+              <div className="whitespace-pre text-dim">
+                // Fystack MPC treasury — aggregate only, zero salaries
+              </div>
+              <div className="whitespace-pre">
+                <span className="text-[#8fe9ff]">withdraw</span>(
+                <span className="text-[#b9baff]">X-Idempotency-Key</span>:{" "}
+                <span className="text-[#d8f59a]">&quot;batch-id&quot;</span>,{" "}
+                <span className="text-[#ffd166]">36_435_000_000n</span>)
+              </div>
+              <div className="my-3.5 h-px bg-white/[0.08]" />
+              <div className="whitespace-pre text-dim">// committed on-chain after MPC EXECUTED</div>
               <div className="whitespace-pre">
                 <span className="text-[#8fe9ff]">commit_batch</span>(
               </div>
@@ -254,6 +321,41 @@ export default function HomePage() {
         </div>
       </section>
 
+      <section className="border-t border-white/[0.08] py-12" id="architecture" aria-labelledby="architecture-heading">
+        <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
+          <div>
+            <p className={eyebrowClass}>Separation of concerns</p>
+            <h2 className={sectionTitleClass} id="architecture-heading">
+              Six layers. Zero overlapping custody.
+            </h2>
+          </div>
+          <p className={sectionSubClass}>
+            Built for both <strong className="text-ink">Build Your Bridge</strong> (ZK on Soroban,
+            Reflector, Trustless Work, Passkey Kit + OpenZeppelin Relayer) and{" "}
+            <strong className="text-ink">Stellar Payments with Fystack &amp; Gaian</strong> (Fystack
+            Sandbox MPC Treasury on Stellar Testnet).
+          </p>
+        </div>
+        <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
+          {layers.map((layer) => (
+            <article
+              key={layer.order}
+              className="rounded-xl border border-white/[0.08] bg-white/[0.02] p-4"
+            >
+              <div className="flex items-center justify-between">
+                <span className="font-mono text-[10px] tracking-[0.08em] text-acid">{layer.order}</span>
+                <span className="font-mono text-[9.5px] uppercase tracking-[0.06em] text-dim">
+                  Layer
+                </span>
+              </div>
+              <h3 className="mb-1.5 mt-2 text-[13.5px] font-semibold tracking-[-0.02em]">{layer.name}</h3>
+              <p className="m-0 text-xs leading-[1.55] text-muted">{layer.role}</p>
+              <p className="mb-0 mt-2 text-[11px] leading-[1.5] text-dim">{layer.never}</p>
+            </article>
+          ))}
+        </div>
+      </section>
+
       <section className="border-t border-white/[0.08] py-12" id="protocol" aria-labelledby="protocol-heading">
         <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
           <div>
@@ -263,8 +365,8 @@ export default function HomePage() {
             </h2>
           </div>
           <p className={sectionSubClass}>
-            Each boundary is swappable for deterministic testing; production adapters target Stellar
-            Testnet services.
+            Each boundary is swappable for deterministic testing; live adapters target Stellar Testnet and
+            Fystack Sandbox only.
           </p>
         </div>
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">

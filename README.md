@@ -1,14 +1,32 @@
 # Compliant Confidential B2B Payroll & Vendor Escrow
 
-Stellar Testnet hackathon project for **Build Your Bridge: Hackathon** (Payments & Remittances track). Companies pay global contractors and vendors in USDC confidentially while mathematically enforcing KYC compliance on-chain using Groth16 zero-knowledge proofs on Soroban.
+Stellar Testnet hackathon project built for both:
+- **Build Your Bridge: Hackathon** — 4/4 bonus tools: **ZK on Soroban**, **Reflector Oracle**, **Trustless Work Escrow**, and **Passkey Smart Wallets + OpenZeppelin Relayer Channels**.
+- **Stellar Payments with Fystack & Gaian** — corporate payroll funding through a **Fystack Sandbox MPC Treasury** on Stellar Testnet.
 
-## Bonus Tools Integrated
+Companies pay global contractors and vendors in USDC confidentially while mathematically enforcing KYC compliance on-chain using Groth16 zero-knowledge proofs on Soroban. Salaries, recipient identities, Merkle leaves, and claim secrets never reach Fystack, Soroban, or the public ledger.
+
+## Non-Overlapping Architecture
+
+| Layer | Responsibility | Never does |
+| --- | --- | --- |
+| **Fystack MPC Treasury** (Fystack Sandbox) | Upstream corporate XLM/USDC custody, policy approvals, address screening, USDC trustline readiness, and one idempotent aggregate lump-sum batch funding transfer | Never receives individual salaries, recipient labels, Merkle leaves, or Claim Credentials; never acts as per-batch escrow |
+| **Reflector Oracle** (Pulse Testnet) | Converts CLP/TRY/IDR/USD obligations into USDC quotes with on-chain oracle timestamp verification | Never custodies funds or signs payroll transactions |
+| **Trustless Work Escrow** (Devnet) | Non-custodial per-batch USDC escrow deployed/funded for each approved batch and released on verified claims | Never holds the company's operating treasury or sees individual salaries |
+| **ZK Payroll Verifier on Soroban** | Stores batch Merkle roots, verifies Groth16 BN254 proofs via Protocol 25 host functions, records `nullifierHash` anti-replay state, and triggers escrow release | Never stores recipient identities, salaries, Merkle leaves, or claim secrets |
+| **Passkey Smart Wallet** (`passkey-kit`) | Seedless contractor smart account provisioned with WebAuthn biometrics for private claims | Never requires seed phrases or links the contractor wallet to the employer |
+| **OpenZeppelin Relayer** (Channels Testnet) | Gasless fee-sponsored transaction submission for Passkey Smart Wallet onboarding and claims | Never custodies employer payroll funds, Fystack keys, or withdrawal permissions |
+| **Read-only AI Auditor** | Structured extraction (`generateObject` + Zod) and deterministic validation for payroll CSVs and vendor invoices | Never holds keys, Fystack credentials, adapter instances, or withdrawal endpoints; cannot sign transactions |
+
+## Integrated Stack
 
 | Tool | Integration |
 | --- | --- |
+| **Fystack MPC Treasury** | Swappable `FystackTreasuryAdapter` — deterministic store-backed `stub` mode for offline E2E + `live` mode using official `@fystack/sdk` with `Environment.Sandbox` for Stellar Testnet XLM/USDC wallet provisioning, trustline/balance inspection, idempotent aggregate batch funding, and withdrawal lifecycle polling |
 | **ZK on Soroban** | Circom BN254 Groth16 payroll compliance circuit + Soroban verifier contract using Protocol 25 native BN254 host functions (`env.crypto().bn254()`) |
 | **Trustless Work** | Swappable escrow adapter (`@trustless-work/escrow` REST live mode + deterministic stub) for deploy/fund/release lifecycle |
 | **Passkey Smart Wallets** | Swappable `passkey-kit` WebAuthn adapter (stub mode for headless E2E + live browser wallet provisioning via relayer proxy route) |
+| **OpenZeppelin Relayer** | Channels Testnet relayer proxy route (`/api/passkey/relay`) sponsors gasless Passkey Smart Wallet submissions through `passkey-kit/server` |
 | **Reflector Oracle** | Swappable Reflector Pulse price-feed adapter with Soroban RPC `lastprice` simulation + deterministic stub quotes (CLP, TRY, IDR, USD) |
 
 ## Repository Structure
@@ -16,10 +34,10 @@ Stellar Testnet hackathon project for **Build Your Bridge: Hackathon** (Payments
 ```text
 .
 ├── apps/web/                         # Next.js App Router employer dashboard, claim portal & API routes
-│   ├── app/employer/                 # AI upload/audit, FX pricing, escrow lock, claim links
+│   ├── app/employer/                 # AI upload/audit, Fystack treasury panel, FX pricing, escrow lock, claim links
 │   ├── app/claim/[token]/            # Passkey onboarding + client-side snarkjs ZK claim portal
-│   ├── app/api/                      # /audit, /fx/*, /batches/*, /claims/*, /zk/artifacts/*
-│   └── lib/                          # env.ini Zod config loader, domain services, adapters, store
+│   ├── app/api/                      # /audit, /fx/*, /treasury/*, /batches/*, /batches/[id]/funding/refresh, /claims/*, /passkey/relay, /zk/artifacts/*
+│   └── lib/                          # env.ini Zod config loader, domain services, Fystack/escrow/oracle adapters, store
 ├── packages/zk-compliance/           # Reusable ZK Compliance SDK (Merkle, claim credential, prover, Soroban bindings)
 ├── circuits/payroll_compliance.circom# Circom circuit (Merkle inclusion + KYC flag + nullifier)
 ├── contracts/
@@ -27,8 +45,9 @@ Stellar Testnet hackathon project for **Build Your Bridge: Hackathon** (Payments
 │   └── escrow-release-hook/          # Minimal Testnet release receiver used behind verifier escrow hook
 ├── e2e/                              # Playwright API + browser E2E suite (real Groth16 proofs)
 ├── docs/                             # Glossary, ADRs, agent configuration
+├── scripts/                          # ZK build/vk export helpers + optional fystack-sandbox-smoke.mjs
 ├── env.example.ini                   # Committed configuration template (copy to gitignored env.ini)
-└── scripts/                          # ZK build/vk export helpers
+└── package.json
 ```
 
 ## Architecture Diagram
@@ -37,31 +56,43 @@ Stellar Testnet hackathon project for **Build Your Bridge: Hackathon** (Payments
 Employer Dashboard (Next.js)
   │
   ├─ Upload CSV / PDF / image ──► /api/audit
-  │                                  └─ Read-only AI adapter (stub / generateObject+Zod)
+  │                                  └─ Read-only AI adapter (stub / OpenAI-compatible generateObject+Zod)
   │                                     + Deterministic Validator (duplicates, math, KYC, caps)
+  │                                     (zero access to Fystack credentials or withdrawal endpoints)
   │
-  ├─ Approve clean batch ──► /api/fx/quote & /api/fx/solvency
-  │                                  └─ Reflector Oracle adapter (stub / Testnet Pulse RPC)
-  │                                     + exact bigint stroops + 100% reserve invariant
+  ├─ Approve clean batch ──► /api/fx/quote & /api/fx/solvency & /api/treasury*
+  │                                  ├─ Reflector Oracle adapter (stub / Testnet Pulse RPC)
+  │                                  │    + exact bigint stroops
+  │                                  └─ Fystack MPC Treasury adapter (stub / @fystack/sdk Sandbox)
+  │                                       + /api/treasury (read), /provision, /refresh
+  │                                       + exact USDC balance + active trustline coverage gate
+  │                                       + hard 100% leaf-sum invariant AND mpcUsdc >= batchTotal
   │
   └─ Lock Batch Escrow ──► /api/batches/lock
                              ├─ ZK Compliance SDK: secrets + Poseidon Merkle root (depth 20)
-                             ├─ Trustless Work escrow adapter: deploy + fund exact total USDC
-                             ├─ Soroban verifier adapter: commit_batch(root, escrow, total)
+                             ├─ Trustless Work escrow adapter: deploy per-batch escrow destination
+                             ├─ Fystack MPC Treasury adapter: single idempotent aggregate USDC withdrawal
+                             │    (X-Idempotency-Key derived from batch ID; payload = total + destination + asset + opaque batch ref only)
+                             │    ├─ PENDING_APPROVAL / QUEUED / FUNDING_GAS / PROCESSING -> HTTP 202 pending
+                             │    │    └─ /api/batches/[batchId]/funding/refresh polls until terminal state
+                             │    ├─ FAILED / CANCELLED -> abort cleanly (no root, no claims, no debit)
+                             │    └─ EXECUTED -> continue
+                             ├─ Soroban verifier adapter: commit_batch(root, escrow, total) only after EXECUTED
                              └─ Off-chain Private Claim Links (secret + Merkle path in URL fragment token)
 
 Contractor Claim Portal (/claim/[token])
   │
   ├─ Parse claim credential client-side + verify committed batch root
   ├─ Passkey Smart Wallet adapter (stub / passkey-kit) ──► fresh C... smart account
+  │     └─ OpenZeppelin Relayer Channels gasless relay (/api/passkey/relay)
   ├─ Client-side snarkjs Groth16 proof (WASM + zkey fetched from /api/zk/artifacts/*)
   │     public inputs: merkleRoot, nullifierHash, recipientAddress(field), amountUsdc
   │     private inputs: secret, kycVerified=1, batchId, pathElements[20], pathIndices[20]
   └─ /api/claims/submit ──► Soroban verifier (verify_claim)
-                               ├─ root committed/active check
-                               ├─ nullifierHash -> bool persistent anti-replay
-                               ├─ recipientAddress binding + Groth16 pairing check
-                               └─ escrow release trigger(recipient, exact amountUsdc)
+                                ├─ root committed/active check
+                                ├─ nullifierHash -> bool persistent anti-replay
+                                ├─ recipientAddress binding + Groth16 pairing check
+                                └─ escrow release trigger(recipient, exact amountUsdc)
 ```
 
 ## Local Setup
@@ -99,9 +130,9 @@ JS
 curl "https://friendbot.stellar.org?addr=<deployer_public_key>"
 ```
 
-Add `deployer_public_key` and `deployer_secret_key` to `[stellar]` in `env.ini`. `process.env` overrides exist for CI/hosting (e.g. `AI_PROVIDER`, `STELLAR_VERIFIER_CONTRACT_ID`, `*_ADAPTER_MODE`, `DATA_DIR`, `ENV_INI_PATH`).
+Add `deployer_public_key` and `deployer_secret_key` to `[stellar]` in `env.ini`. `process.env` overrides exist for CI/hosting (e.g. `AI_PROVIDER`, `STELLAR_VERIFIER_CONTRACT_ID`, `FYSTACK_ADAPTER_MODE`, `FYSTACK_ENVIRONMENT`, `*_ADAPTER_MODE`, `DATA_DIR`, `ENV_INI_PATH`).
 
-> **Testnet-only guard:** The Zod config loader rejects `mainnet`/`pubnet`, requires the Testnet passphrase `Test SDF Network ; September 2015`, and requires Testnet RPC/Horizon URLs.
+> **Testnet / Sandbox-only guard:** The Zod config loader rejects `mainnet`/`pubnet`, requires the Testnet passphrase `Test SDF Network ; September 2015`, requires Testnet RPC/Horizon URLs, restricts `fystack.environment` to `sandbox`, and rejects production Fystack hosts such as `api.fystack.io` at runtime. The `[fystack]` section is documented in `env.example.ini`; the default `adapter_mode=stub` works offline with zero third-party credentials.
 
 ### Build Circuit & Trusted Setup Artifacts
 
@@ -129,12 +160,134 @@ pnpm dev
 
 ```bash
 pnpm --filter @payroll/web typecheck
+pnpm --filter @payroll/web build
 pnpm --filter @payroll/zk-compliance test
 pnpm --filter @payroll/e2e exec playwright test
 cd contracts/zk-payroll-verifier && cargo test
 ```
 
-The Playwright suite starts its own Next.js dev server on port 3100 with stub adapters and runs real Groth16 proof generation in both Node and browser.
+The Playwright suite starts its own Next.js dev server on port 3100 with stub adapters (`FYSTACK_ADAPTER_MODE=stub`, etc.) and runs real Groth16 proof generation in both Node and browser. The optional live Fystack smoke check never runs in CI.
+
+## Free Stellar Testnet Activation Guide
+
+All services below offer free Stellar Testnet / Sandbox access. Keep every key inside gitignored `env.ini` or local environment variables — never commit `env.ini`, secrets, or claim credentials.
+
+### 1. Fystack Sandbox (Corporate MPC Treasury)
+
+1. Sign up for the Fystack **Sandbox** account at <https://enterprise-sandbox.fystack.io/> (never use Production).
+2. Open the dashboard to copy your **Workspace ID**, then create an API key and copy both the **API Key** and **API Secret** (HMAC credentials).
+3. Enable **Stellar Testnet** in the Sandbox assets/networks view and copy the Stellar Testnet **XLM** and **USDC** asset UUIDs (or query `GET /assets` / `GET /networks` with the SDK). For Stellar Testnet USDC, use the Circle Testnet USDC issuer enabled in your Sandbox workspace.
+4. Fill `[fystack]` in `env.ini` (copy keys from `env.example.ini`):
+
+```ini
+[fystack]
+adapter_mode=live
+environment=sandbox
+api_url=https://api.enterprise-sandbox.fystack.io/api/v1
+api_key=<your-sandbox-api-key>
+api_secret=<your-sandbox-api-secret>
+workspace_id=<your-sandbox-workspace-uuid>
+wallet_id=
+usdc_asset_id=<stellar-testnet-usdc-asset-uuid>
+xlm_asset_id=<stellar-testnet-xlm-asset-uuid>
+```
+
+5. Provision or inspect the MPC treasury wallet:
+   - Employer Dashboard → **Provision MPC Treasury Wallet** (or `POST /api/treasury/provision`), or
+   - `pnpm fystack:smoke --create` to create/lookup the Sandbox MPC wallet and record Testnet evidence.
+6. Fund the Stellar Testnet `G...` treasury address:
+   - **XLM gas via Friendbot:** `curl "https://friendbot.stellar.org?addr=<treasury_G_address>"`
+   - **USDC trustline:** enable the Stellar Testnet USDC trustline for the Fystack Sandbox MPC wallet (Fystack Sandbox supports Stellar trustline opt-in). The dashboard shows **USDC trustline active** only when ready.
+   - **Testnet USDC via Circle faucet:** open <https://faucet.circle.com/>, select **Stellar Testnet**, and send Testnet USDC to `<treasury_G_address>`.
+7. Refresh balances in the Employer Dashboard or call `POST /api/treasury/refresh`; the Solvency / Reserve Check will show exact USDC/Stroops coverage and block locking with the exact shortfall if underfunded.
+
+Optional live Sandbox smoke check (offline CI is unaffected; fails clearly without Sandbox credentials or if a production environment/host is supplied):
+
+```bash
+pnpm fystack:smoke            # lookup existing MPC wallet + inspect balances
+pnpm fystack:smoke --create   # create an MPC wallet in Sandbox if none exists
+pnpm fystack:smoke --json     # machine-readable Testnet evidence output
+```
+
+### 2. Trustless Work Devnet (Per-Batch Escrow)
+
+1. Create a free Devnet account at <https://devnet.trustlesswork.com/> and generate a Devnet API key.
+2. Set `[trustless_work]` in `env.ini`:
+
+```ini
+[trustless_work]
+adapter_mode=live
+api_url=https://devnet.trustlesswork.com
+api_key=<your-devnet-api-key>
+escrow_factory=
+```
+
+3. Fund the `[stellar]` deployer account on Testnet via Friendbot (`curl "https://friendbot.stellar.org?addr=<deployer_public_key>"`). Trustless Work remains the per-batch non-custodial escrow layer; Fystack only funds it with one aggregate lump sum.
+
+### 3. OpenZeppelin Relayer Channels Testnet (Passkey Smart Wallets)
+
+1. Create a free Testnet account at <https://channels.openzeppelin.com/> (OpenZeppelin Relayer Channels), provision a Testnet relayer/channel, and copy its **base URL** and **API key**.
+2. Upload the Passkey Kit smart-wallet WASM to Stellar Testnet and copy the returned hex WASM hash (or use the Testnet hash published for your Passkey Kit deployment):
+
+```bash
+stellar contract upload --network testnet --source <your-testnet-identity> --wasm <passkey-kit-wallet.wasm>
+```
+
+3. Set `[passkey]` in `env.ini`:
+
+```ini
+[passkey]
+adapter_mode=live
+wallet_wasm_hash=<64-hex-passkey-kit-wallet-wasm-hash>
+relayer_base_url=<your-channels-testnet-base-url>
+relayer_api_key=<your-channels-testnet-api-key>
+```
+
+4. `passkey-kit` creates a fresh `C...` smart wallet per contractor claim, and `/api/passkey/relay` forwards the signed transaction through the Channels relayer so contractors need no XLM for gas.
+
+### 4. Reflector Pulse Testnet (FX Oracle)
+
+1. No account is required for the public Testnet Pulse contract. Keep `[stellar] rpc_url=https://soroban-testnet.stellar.org`.
+2. Set `[reflector]` in `env.ini`:
+
+```ini
+[reflector]
+adapter_mode=live
+contract_id=CAVLP5DH2GJPZMVO7IJY4CVOD5MWEFTJFVPD2YY2FQXOQHRGHK4D6HLP
+max_age_seconds=300
+```
+
+The public Testnet Pulse deployment exposes Stellar-asset feeds; CLP/TRY/IDR fiat symbols used in the 2-minute demo use the deterministic stub quotes unless a Testnet fiat feed contract is configured in `[reflector] contract_id`.
+
+### 5. Stellar Testnet Faucets & Guardrails
+
+- **XLM (Friendbot):** `curl "https://friendbot.stellar.org?addr=<G_address>"`
+- **Testnet USDC (Circle):** <https://faucet.circle.com/> → select **Stellar Testnet** → send to the Fystack MPC treasury `G...` address.
+- **Testnet-only:** `[stellar] network` is locked to `testnet`, passphrase `Test SDF Network ; September 2015`, Testnet RPC/Horizon URLs, and `[fystack] environment` is locked to `sandbox`; production Fystack hosts/environments are rejected by the Zod loader.
+- **Offline deterministic mode:** leave every `adapter_mode=stub` for zero-credential local demos and the Playwright suite.
+
+## 2-Minute Judges Demo Walkthrough
+
+1. Start `pnpm dev` and open `http://localhost:3100/employer`.
+2. Click **Load sample Q4 payroll** (`3` contractors in CLP, TRY, IDR with intentional missing-KYC anomaly) and inspect severity-tagged deterministic anomalies. Note the AI Auditor is strictly read-only and has no Fystack access.
+3. Click **Resolve missing KYC for INV-IDR-003** in one click; click **Approve batch**.
+4. Click **Fetch Reflector FX quotes** to view live/stub oracle rates, exact per-recipient USDC/stroops, total batch USDC (`3643.5000000 USDC`), oracle timestamp, and **100% Solvent / Reserve Check passed**. Inspect the **Fystack MPC Treasury** panel: Stellar Testnet `G...` address, XLM gas balance, USDC balance in USDC + exact Stroops, **USDC trustline active** badge, and the refresh action.
+5. Click **Lock Batch Escrow**:
+   - In live mode the backend initiates one idempotent aggregate Fystack MPC USDC withdrawal (`X-Idempotency-Key` tied to the batch ID) from the corporate MPC treasury into the Trustless Work escrow; Fystack sees only the aggregate total, destination, asset ID, and opaque batch reference.
+   - If Fystack returns `PENDING_APPROVAL`, the **Fystack MPC Funding Pending Approval** panel shows the transfer ID, idempotency key, lifecycle badge, and **Refresh Fystack Transfer Status** button; the Merkle root is committed on Soroban and claim links are issued only once the transfer reaches `EXECUTED`. A `FAILED`/`CANCELLED` transfer aborts cleanly with no root or claim links.
+   - On `EXECUTED`, the batch view shows the **Fystack MPC Funding** card (transfer ID, idempotency key, lifecycle status badge, aggregate USDC/Stroops, Stellar Testnet Explorer link) alongside Trustless Work Escrow, Soroban Merkle root commitment details, and copyable **Private Claim Links**.
+6. Copy the INV-CLP-001 claim link, open it in a fresh incognito window, verify the claim summary (`1260.0000000 USDC`, batch reference), click **Sign in with Passkey** (Passkey Smart Wallet; gasless via OpenZeppelin Relayer in live mode), then **Generate ZK Proof & Claim**.
+7. Inspect the **ZK Proof Inspector** (Groth16 proof JSON, 256-byte Soroban proof hex, public inputs, `nullifierHash`, amount stroops), payout confirmation explorer link, and replay protection (**Already claimed** when reopening/replaying).
+
+## Fystack MPC Treasury APIs & Safety Invariants
+
+- `GET /api/treasury` — read validated wallet summary (`adapter`, `walletId`, `stellarAddress`, `xlmBalanceStroops`, `usdcBalanceStroops`, `usdcBalance`, `usdcTrustlineActive`, `network: "testnet"`).
+- `POST /api/treasury/provision` — provision a Stellar Testnet MPC wallet when none is configured.
+- `POST /api/treasury/refresh` — refresh exact integer Stroops balances/trustline status.
+- `POST /api/fx/solvency` — verifies `sum(leaf) === fundingTotal` AND `usdcBalanceStroops >= fundingTotal` with an active USDC trustline; rejects with `TREASURY_INSUFFICIENT_BALANCE` (exact `shortfallStroops`) or `TREASURY_TRUSTLINE_INACTIVE`.
+- `POST /api/batches/lock` — returns `201` completed or `202` pending approval; `POST /api/batches/[batchId]/funding/refresh` polls the Fystack transfer lifecycle (`PENDING_APPROVAL`, `QUEUED`, `FUNDING_GAS`, `PROCESSING`, `EXECUTED`, `FAILED`, `CANCELLED`) and finalizes the Merkle commit only on `EXECUTED`.
+- `/api/config` exposes only non-sensitive Fystack metadata (`adapterMode`, `environment`, configured booleans) — never `apiKey`, `apiSecret`, or workspace secrets.
+- Stub-only test controls at `/api/treasury/stub-state` are disabled in live mode and let Playwright deterministically set balances, trustline status, and pending/failed/cancelled transfer behavior.
 
 ## Deployed Stellar Testnet Contracts
 
@@ -155,17 +308,7 @@ Live Reflector Pulse Testnet read-only query (Soroban RPC simulation on `CAVLP5D
 
 The AI extraction adapter is provider-agnostic: set `[ai] provider=openai-compatible` with any OpenAI-format endpoint (`base_url`, `api_key`, `model`, and `api_style=chat` for `/chat/completions` or `responses` for `/responses`). OpenAI, OpenRouter, Groq, Together, Ollama, LM Studio, and vLLM all work through the same adapter; legacy `provider=openai` / `openai_api_key` / `openai_model` keys remain accepted.
 
-Live `Reflector` adapter, `Trustless Work` REST adapter, and `passkey-kit` live adapter are selected with `adapter_mode=live` in `[reflector]`, `[trustless_work]`, and `[passkey]`. Third-party credentials required for live Trustless Work / relayer submissions (`trustless_work.api_key`, `passkey.relayer_base_url` + `passkey.relayer_api_key`) are intentionally left blank in `env.example.ini`; the deterministic E2E suite exercises all application boundaries in stub mode while still generating real Groth16 proofs.
-
-## 2-Minute Judges Demo Walkthrough
-
-1. Start `pnpm dev` and open `http://localhost:3100/employer`.
-2. Click **Load sample Q4 payroll** (`3` contractors in CLP, TRY, IDR with intentional missing-KYC anomaly) and inspect severity-tagged deterministic anomalies.
-3. Click **Resolve missing KYC for INV-IDR-003** in one click; click **Approve batch**.
-4. Click **Fetch Reflector FX quotes** to view live/stub oracle rates, exact per-recipient USDC/stroops, total batch USDC (`3643.5000000 USDC`), oracle timestamp, and **100% Solvent / Reserve Check passed**.
-5. Click **Lock Batch Escrow** to deploy & fund the exact batch USDC total, commit only the Merkle root, display Stellar Explorer links, and generate copyable **Private Claim Links**.
-6. Copy the INV-CLP-001 claim link, open it in a fresh incognito window, verify the claim summary (`1260.0000000 USDC`, batch reference), click **Sign in with Passkey**, then **Generate ZK Proof & Claim**.
-7. Inspect the **ZK Proof Inspector** (Groth16 proof JSON, 256-byte Soroban proof hex, public inputs, `nullifierHash`, amount stroops), payout confirmation explorer link, and replay protection (**Already claimed** when reopening/replaying).
+Live `Fystack`, `Reflector`, `Trustless Work` REST, and `passkey-kit` adapters are selected with `adapter_mode=live` in `[fystack]`, `[reflector]`, `[trustless_work]`, and `[passkey]`. Third-party credentials required for live Fystack Sandbox / Trustless Work / relayer submissions (`fystack.api_key`, `fystack.api_secret`, `fystack.workspace_id`, `trustless_work.api_key`, `passkey.relayer_base_url` + `passkey.relayer_api_key`) are intentionally left blank in `env.example.ini`; the deterministic E2E suite exercises all application boundaries in stub mode while still generating real Groth16 proofs.
 
 ## Sample Data
 
@@ -182,12 +325,15 @@ Additional docs:
 - Domain glossary: `docs/GLOSSARY.md`
 - ADR 0001 (Poseidon nullifier + public-input address binding): `docs/adr/0001-poseidon-nullifier-and-address-binding.md`
 - E2E suite: `e2e/README.md`
-- Ticket fix records: `.scratch/compliant-confidential-payroll/fixes/`
+- Ticket fix records: `.scratch/fystack-mpc-treasury/fixes/`
 
 ## Security & Non-Custodial Boundaries
 
-- The AI Auditor is strictly read/analyze-only behind an adapter interface; it never holds keys, builds signed XDR, or signs transactions.
-- Individual salaries, recipient labels, and claim secrets never enter Soroban contract storage or `commit_batch` payloads; only batch ID, Merkle root, escrow linkage, and total amount are committed.
-- Claim secrets stay client-side in the claim link and browser prover; `/api/claims/submit` uses a strict Zod schema that rejects extra fields such as `secret`.
-- Nullifiers are recorded persistently on-chain (and in the stub verifier store for tests) to prevent double-claiming.
-- Public inputs bind recipient address field and exact stroops amount, preventing relayer front-running/tampering.
+- **Fystack privacy boundary:** Fystack MPC Treasury API calls and persisted transfer records receive only the single aggregate batch USDC total, destination address, asset identifier, and opaque batch reference — never individual salaries, contractor identities, Merkle leaves, or Claim Credentials.
+- **AI Auditor isolation:** The AI Auditor is strictly read/analyze-only behind an adapter interface; it never holds keys, builds signed XDR, or accesses Fystack credentials, adapter instances, or withdrawal endpoints.
+- **Custody separation:** Fystack is the upstream corporate MPC treasury; Trustless Work is the per-batch non-custodial escrow; OpenZeppelin Relayer only sponsors contractor gas fees and never controls treasury funds.
+- **On-chain confidentiality:** Individual salaries, recipient labels, and claim secrets never enter Soroban contract storage or `commit_batch` payloads; only batch ID, Merkle root, escrow linkage, and total amount are committed after Fystack funding reaches `EXECUTED`.
+- **Claim secrets stay client-side:** Claim secrets remain in the private claim link and browser prover; `/api/claims/submit` uses a strict Zod schema that rejects extra fields such as `secret`.
+- **Anti-replay:** Nullifiers are recorded persistently on-chain (and in the stub verifier store for tests) to prevent double-claiming.
+- **Public input binding:** Public inputs bind recipient address field and exact stroops amount, preventing relayer front-running/tampering.
+- **Strict Testnet/Sandbox guard:** The Zod config loader and optional Fystack smoke script reject Mainnet/Pubnet and Fystack Production environments/hosts at runtime.
