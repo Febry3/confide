@@ -135,6 +135,7 @@ async function finalizePendingBatch(
     return {
       invoiceId: quote.id,
       recipientLabel: quote.recipientLabel,
+      ...(quote.recipientEmail ? { recipientEmail: quote.recipientEmail } : {}),
       amountUsdcStroops: quote.amountUsdcStroops,
       amountUsdc: quote.amountUsdc,
       claimToken: token,
@@ -419,6 +420,7 @@ export async function lockBatch(
     quotes: fx.quotes.map((quote) => ({
       id: quote.id,
       recipientLabel: quote.recipientLabel,
+      ...(quote.recipientEmail ? { recipientEmail: quote.recipientEmail } : {}),
       amountUsdcStroops: quote.amountUsdcStroops,
       amountUsdc: quote.amountUsdc,
     })),

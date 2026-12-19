@@ -8,6 +8,7 @@ import {
 } from "../fystack/schema";
 import { AuthStoreStateSchema } from "../auth/schema";
 import { PRIMARY_DEMO_ORG_ID } from "../auth/constants";
+import { InvoiceTemplateSchema, StoredInvoiceSchema } from "../invoices/schema";
 
 export const BatchIdSchema = z.string().regex(/^[A-Za-z0-9_-]{3,64}$/);
 
@@ -66,6 +67,7 @@ export const PendingBatchLeafSchema = z.object({
 export const PendingBatchQuoteSchema = z.object({
   id: z.string(),
   recipientLabel: z.string(),
+  recipientEmail: z.string().email().optional(),
   amountUsdcStroops: StroopsIntegerSchema,
   amountUsdc: z.string(),
 });
@@ -108,6 +110,8 @@ export const StoreSchema = z.object({
     organizations: [],
     auditEvents: [],
   })),
+  invoiceTemplates: z.array(InvoiceTemplateSchema).default([]),
+  invoices: z.array(StoredInvoiceSchema).default([]),
 });
 
 export const ClaimLinkResponseSchema = z.object({

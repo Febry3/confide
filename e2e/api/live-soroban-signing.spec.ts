@@ -39,6 +39,8 @@ function emptyStoreWithBatch(): StoreData {
     fystack: createEmptyFystackStoreState(),
     pendingBatches: {},
     auth: { users: [], organizations: [], auditEvents: [] },
+    invoiceTemplates: [],
+    invoices: [],
   };
 }
 

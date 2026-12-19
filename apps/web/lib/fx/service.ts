@@ -98,6 +98,7 @@ export async function quoteBatch(
     quotes.push({
       id: item.id,
       recipientLabel: item.recipientLabel,
+      ...(item.recipientEmail ? { recipientEmail: item.recipientEmail } : {}),
       localCurrency: item.localCurrency,
       localAmount: item.localAmount,
       rate: oracleQuote.rate,

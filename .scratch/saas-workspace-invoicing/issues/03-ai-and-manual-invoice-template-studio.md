@@ -4,7 +4,7 @@
 
 **Blocked by:** `01: Signed-Cookie Auth, Multi-Organization Workspace & App Shell`
 
-**Status:** ready-for-agent
+**Status:** done
 
 **Labels:** enhancement, ready-for-agent
 
@@ -14,9 +14,9 @@ covering the problem, fix, evidence, verification command, and residual risks.
 
 ## Acceptance Criteria
 
-- [ ] Persisted store schema and Zod domain schemas support organization-scoped `invoiceTemplates` (with 3 pre-seeded themes) and `invoices` (including recipient email, tax ID, `kycVerified`, local currency, dynamic line items, computed total, milestone, due date, template reference, and status).
-- [ ] Invoice APIs support listing and creating invoices, listing and creating custom organization templates, and AI natural-language draft generation returning a strictly Zod-validated invoice draft (using the configured OpenAI-compatible endpoint when enabled and a deterministic NLP parser in `stub` mode).
-- [ ] `/dashboard/invoices` provides a clean AI Draft vs. Manual Builder workflow, dynamic line-item editing with automatic subtotal/total recalculation, organization template switcher and custom template creator, a live WYSIWYG branded preview, a Print / Export PDF action, and a saved invoices table scoped to the active organization.
-- [ ] Finance Managers can queue one or more saved Studio invoices directly into `/employer` via an "Import Invoices from Studio" control so they load cleanly into the existing deterministic audit table and can proceed all the way through Reflector FX, Fystack MPC solvency, and Trustless Work Escrow lock.
-- [ ] Creating an invoice or template records an organization Compliance Audit Log entry.
-- [ ] Playwright API and browser tests verify AI draft generation, manual line-item creation, custom template creation/switching, and importing a Studio invoice into `/employer`, while `tsc --noEmit` and existing E2E tests pass with zero regressions.
+- [x] Persisted store schema and Zod domain schemas support organization-scoped `invoiceTemplates` (with 3 pre-seeded themes) and `invoices` (including recipient email, tax ID, `kycVerified`, local currency, dynamic line items, computed total, milestone, due date, template reference, and status).
+- [x] Invoice APIs support listing and creating invoices, listing and creating custom organization templates, and AI natural-language draft generation returning a strictly Zod-validated invoice draft (using the configured OpenAI-compatible endpoint when enabled and a deterministic NLP parser in `stub` mode).
+- [x] `/dashboard/invoices` provides a clean AI Draft vs. Manual Builder workflow, dynamic line-item editing with automatic subtotal/total recalculation, organization template switcher and custom template creator, a live WYSIWYG branded preview, a Print / Export PDF action, and a saved invoices table scoped to the active organization.
+- [x] Finance Managers can queue one or more saved Studio invoices directly into `/employer` via an "Import Invoices from Studio" control so they load cleanly into the existing deterministic audit table and can proceed all the way through Reflector FX, Fystack MPC solvency, and Trustless Work Escrow lock.
+- [x] Creating an invoice or template records an organization Compliance Audit Log entry.
+- [x] Playwright API and browser tests verify AI draft generation, manual line-item creation, custom template creation/switching, and importing a Studio invoice into `/employer`, while `tsc --noEmit` and existing E2E tests pass with zero regressions.

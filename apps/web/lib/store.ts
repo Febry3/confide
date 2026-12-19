@@ -4,6 +4,7 @@ import { getDataDir } from "./config";
 import { StoreSchema } from "./batches/schema";
 import { createEmptyFystackStoreState } from "./fystack/schema";
 import { createDemoAuthState, hydrateAuthState } from "./auth/seed";
+import { ensureOrgInvoiceTemplates } from "./invoices/templates";
 import type { StoreData } from "./batches/schema";
 
 function storeFilePath(): string {
@@ -18,13 +19,25 @@ function emptyStore(): StoreData {
     escrowReleases: [],
     fystack: createEmptyFystackStoreState(),
     auth: createDemoAuthState(),
+    invoiceTemplates: [],
+    invoices: [],
   });
 }
 
 function normalizeStore(store: StoreData): StoreData {
   const hydratedAuth = hydrateAuthState(store.auth);
-  if (hydratedAuth === store.auth) return store;
-  return StoreSchema.parse({ ...store, auth: hydratedAuth });
+  let templates = store.invoiceTemplates;
+  for (const org of hydratedAuth.organizations) {
+    templates = ensureOrgInvoiceTemplates(templates, org.id, org.legalName);
+  }
+  if (hydratedAuth === store.auth && templates === store.invoiceTemplates) {
+    return store;
+  }
+  return StoreSchema.parse({
+    ...store,
+    auth: hydratedAuth,
+    invoiceTemplates: templates,
+  });
 }
 
 export function readStore(): StoreData {
@@ -37,10 +50,7 @@ export function readStore(): StoreData {
 export function writeStore(data: StoreData): void {
   const filePath = storeFilePath();
   fs.mkdirSync(path.dirname(filePath), { recursive: true });
-  const validated = StoreSchema.parse({
-    ...data,
-    auth: hydrateAuthState(data.auth),
-  });
+  const validated = normalizeStore(StoreSchema.parse(data));
   const tempPath = `${filePath}.${process.pid}.tmp`;
   fs.writeFileSync(tempPath, `${JSON.stringify(validated, null, 2)}\n`);
   fs.renameSync(tempPath, filePath);

@@ -31,6 +31,7 @@ export const ExtractedPayoutItemSchema = z.object({
   localAmount: z.number().finite().positive(),
   kycVerified: z.boolean(),
   taxId: z.string().trim().optional(),
+  recipientEmail: z.string().trim().email().optional(),
   milestone: z.string().trim().min(1),
   dueDate: z.string().trim().optional(),
   lineItems: z.array(LineItemSchema).optional(),

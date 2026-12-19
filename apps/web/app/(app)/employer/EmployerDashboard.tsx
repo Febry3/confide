@@ -23,6 +23,9 @@ import type {
   BatchLockPendingResponse,
   BatchLockResponse,
 } from "@/lib/batches/schema";
+import { InvoiceListResponseSchema } from "@/lib/invoices/schema";
+import type { StoredInvoice } from "@/lib/invoices/schema";
+import { invoiceToPayoutItem } from "@/lib/invoices/mapping";
 import { ui } from "@/lib/ui";
 
 type RowState = AuditedPayoutItem & { rowKey: string };
@@ -97,6 +100,12 @@ export default function EmployerDashboard() {
   const [treasuryError, setTreasuryError] = useState<string | null>(null);
   const [treasuryCheck, setTreasuryCheck] = useState<TreasuryCheckState | null>(null);
   const [treasuryBlockError, setTreasuryBlockError] = useState<string | null>(null);
+  const [showStudioImport, setShowStudioImport] = useState(false);
+  const [studioInvoices, setStudioInvoices] = useState<StoredInvoice[]>([]);
+  const [studioSelection, setStudioSelection] = useState<string[]>([]);
+  const [studioImportLoading, setStudioImportLoading] = useState(false);
+  const [studioImportError, setStudioImportError] = useState<string | null>(null);
+  const [studioImportMessage, setStudioImportMessage] = useState<string | null>(null);
 
   const counts = useMemo(() => countAnomalies(rows), [rows]);
   const approveDisabled = rows.length === 0 || counts.hasBlockingErrors || loading;
@@ -352,6 +361,64 @@ export default function EmployerDashboard() {
 
   function applyAuditedItems(nextItems: AuditedPayoutItem[]) {
     setRows(withKeys(nextItems));
+  }
+
+  async function handleOpenStudioImport() {
+    setShowStudioImport(true);
+    setStudioImportLoading(true);
+    setStudioImportError(null);
+    try {
+      const response = await fetch("/api/invoices");
+      const payload: unknown = await response.json();
+      if (!response.ok) {
+        setStudioImportError(apiErrorMessage(payload, `Could not load Studio invoices (HTTP ${response.status})`));
+        setStudioInvoices([]);
+        setStudioSelection([]);
+        return;
+      }
+      const parsed = InvoiceListResponseSchema.safeParse(payload);
+      if (!parsed.success) {
+        setStudioImportError("Studio invoice list failed schema validation");
+        setStudioInvoices([]);
+        setStudioSelection([]);
+        return;
+      }
+      const saved = parsed.data.invoices.filter((invoice) => invoice.status !== "draft");
+      setStudioInvoices(saved);
+      setStudioSelection(saved.map((invoice) => invoice.id));
+    } catch (err) {
+      setStudioImportError(err instanceof Error ? err.message : "Network error loading Studio invoices");
+    } finally {
+      setStudioImportLoading(false);
+    }
+  }
+
+  function handleImportStudioInvoices() {
+    const selected = studioInvoices.filter((invoice) => studioSelection.includes(invoice.id));
+    if (selected.length === 0) {
+      setStudioImportError("Select at least one saved Studio invoice to import");
+      return;
+    }
+    invalidateApproval();
+    applyAuditedItems(
+      validateAuditItems(
+        selected.map((invoice) => invoiceToPayoutItem(invoice)),
+        { policyCapUsd },
+      ),
+    );
+    setAuditResponse(null);
+    setStudioImportMessage(
+      `Imported ${selected.length} invoice${selected.length === 1 ? "" : "s"} from Invoice Studio`,
+    );
+    setFiles([]);
+    setShowStudioImport(false);
+    for (const invoice of selected) {
+      void fetch(`/api/invoices/${encodeURIComponent(invoice.id)}`, {
+        method: "PATCH",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ status: "queued" }),
+      }).catch(() => undefined);
+    }
   }
 
   async function uploadFiles(selected: File[]) {
@@ -696,7 +763,15 @@ export default function EmployerDashboard() {
           <button className={ui.btnSecondary} onClick={handleLoadSample} disabled={loading}>
             Load sample Q4 payroll
           </button>
+          <button className={ui.btnSecondary} onClick={() => void handleOpenStudioImport()} disabled={loading}>
+            Import Invoices from Studio
+          </button>
         </div>
+        {studioImportMessage ? (
+          <p className={`${ui.alertBase} ${ui.alertSuccess}`} role="status">
+            {studioImportMessage}
+          </p>
+        ) : null}
         {files.length > 0 ? (
           <p className="mb-0 mt-2.5 font-mono text-[10.5px] text-muted">
             Selected: {files.map((selected) => selected.name).join(", ")}
@@ -1255,6 +1330,113 @@ export default function EmployerDashboard() {
             )}
           </div>
         </section>
+      ) : null}
+
+      {showStudioImport ? (
+        <div
+          className="fixed inset-0 z-50 grid place-items-center bg-black/70 p-4 backdrop-blur-sm"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="studio-import-heading"
+        >
+          <div className="w-full max-w-[620px] rounded-[16px] border border-white/15 bg-panel p-5 shadow-2xl">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <p className="m-0 font-mono text-[9.5px] uppercase tracking-[0.1em] text-acid">
+                  Invoice &amp; Payslip Studio bridge
+                </p>
+                <h2 id="studio-import-heading" className="mb-1 mt-1 text-[19px] font-semibold tracking-[-0.03em]">
+                  Import Invoices from Studio
+                </h2>
+                <p className="m-0 text-[12px] text-muted">
+                  Selected invoices load into the deterministic audit table and continue through
+                  Reflector FX, Fystack MPC solvency and Trustless Work Escrow lock.
+                </p>
+              </div>
+              <button
+                type="button"
+                aria-label="Close invoice import"
+                onClick={() => setShowStudioImport(false)}
+                className="rounded-lg border border-white/10 px-2 py-1 text-[12px] text-muted hover:text-ink"
+              >
+                Close
+              </button>
+            </div>
+            {studioImportError ? (
+              <p role="alert" className="mt-3 rounded-lg border border-red-glow/25 bg-red-glow/[0.08] px-3 py-2 text-[12px] text-red-200">
+                {studioImportError}
+              </p>
+            ) : null}
+            {studioImportLoading ? (
+              <p className="mt-4 text-[12.5px] text-muted">Loading saved Studio invoices…</p>
+            ) : studioInvoices.length === 0 ? (
+              <div className="mt-4 rounded-[11px] border border-dashed border-white/15 p-5 text-center">
+                <p className="m-0 text-[12.5px] text-muted">
+                  No saved Studio invoices yet for this organization.
+                </p>
+                <Link href="/dashboard/invoices" className="mt-2 inline-block text-[12px] text-acid hover:underline">
+                  Open Invoice Studio →
+                </Link>
+              </div>
+            ) : (
+              <div className="mt-4 max-h-[320px] overflow-y-auto rounded-[11px] border border-white/[0.08]">
+                {studioInvoices.map((invoice) => {
+                  const checked = studioSelection.includes(invoice.id);
+                  return (
+                    <label
+                      key={invoice.id}
+                      className="flex cursor-pointer items-start gap-3 border-b border-white/[0.07] px-3 py-2.5 last:border-b-0 hover:bg-white/[0.02]"
+                    >
+                      <input
+                        type="checkbox"
+                        checked={checked}
+                        aria-label={`Select invoice ${invoice.id}`}
+                        onChange={(event) =>
+                          setStudioSelection((current) =>
+                            event.target.checked
+                              ? [...current, invoice.id]
+                              : current.filter((id) => id !== invoice.id),
+                          )
+                        }
+                        className="mt-0.5 h-4 w-4"
+                      />
+                      <span className="min-w-0 flex-1">
+                        <span className="flex flex-wrap items-center justify-between gap-2">
+                          <span className="font-mono text-[11px] text-ink">{invoice.id}</span>
+                          <span className="font-mono text-[11px] text-acid">
+                            {invoice.currency} {invoice.totalAmount.toLocaleString("en-US", { minimumFractionDigits: 2 })}
+                          </span>
+                        </span>
+                        <span className="mt-0.5 block text-[12px] text-ink">{invoice.recipientName}</span>
+                        <span className="mt-0.5 block text-[10.5px] text-dim">
+                          {invoice.milestone} · {invoice.recipientEmail} · KYC{" "}
+                          {invoice.kycVerified ? "verified" : "pending"}
+                        </span>
+                      </span>
+                    </label>
+                  );
+                })}
+              </div>
+            )}
+            <div className="mt-4 flex items-center justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setShowStudioImport(false)}
+                className="rounded-lg border border-white/15 px-3 py-2 text-[12px] text-muted hover:text-ink"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={studioImportLoading || studioSelection.length === 0}
+                onClick={handleImportStudioInvoices}
+                className="rounded-lg bg-acid px-3 py-2 text-[12px] font-semibold text-black disabled:opacity-40"
+              >
+                Import Selected Invoices
+              </button>
+            </div>
+          </div>
+        </div>
       ) : null}
 
       {lockedBatch ? (

@@ -17,6 +17,7 @@ export const SolvencyRequestSchema = z.object({
 export const FxQuoteItemSchema = z.object({
   id: z.string(),
   recipientLabel: z.string(),
+  recipientEmail: z.string().email().optional(),
   localCurrency: z.string(),
   localAmount: z.number(),
   rate: z.string(),
