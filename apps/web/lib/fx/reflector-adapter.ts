@@ -50,13 +50,14 @@ export const stubReflectorAdapter: ReflectorOracleAdapter = {
   },
 };
 
-function buildAssetScVal(currency: string): xdr.ScVal {
+export function buildReflectorAssetScVal(currency: string): xdr.ScVal {
   if (/^C[A-Z2-7]{55}$/.test(currency)) {
     return xdr.ScVal.scvVec([xdr.ScVal.scvSymbol("Stellar"), new Address(currency).toScVal()]);
   }
+  // Reflector's SEP-40 Asset enum encodes the Other variant as a Soroban Symbol, not a String.
   return xdr.ScVal.scvVec([
     xdr.ScVal.scvSymbol("Other"),
-    xdr.ScVal.scvString(currency.toUpperCase()),
+    xdr.ScVal.scvSymbol(currency.toUpperCase()),
   ]);
 }
 
@@ -78,7 +79,7 @@ export function createLiveReflectorAdapter(options: {
       const server = new rpc.Server(options.rpcUrl, { allowHttp: options.rpcUrl.startsWith("http://") });
       const account = await server.getAccount(options.sourceAccount);
       const contract = new Contract(options.contractId);
-      const operation = contract.call("lastprice", buildAssetScVal(currency));
+      const operation = contract.call("lastprice", buildReflectorAssetScVal(currency));
       const transaction = new TransactionBuilder(account, {
         fee: BASE_FEE,
         networkPassphrase: options.networkPassphrase,

@@ -247,17 +247,17 @@ relayer_api_key=<your-channels-testnet-api-key>
 
 ### 4. Reflector Pulse Testnet (FX Oracle)
 
-1. No account is required for the public Testnet Pulse contract. Keep `[stellar] rpc_url=https://soroban-testnet.stellar.org`.
-2. Set `[reflector]` in `env.ini`:
+1. No account is required for the public Testnet Pulse contracts. Keep `[stellar] rpc_url=https://soroban-testnet.stellar.org`.
+2. Set `[reflector]` in `env.ini` to the **Testnet Fiat FX oracle** (`Other` symbol feeds):
 
 ```ini
 [reflector]
 adapter_mode=live
-contract_id=CAVLP5DH2GJPZMVO7IJY4CVOD5MWEFTJFVPD2YY2FQXOQHRGHK4D6HLP
+contract_id=CCSSOHTBL3LEWUCBBEB5NJFC2OKFRC74OWEIJIZLRJBGAAU4VMU5NV4W
 max_age_seconds=300
 ```
 
-The public Testnet Pulse deployment exposes Stellar-asset feeds; CLP/TRY/IDR fiat symbols used in the 2-minute demo use the deterministic stub quotes unless a Testnet fiat feed contract is configured in `[reflector] contract_id`.
+The Testnet Fiat FX contract quotes USD base with supported fiat symbols `EUR`, `GBP`, `CHF`, `CAD`, `MXN`, `ARS`, `BRL`, `THB`, `XAU` (plus `USD` base). The public Testnet DEX feed `CAVLP5DH2GJPZMVO7IJY4CVOD5MWEFTJFVPD2YY2FQXOQHRGHK4D6HLP` only serves Stellar asset contract addresses. CLP/TRY/IDR are not published by the public Testnet fiat feed, so use supported 3-letter currencies in live CSV demos or configure a fiat feed contract that serves them; the deterministic stub adapter supports CLP/TRY/IDR for the sample Q4 demo.
 
 ### 5. Stellar Testnet Faucets & Guardrails
 
@@ -304,7 +304,7 @@ Live end-to-end verifier transactions (real Groth16 proof verified on-chain, nul
 - On-chain readbacks: `is_nullifier_used = true`, escrow hook `release_count = 2` (after two live demo runs)
 - Full evidence JSON: `.scratch/compliant-confidential-payroll/fixes/08-live-testnet-evidence.json`
 
-Live Reflector Pulse Testnet read-only query (Soroban RPC simulation on `CAVLP5DH2GJPZMVO7IJY4CVOD5MWEFTJFVPD2YY2FQXOQHRGHK4D6HLP`, asset `CAWH4XMRQL7AJZCXEJVRHHMT6Y7ZPFCQCSKLIFJL3AVIQNC5TSVWKQOR`, `decimals = 14`, timestamp `1797347400`) succeeded. Note: the public Testnet Pulse deployment exposes Stellar-asset feeds only; the CLP/TRY/IDR fiat symbols used in the 2-minute demo are served by the deterministic stub adapter unless a Testnet fiat feed contract is configured in `[reflector] contract_id`.
+Live Reflector Oracle Testnet read-only queries (Soroban RPC simulation, `decimals = 14`) succeeded: the Stellar DEX feed `CAVLP5DH2GJPZMVO7IJY4CVOD5MWEFTJFVPD2YY2FQXOQHRGHK4D6HLP` returned prices for Stellar asset contract addresses (e.g. `CAWH4XMRQL7AJZCXEJVRHHMT6Y7ZPFCQCSKLIFJL3AVIQNC5TSVWKQOR`), and the Fiat FX feed `CCSSOHTBL3LEWUCBBEB5NJFC2OKFRC74OWEIJIZLRJBGAAU4VMU5NV4W` returned `USD` base rates for `EUR`, `GBP`, `CHF`, `CAD`, `MXN`, `ARS`, `BRL`, `THB`, and `XAU` (`Other` symbols are encoded as Soroban Symbols per SEP-40). The CLP/TRY/IDR fiat symbols used in the sample Q4 demo are not published by the public Testnet fiat feed and use the deterministic stub adapter unless a compatible fiat feed contract is configured in `[reflector] contract_id`.
 
 The AI extraction adapter is provider-agnostic: set `[ai] provider=openai-compatible` with any OpenAI-format endpoint (`base_url`, `api_key`, `model`, and `api_style=chat` for `/chat/completions` or `responses` for `/responses`). OpenAI, OpenRouter, Groq, Together, Ollama, LM Studio, and vLLM all work through the same adapter; legacy `provider=openai` / `openai_api_key` / `openai_model` keys remain accepted.
 
