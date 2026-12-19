@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { ShieldCheck } from "lucide-react";
 import { ClaimCredentialError, parseClaimCredential } from "@payroll/zk-compliance/claim";
 import type { ClaimCredential } from "@payroll/zk-compliance/claim";
 import { computeNullifierHash } from "@payroll/zk-compliance/merkle";
@@ -13,6 +14,7 @@ import type { ClaimSubmitResponse } from "@/lib/claims/schema";
 import { getPasskeyAdapter } from "@/lib/claim/passkey-adapter";
 import type { PasskeyWallet } from "@/lib/claim/passkey-adapter";
 import { formatStroops } from "@/lib/fx/math";
+import { formatUsdFromStroops } from "@/lib/design-system/format";
 import { ui } from "@/lib/ui";
 
 type ClaimStage = "idle" | "proving" | "submitting" | "claimed" | "already_claimed" | "error";
@@ -295,6 +297,50 @@ export default function ClaimPortal({ token }: { token: string }) {
         </section>
       ) : null}
 
+      {credential && batch ? (
+        <section
+          className="mb-4 rounded-[15px] border border-emerald-glow/25 bg-[linear-gradient(135deg,rgba(57,230,162,0.1),rgba(255,255,255,0.02)_58%)] p-4 sm:p-5"
+          aria-label="Escrow trust banner"
+          data-testid="claim-trust-banner"
+        >
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div className="flex items-start gap-2.5">
+              <ShieldCheck size={19} className="mt-0.5 shrink-0 text-emerald-glow" aria-hidden="true" />
+              <div>
+                <h2 className="m-0 text-[17px] font-semibold tracking-[-0.03em] text-emerald-100">
+                  Escrow Verified · Funds Locked on Stellar
+                </h2>
+                <p className="m-0 mt-1 text-[12.5px] leading-relaxed text-emerald-200/85">
+                  Your payout is already deposited in a non-custodial Trustless Work Escrow contract on
+                  Stellar Testnet and verified against the committed batch Merkle root.
+                </p>
+              </div>
+            </div>
+            <a
+              href={batch.escrowExplorerUrl}
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-acid/30 bg-acid/[0.09] px-2.5 py-1.5 text-[11.5px] font-medium text-acid hover:bg-acid/[0.15]"
+            >
+              Verify escrow proof on Stellar Explorer ↗
+            </a>
+          </div>
+          <div className="mt-4 grid gap-2 border-t border-white/[0.08] pt-3.5 sm:grid-cols-2 lg:grid-cols-4">
+            {[
+              ["No browser extension", "No Freighter or wallet plugin needed"],
+              ["No seed phrase", "Face ID / Touch ID / Windows Hello"],
+              ["$0 gas fees", "Sponsored by OpenZeppelin Relayer"],
+              ["Unlinkable fresh Passkey Smart Wallet", "Created just for this private claim"],
+            ].map(([title, detail]) => (
+              <div key={title} className="rounded-[10px] border border-white/[0.08] bg-white/[0.025] px-3 py-2.5">
+                <div className="text-[12px] font-semibold text-ink">{title}</div>
+                <div className="mt-0.5 text-[10.5px] leading-relaxed text-muted">{detail}</div>
+              </div>
+            ))}
+          </div>
+        </section>
+      ) : null}
+
       {credential ? (
         <section className={ui.card} aria-labelledby="claim-summary-heading">
           <div className={ui.sectionHead}>
@@ -329,9 +375,13 @@ export default function ClaimPortal({ token }: { token: string }) {
                 Payout amount
               </span>
               <div className="mt-1.5 text-[clamp(28px,4vw,40px)] font-[620] leading-none tracking-[-0.05em] tabular-nums">
-                {amountUsdc} USDC
+                {credential ? formatUsdFromStroops(credential.amountUsdcStroops) : "$0.00"}{" "}
+                <span className="text-[17px] font-normal tracking-[-0.02em] text-muted">USDC</span>
               </div>
-              <div className={`${ui.muted} mt-2.5`}>
+              <div className="mt-2 font-mono text-[11.5px] text-muted" data-testid="claim-exact-amount">
+                {amountUsdc} USDC · {credential.amountUsdcStroops} stroops
+              </div>
+              <div className={`${ui.muted} mt-1.5`}>
                 Exact on-chain amount bound into the Groth16 proof public inputs.
               </div>
             </div>
