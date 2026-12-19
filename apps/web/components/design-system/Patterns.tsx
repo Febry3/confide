@@ -85,7 +85,7 @@ export function DashboardPattern({ pushToast }: { pushToast: PushToast }) {
             <span className="h-2.5 w-2.5 rounded-full bg-ds-line-strong" />
             <span className="h-2.5 w-2.5 rounded-full bg-ds-line-strong" />
           </div>
-          <div className="mx-auto hidden items-center gap-1.5 rounded-full border border-ds-line bg-ds-surface px-3 py-1 font-ds-mono text-[10px] text-ds-muted sm:flex">
+          <div className="mx-auto hidden items-center gap-1.5 rounded-full border border-ds-line bg-ds-surface px-3 py-1 text-[11px] text-ds-muted sm:flex">
             <Icon name="lock" size={11} />
             app.confide.xyz/employer
           </div>
@@ -118,7 +118,7 @@ export function DashboardPattern({ pushToast }: { pushToast: PushToast }) {
             <span className="mt-auto grid h-9 w-9 place-items-center rounded-[11px] text-ds-faint">
               <Icon name="settings" size={17} />
             </span>
-            <span className="grid h-7 w-7 place-items-center rounded-full bg-ds-ink text-[10px] font-semibold text-white">
+            <span className="grid h-7 w-7 place-items-center rounded-full bg-ds-ink text-[11px] font-semibold text-white">
               FC
             </span>
           </div>
@@ -162,7 +162,7 @@ export function DashboardPattern({ pushToast }: { pushToast: PushToast }) {
                     <Icon name={item.icon} size={15} className={active ? "text-ds-blue" : "text-ds-faint"} />
                     <span className="flex-1">{item.label}</span>
                     {item.count ? (
-                      <span className="font-ds-mono text-[10px] tabular-nums text-ds-faint">{item.count}</span>
+                      <span className="text-[11px] tabular-nums text-ds-faint">{item.count}</span>
                     ) : null}
                   </button>
                 );
@@ -337,7 +337,7 @@ export function DashboardPattern({ pushToast }: { pushToast: PushToast }) {
                               srLabel={`${item.label}: ${item.count}`}
                             />
                             <p className="m-0 min-w-0 flex-1 truncate text-[12px] font-medium text-ds-ink">{item.label}</p>
-                            <p className="m-0 shrink-0 text-[10.5px] text-ds-muted">{item.due}</p>
+                            <p className="m-0 shrink-0 text-[11px] text-ds-muted">{item.due}</p>
                           </div>
                         ))}
                       </div>
@@ -382,9 +382,9 @@ export function DashboardPattern({ pushToast }: { pushToast: PushToast }) {
                       <div className="flex flex-wrap gap-x-5 gap-y-1.5">
                         {previewCapacity.map((segment) => (
                           <span key={segment.label} className="flex items-baseline gap-1.5 text-[11.5px] text-ds-muted">
-                            <span className="font-ds-mono tabular-nums text-ds-ink">{segment.pct}%</span>
+                            <span className="font-medium tabular-nums text-ds-ink">{segment.pct}%</span>
                             {segment.label}
-                            <span className="font-ds-mono text-[10.5px] text-ds-faint">{segment.hours}h</span>
+                            <span className="text-[11px] text-ds-faint">{segment.hours}h</span>
                           </span>
                         ))}
                       </div>
@@ -410,7 +410,7 @@ export function DashboardPattern({ pushToast }: { pushToast: PushToast }) {
                               key={heading}
                               scope="col"
                               className={cn(
-                                "px-4 py-3 font-ds-mono text-[10px] font-medium uppercase tracking-[0.08em] text-ds-faint",
+                                "px-4 py-3 text-[11.5px] font-medium text-ds-muted",
                                 heading === "Amount" && "text-right",
                               )}
                             >
@@ -423,8 +423,8 @@ export function DashboardPattern({ pushToast }: { pushToast: PushToast }) {
                         {previewBatches.map((batch) => (
                           <tr key={batch.ref} className="border-b border-ds-line/70 last:border-b-0 hover:bg-ds-surface-soft">
                             <td className="px-4 py-3.5 text-[12.5px] font-medium text-ds-ink">{batch.name}</td>
-                            <td className="px-4 py-3.5 font-ds-mono text-[11px] text-ds-muted">{batch.ref}</td>
-                            <td className="px-4 py-3.5 text-right font-ds-mono text-[11.5px] tabular-nums text-ds-ink">{batch.amount}</td>
+                            <td className="px-4 py-3.5 text-[11.5px] tabular-nums text-ds-muted">{batch.ref}</td>
+                            <td className="px-4 py-3.5 text-right text-[11.5px] font-medium tabular-nums text-ds-ink">{batch.amount}</td>
                             <td className="px-4 py-3.5">
                               <Badge tone={batch.tone} dot>
                                 {batch.status}
@@ -447,9 +447,9 @@ export function DashboardPattern({ pushToast }: { pushToast: PushToast }) {
                       </span>
                       <div className="min-w-0 flex-1">
                         <p className="m-0 truncate text-[12.5px] font-medium text-ds-ink">{claim.name}</p>
-                        <p className="m-0 mt-0.5 truncate font-ds-mono text-[10.5px] text-ds-faint">{claim.invoice}</p>
+                        <p className="m-0 mt-0.5 truncate text-[11px] tabular-nums text-ds-faint">{claim.invoice}</p>
                       </div>
-                      <span className="font-ds-mono text-[11.5px] tabular-nums text-ds-ink">{claim.amount}</span>
+                      <span className="text-[11.5px] font-medium tabular-nums text-ds-ink">{claim.amount}</span>
                       <Badge tone={claim.tone} dot className="w-[112px] justify-center">
                         {claim.status}
                       </Badge>
@@ -481,7 +481,7 @@ export function DashboardPattern({ pushToast }: { pushToast: PushToast }) {
           },
         ].map((note) => (
           <div key={note.index} className="rounded-[18px] border border-ds-line bg-ds-surface p-4">
-            <span className="font-ds-mono text-[10.5px] tracking-[0.06em] text-ds-blue">{note.index}</span>
+            <span className="text-[11px] font-medium text-ds-blue">{note.index}</span>
             <h3 className="mb-0 mt-2 text-[13.5px] font-[560] tracking-[-0.015em] text-ds-ink">{note.title}</h3>
             <p className="mb-0 mt-1.5 text-[12.5px] leading-relaxed text-ds-muted">{note.copy}</p>
           </div>

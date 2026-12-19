@@ -96,7 +96,7 @@ function ControlsDemo({ pushToast }: { pushToast: PushToast }) {
                     invalid={!walletValid}
                     onChange={(event) => setWallet(event.target.value.toUpperCase())}
                     placeholder="G… or C… smart wallet"
-                    className="font-ds-mono text-[12px] tracking-[-0.01em]"
+                    className="text-[12px] tracking-[-0.01em]"
                     autoComplete="off"
                     spellCheck={false}
                   />
@@ -141,7 +141,7 @@ function ControlsDemo({ pushToast }: { pushToast: PushToast }) {
                     Local amount
                   </label>
                   <div className="relative">
-                    <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 font-ds-mono text-[11px] text-ds-faint">
+                    <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[11px] text-ds-faint">
                       {currency}
                     </span>
                     <Input
@@ -150,7 +150,7 @@ function ControlsDemo({ pushToast }: { pushToast: PushToast }) {
                       invalid={amountInvalid}
                       onChange={(event) => setAmount(event.target.value.replace(/[^\d.]/g, ""))}
                       inputMode="decimal"
-                      className="pl-[52px] text-right font-ds-mono text-[12.5px] tabular-nums"
+                      className="pl-[52px] text-right text-[12.5px] tabular-nums"
                     />
                   </div>
                   <p
@@ -212,8 +212,8 @@ function ControlsDemo({ pushToast }: { pushToast: PushToast }) {
                       ["rail", speed],
                     ].map(([key, value]) => (
                       <div key={key} className="flex items-baseline justify-between gap-3">
-                        <dt className="font-ds-mono text-[10.5px] text-ds-faint">{key}</dt>
-                        <dd className="m-0 truncate font-ds-mono text-[11px] text-ds-ink-soft">{value}</dd>
+                        <dt className="text-[11px] font-medium text-ds-faint">{key}</dt>
+                        <dd className="m-0 truncate text-[11px] tabular-nums text-ds-ink-soft">{value}</dd>
                       </div>
                     ))}
                   </dl>
@@ -310,7 +310,7 @@ function ControlsDemo({ pushToast }: { pushToast: PushToast }) {
                   <label htmlFor="ds-disabled" className="mb-1.5 block text-[12.5px] font-medium text-ds-ink">
                     Escrow contract ID
                   </label>
-                  <Input id="ds-disabled" value="CBFG…4KQ2" disabled readOnly className="font-ds-mono text-[11.5px]" />
+                  <Input id="ds-disabled" value="CBFG…4KQ2" disabled readOnly className="text-[11.5px]" />
                 </div>
                 <div>
                   <span className="mb-1.5 block text-[12.5px] font-medium text-ds-ink">Payout speed</span>
@@ -368,16 +368,16 @@ function BadgesSection() {
             </Badge>
           </div>
           <div className="mt-5 flex flex-wrap items-center gap-2">
-            <span className="rounded-full border border-ds-line bg-ds-surface px-2.5 py-1 font-ds-mono text-[10.5px] text-ds-muted">
+            <span className="rounded-full border border-ds-line bg-ds-surface px-2.5 py-1 text-[11px] text-ds-muted">
               12 rows
             </span>
-            <span className="rounded-full border border-ds-line bg-ds-surface px-2.5 py-1 font-ds-mono text-[10.5px] text-ds-muted">
+            <span className="rounded-full border border-ds-line bg-ds-surface px-2.5 py-1 text-[11px] text-ds-muted">
               3 warnings
             </span>
-            <span className="rounded-full border border-ds-line bg-ds-surface px-2.5 py-1 font-ds-mono text-[10.5px] text-ds-muted">
+            <span className="rounded-full border border-ds-line bg-ds-surface px-2.5 py-1 text-[11px] text-ds-muted">
               0 errors
             </span>
-            <span className="rounded-full bg-ds-ink px-2.5 py-1 font-ds-mono text-[10.5px] text-white">v0.1</span>
+            <span className="rounded-full bg-ds-ink px-2.5 py-1 text-[11px] text-white">v0.1</span>
           </div>
         </StoryCard>
 
@@ -386,7 +386,7 @@ function BadgesSection() {
             <div className="flex items-center justify-between gap-3 border-b border-ds-line/70 px-4 py-3">
               <div>
                 <p className="m-0 text-[13px] font-[560] text-ds-ink">Q4 Contractor Payroll</p>
-                <p className="m-0 mt-0.5 font-ds-mono text-[10.5px] text-ds-faint">#8f2a…c19e · 3 rows</p>
+                <p className="m-0 mt-0.5 text-[11px] text-ds-faint">#8f2a…c19e · 3 rows</p>
               </div>
               <Badge tone="orange" dot>
                 Funding
@@ -400,8 +400,8 @@ function BadgesSection() {
               ].map((row) => (
                 <div key={row.id} className="flex items-center justify-between gap-3 px-4 py-2.5">
                   <div className="min-w-0">
-                    <p className="m-0 font-ds-mono text-[11.5px] text-ds-ink-soft">{row.id}</p>
-                    <p className="m-0 mt-0.5 font-ds-mono text-[10.5px] text-ds-faint">{row.amount}</p>
+                    <p className="m-0 text-[11.5px] font-medium tabular-nums text-ds-ink-soft">{row.id}</p>
+                    <p className="m-0 mt-0.5 text-[11px] tabular-nums text-ds-faint">{row.amount}</p>
                   </div>
                   <Badge tone={row.tone}>{row.label}</Badge>
                 </div>
@@ -468,7 +468,7 @@ function SurfacesSection({ pushToast }: { pushToast: PushToast }) {
               <Badge tone="blue" dot>
                 Funding
               </Badge>
-              <span className="font-ds-mono text-[10.5px] text-ds-faint">Batch #8f2a…c19e</span>
+              <span className="text-[11px] text-ds-faint">Batch #8f2a…c19e</span>
             </div>
             <h4 className="mb-0 mt-4 text-[17px] font-[560] tracking-[-0.025em] text-ds-ink">
               Q4 Contractor Payroll
@@ -519,7 +519,7 @@ function SurfacesSection({ pushToast }: { pushToast: PushToast }) {
               ].map(([key, value]) => (
                 <div key={key}>
                   <SmallLabel>{key}</SmallLabel>
-                  <p className="m-0 mt-1 break-all font-ds-mono text-[11.5px] text-ds-ink-soft">{value}</p>
+                  <p className="m-0 mt-1 break-all text-[11.5px] text-ds-ink-soft">{value}</p>
                 </div>
               ))}
             </div>
@@ -551,7 +551,7 @@ function SurfacesSection({ pushToast }: { pushToast: PushToast }) {
                       key={heading}
                       scope="col"
                       className={cn(
-                        "px-5 py-3 font-ds-mono text-[10px] font-medium uppercase tracking-[0.08em] text-ds-faint sm:first:pl-6",
+                        "px-5 py-3 text-[11.5px] font-medium text-ds-muted sm:first:pl-6",
                         heading === "Amount" && "text-right",
                       )}
                     >
@@ -602,8 +602,8 @@ function SurfacesSection({ pushToast }: { pushToast: PushToast }) {
                     <td className="px-5 py-3.5 sm:first:pl-6">
                       <span className="text-[13px] font-medium text-ds-ink">{row.name}</span>
                     </td>
-                    <td className="px-5 py-3.5 font-ds-mono text-[11px] text-ds-muted">{row.ref}</td>
-                    <td className="px-5 py-3.5 text-right font-ds-mono text-[12px] tabular-nums text-ds-ink">
+                    <td className="px-5 py-3.5 text-[11.5px] tabular-nums text-ds-muted">{row.ref}</td>
+                    <td className="px-5 py-3.5 text-right text-[12px] font-medium tabular-nums text-ds-ink">
                       {row.amount}
                     </td>
                     <td className="px-5 py-3.5">
@@ -619,7 +619,7 @@ function SurfacesSection({ pushToast }: { pushToast: PushToast }) {
           </div>
           <div className="flex flex-wrap items-center justify-between gap-2 border-t border-ds-line px-5 py-3.5 text-[11.5px] text-ds-muted sm:px-6">
             <span>4 batches · updated 2 min ago</span>
-            <span className="font-ds-mono text-[11px] tabular-nums text-ds-ink">Total $48,250.00</span>
+            <span className="text-[11.5px] font-medium tabular-nums text-ds-ink">Total $48,250.00</span>
           </div>
         </StoryCard>
 
@@ -815,18 +815,18 @@ export function ComponentsGallery({ pushToast }: { pushToast: PushToast }) {
                 ].map(([key, value]) => (
                   <div key={key} className="flex items-center justify-between rounded-[10px] border border-ds-line bg-ds-surface px-2.5 py-1.5">
                     <span className="text-[11px] text-ds-muted">{key}</span>
-                    <span className="font-ds-mono text-[10.5px] text-ds-ink">{value}</span>
+                    <span className="text-[11px] font-medium tabular-nums text-ds-ink">{value}</span>
                   </div>
                 ))}
               </div>
             </div>
             <div className="mt-4 space-y-2 text-[12px] leading-relaxed">
               <p className="m-0 flex gap-2 text-ds-ink-soft">
-                <span className="font-ds-mono text-ds-green">Do</span>
+                <span className="text-[11.5px] font-medium text-ds-green">Do</span>
                 Keep one primary or accent action per card or section.
               </p>
               <p className="m-0 flex gap-2 text-ds-muted">
-                <span className="font-ds-mono text-ds-red">Don’t</span>
+                <span className="text-[11.5px] font-medium text-ds-red">Don’t</span>
                 Use icon-only buttons without an aria-label or tooltip.
               </p>
             </div>

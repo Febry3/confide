@@ -2,6 +2,10 @@ import { NextResponse } from "next/server";
 import { BatchErrorResponseSchema } from "@/lib/batches/schema";
 import { BatchDomainError, refreshPendingBatchFunding } from "@/lib/batches/lock-service";
 import { FxDomainError } from "@/lib/fx/service";
+import { batchOrgId } from "@/lib/batches/schema";
+import { getSessionPayloadFromRequest } from "@/lib/auth/session";
+import { recordAuditEvent, resolveRequestOrgContext } from "@/lib/auth/service";
+import { readStore } from "@/lib/store";
 
 export const runtime = "nodejs";
 
@@ -14,11 +18,50 @@ function errorResponse(status: number, code: string, message: string, details?: 
   );
 }
 
-async function handleRefresh(batchId: string): Promise<NextResponse> {
+async function handleRefresh(request: Request, batchId: string): Promise<NextResponse> {
+  const storeBefore = readStore();
+  const pendingBefore = storeBefore.pendingBatches[batchId];
+  const payload = getSessionPayloadFromRequest(request);
+  const orgContext = resolveRequestOrgContext(payload);
+  const actorEmail = orgContext.user?.email ?? "demo@confide.test";
   try {
     const result = await refreshPendingBatchFunding(batchId);
+    if (pendingBefore && result.status === "completed") {
+      const orgId = batchOrgId(pendingBefore);
+      recordAuditEvent({
+        orgId,
+        actorEmail,
+        type: "MPC_FUNDING_EXECUTED",
+        summary: `Fystack MPC funding transfer ${result.fystack.transferId} executed for batch ${batchId}`,
+        metadata: {
+          batchId,
+          transferId: result.fystack.transferId,
+          idempotencyKey: result.fystack.idempotencyKey,
+        },
+      });
+      recordAuditEvent({
+        orgId,
+        actorEmail,
+        type: "BATCH_LOCKED",
+        summary: `Locked batch ${batchId} (${result.totalUsdc} USDC) into Trustless Work escrow`,
+        metadata: {
+          batchId,
+          totalUsdcStroops: result.totalUsdcStroops,
+          fystackTransferId: result.fystack.transferId,
+        },
+      });
+    }
     return NextResponse.json(result, { status: result.status === "pending" ? 202 : 200 });
   } catch (error) {
+    if (pendingBefore) {
+      recordAuditEvent({
+        orgId: batchOrgId(pendingBefore),
+        actorEmail,
+        type: "MPC_FUNDING_FAILED",
+        summary: `Fystack MPC funding did not complete for batch ${batchId}`,
+        metadata: { batchId },
+      });
+    }
     if (error instanceof BatchDomainError) {
       return errorResponse(error.status, error.code, error.message, error.details);
     }
@@ -34,17 +77,17 @@ async function handleRefresh(batchId: string): Promise<NextResponse> {
 }
 
 export async function POST(
-  _request: Request,
+  request: Request,
   context: { params: Promise<{ batchId: string }> },
 ): Promise<NextResponse> {
   const { batchId } = await context.params;
-  return handleRefresh(batchId);
+  return handleRefresh(request, batchId);
 }
 
 export async function GET(
-  _request: Request,
+  request: Request,
   context: { params: Promise<{ batchId: string }> },
 ): Promise<NextResponse> {
   const { batchId } = await context.params;
-  return handleRefresh(batchId);
+  return handleRefresh(request, batchId);
 }

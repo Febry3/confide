@@ -5,6 +5,8 @@ import {
 } from "@/lib/batches/schema";
 import { BatchDomainError, lockBatch } from "@/lib/batches/lock-service";
 import { FxDomainError } from "@/lib/fx/service";
+import { getSessionPayloadFromRequest } from "@/lib/auth/session";
+import { recordAuditEvent, resolveRequestOrgContext } from "@/lib/auth/service";
 
 export const runtime = "nodejs";
 
@@ -34,7 +36,43 @@ export async function POST(request: Request) {
     );
   }
   try {
-    const result = await lockBatch(parsed.data);
+    const payload = getSessionPayloadFromRequest(request);
+    const orgContext = resolveRequestOrgContext(payload);
+    const result = await lockBatch(parsed.data, {
+      orgId: orgContext.org.id,
+      policyCapUsd: orgContext.org.defaultPolicyCapUsd,
+    });
+    const actorEmail = orgContext.user?.email ?? "demo@confide.test";
+    recordAuditEvent({
+      orgId: orgContext.org.id,
+      actorEmail,
+      type: "BATCH_LOCKED",
+      summary:
+        result.status === "pending"
+          ? `Batch ${result.batchId} created with Fystack MPC funding pending approval`
+          : `Locked batch ${result.batchId} (${result.totalUsdc} USDC) into Trustless Work escrow`,
+      metadata: {
+        batchId: result.batchId,
+        totalUsdcStroops: result.totalUsdcStroops,
+        status: result.status,
+        fystackTransferId: result.fystack.transferId,
+        fystackIdempotencyKey: result.fystack.idempotencyKey,
+        fystackStatus: result.fystack.status,
+      },
+    });
+    if (result.status === "completed" && result.fystack.status === "EXECUTED") {
+      recordAuditEvent({
+        orgId: orgContext.org.id,
+        actorEmail,
+        type: "MPC_FUNDING_EXECUTED",
+        summary: `Fystack MPC funding transfer ${result.fystack.transferId} executed for batch ${result.batchId}`,
+        metadata: {
+          batchId: result.batchId,
+          transferId: result.fystack.transferId,
+          idempotencyKey: result.fystack.idempotencyKey,
+        },
+      });
+    }
     return NextResponse.json(result, { status: result.status === "pending" ? 202 : 201 });
   } catch (error) {
     if (error instanceof BatchDomainError) {

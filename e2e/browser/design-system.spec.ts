@@ -9,6 +9,29 @@ test.describe("Design System Storybook", () => {
     await expect(page.getByRole("heading", { level: 1, name: /Quiet surfaces/ })).toBeVisible();
     await expect(page.getByRole("heading", { name: "Color", exact: true })).toBeVisible();
 
+    await page.evaluate(() => document.fonts.ready);
+    const typography = await page.evaluate(() => {
+      const root = document.querySelector(".ds");
+      const heading = document.querySelector("#overview-heading");
+      const code = document.querySelector("#color code");
+      const eyebrow = document.querySelector("#color p");
+      if (!root || !heading || !code || !eyebrow) return null;
+      return {
+        fontLoaded: document.fonts.check("16px Saans"),
+        rootFont: getComputedStyle(root).fontFamily,
+        headingFont: getComputedStyle(heading).fontFamily,
+        codeFont: getComputedStyle(code).fontFamily,
+        eyebrowTransform: getComputedStyle(eyebrow).textTransform,
+      };
+    });
+    expect(typography).not.toBeNull();
+    expect(typography?.fontLoaded).toBe(true);
+    expect(typography?.rootFont).toContain("Saans");
+    expect(typography?.headingFont).toContain("Saans");
+    expect(typography?.codeFont).toContain("Saans");
+    expect(typography?.codeFont.toLowerCase()).not.toContain("mono");
+    expect(typography?.eyebrowTransform).not.toBe("uppercase");
+
     const sidebarNav = page.getByRole("navigation", { name: "Sections" });
     const search = page.getByLabel("Filter sections");
     await search.fill("color");

@@ -5,6 +5,7 @@ Living style guide and component Storybook for **Compliant Confidential B2B Payr
 - **Storybook route:** `/design-system` (`/storybook` redirects to it)
 - **Source of truth (tokens):** `apps/web/app/globals.css` (`--color-ds-*`, `--font-ds-*`, `--shadow-ds-*`, `--ease-ds-out`, `--animate-ds-*`)
 - **Token metadata:** `apps/web/lib/design-system/tokens.ts`
+- **Typeface:** `apps/web/public/fonts/saans-variable.woff2` (Saans variable, loaded via `@font-face` in `globals.css`)
 - **Primitives:** `apps/web/components/design-system/primitives.tsx`
 - **Charts:** `apps/web/components/design-system/charts.tsx`
 - **Storybook sections:** `apps/web/components/design-system/*.tsx`
@@ -18,10 +19,11 @@ The design system is scoped under the `.ds` class and uses a `ds-` prefix so it 
 | [Symmetry](https://www.getsymmetry.com/) | Editorial calm, warm paper tones, confident display type, one vivid accent per section, product-first storytelling. | Scroll-choreographed storytelling that hides core UI behind long animation sequences. |
 | [beUI](https://beui.dev/) | Purposeful component motion: sliding indicators, tactile buttons, crisp state feedback. | Playful novelty widgets that do not clarify a financial workflow. |
 | Bento dashboards (Tessera, Fintrack, Semantic cache) | Large quiet metrics, one idea per card, dot-matrix texture, icon-led navigation, hairline borders. | Decorative charts without units, legends or accessible equivalents. |
+| [Mobbin](https://mobbin.com/mcp) | The single **Saans** variable typeface and its calm, sentence-case labels — no monospace, no forced uppercase. | Multiple competing font families and code-style metadata. |
 
 ## Principles
 
-1. **Calm canvas, one accent** — warm stone canvas, white surfaces, ink typography. Blue means action/focus or the primary data path; orange highlights attention; green, amber, red and violet carry semantics.
+1. **Calm canvas, one accent** — warm stone canvas, white surfaces, Saans typography, sentence-case labels. Blue means action/focus or the primary data path; orange highlights attention; green, amber, red and violet carry semantics.
 2. **Bento over boxes** — one question per card. Large tabular numbers always pair with a label, unit or comparison.
 3. **Texture with meaning** — dot matrices, rings and segmented bars show real flow, progress or composition and expose accessible labels.
 4. **Motion explains state** — 120–320ms transitions, 2px hover lift, sliding tab indicators, reduced-motion safe.
@@ -56,9 +58,10 @@ Tailwind v4 exposes these as `bg-ds-surface`, `text-ds-ink`, `border-ds-line`, e
 
 ### Typography
 
-- Interface: `--font-ds-sans` — Geist, Inter, system UI.
-- Data/proofs: `--font-ds-mono` — Geist Mono, JetBrains Mono, monospace, `tabular-nums`.
-- Roles: Display 56/60, H1 40/44, H2 28/32, H3 20/26, Body 15/24, Small 13/20, Label 11/16 uppercase, Mono 12/18.
+- **One typeface:** `--font-ds-sans` — **Saans** variable (weights 100–900), self-hosted at `apps/web/public/fonts/saans-variable.woff2` and sourced from [Mobbin](https://mobbin.com/mcp). Fallback: system sans.
+- **No monospace:** amounts, invoice IDs, hashes, code snippets, table headers and badges all stay in Saans. Use `font-variant-numeric: tabular-nums` when numbers align in columns.
+- **No forced uppercase:** no `text-transform: uppercase` or all-caps labels. Section eyebrows, sidebar groups, table headers and badges use sentence case.
+- Roles: Display 56/60, H1 40/44, H2 28/32, H3 20/26, Body 15/24, Small 13/20, Label 12/16 sentence case, Data & numeric 13/18 tabular-nums.
 
 ### Spacing & radius
 

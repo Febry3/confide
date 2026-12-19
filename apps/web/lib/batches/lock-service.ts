@@ -22,10 +22,12 @@ import { ensureTreasuryWallet } from "../fystack/service";
 import { isFailedTransferStatus, isTerminalTransferStatus } from "../fystack/schema";
 import type { FystackTransferRecord } from "../fystack/schema";
 import { readStore, updateStore } from "../store";
+import { PRIMARY_DEMO_ORG_ID } from "../auth/constants";
 import {
   BatchLockPendingResponseSchema,
   BatchLockResponseSchema,
   PendingBatchSchema,
+  batchOrgId,
 } from "./schema";
 import type {
   BatchLockPendingResponse,
@@ -142,6 +144,7 @@ async function finalizePendingBatch(
 
   const storedBatch: StoredBatch = {
     batchId: pending.batchId,
+    orgId: batchOrgId(pending),
     createdAt: pending.createdAt,
     merkleRootDecimal: pending.merkleRootDecimal,
     merkleRootHex: pending.merkleRootHex,
@@ -251,16 +254,19 @@ export async function lockBatch(
     sorobanAdapter?: ReturnType<typeof getSorobanVerifierAdapter>;
     reflectorAdapter?: ReturnType<typeof getReflectorAdapter>;
     treasuryAdapter?: ReturnType<typeof getFystackTreasuryAdapter>;
+    orgId?: string;
+    policyCapUsd?: number;
   } = {},
 ): Promise<BatchLockResult> {
   const config = getConfig();
+  const orgId = dependencies.orgId ?? PRIMARY_DEMO_ORG_ID;
   const escrowAdapter = dependencies.escrowAdapter ?? getEscrowAdapter();
   const sorobanAdapter = dependencies.sorobanAdapter ?? getSorobanVerifierAdapter();
   const reflectorAdapter = dependencies.reflectorAdapter ?? getReflectorAdapter();
   const treasuryAdapter = dependencies.treasuryAdapter ?? getFystackTreasuryAdapter();
 
   const audited = validateAuditItems(request.items, {
-    policyCapUsd: config.ai.policyCapUsd,
+    policyCapUsd: dependencies.policyCapUsd ?? config.ai.policyCapUsd,
   });
   const counts = countAnomalies(audited);
   if (counts.hasBlockingErrors) {
@@ -400,6 +406,7 @@ export async function lockBatch(
   const createdAt = new Date().toISOString();
   const pending = PendingBatchSchema.parse({
     batchId,
+    orgId,
     createdAt,
     merkleRootDecimal: tree.root.toString(),
     merkleRootHex,

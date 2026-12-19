@@ -73,7 +73,7 @@ function HeroPreview() {
               <BrandMark size={28} />
               <div>
                 <p className="m-0 text-[12.5px] font-[560] text-ds-ink">Design system</p>
-                <p className="m-0 mt-0.5 font-ds-mono text-[10px] text-ds-faint">runtime / foundation</p>
+                <p className="m-0 mt-0.5 text-[11px] text-ds-faint">runtime / foundation</p>
               </div>
             </div>
             <Badge tone="green" dot>
@@ -98,7 +98,7 @@ function HeroPreview() {
           </div>
           <div className="mt-4 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-t border-ds-line/70 pt-3.5 text-[11.5px] text-ds-muted">
             <span>{colorTokenCount} color tokens</span>
-            <span className="font-ds-mono text-ds-ink">8 type roles</span>
+            <span className="text-ds-ink">8 type roles</span>
             <span>5 motion tokens</span>
           </div>
         </div>
@@ -110,7 +110,7 @@ function HeroPreview() {
           >
             <div className="flex items-center justify-between gap-2">
               <SmallLabel>Palette</SmallLabel>
-              <span className="font-ds-mono text-[10px] text-ds-faint">tokens.css</span>
+              <span className="text-[11px] text-ds-faint">tokens.css</span>
             </div>
             <div className="mt-3 flex gap-1.5" aria-hidden="true">
               {[
@@ -276,7 +276,7 @@ export default function Storybook() {
           <BrandMark size={34} />
           <div className="min-w-0">
             <p className="m-0 text-[15px] font-[560] leading-tight tracking-[-0.025em] text-ds-ink">confide</p>
-            <p className="m-0 mt-0.5 font-ds-mono text-[9.5px] uppercase tracking-[0.09em] text-ds-faint">
+            <p className="m-0 mt-0.5 text-[11px] text-ds-faint">
               Design system
             </p>
           </div>
@@ -307,7 +307,7 @@ export default function Storybook() {
               autoComplete="off"
               className="h-9 w-full rounded-[10px] border border-ds-line bg-ds-surface pl-8 pr-12 text-[12.5px] text-ds-ink placeholder:text-ds-faint transition-[border-color,box-shadow] focus:border-ds-blue focus:outline-none focus:ring-4 focus:ring-ds-blue/15"
             />
-            <kbd className="pointer-events-none absolute right-2 top-1/2 hidden -translate-y-1/2 rounded-[6px] border border-ds-line bg-ds-surface-soft px-1.5 py-0.5 font-ds-mono text-[9.5px] text-ds-faint sm:block">
+            <kbd className="pointer-events-none absolute right-2 top-1/2 hidden -translate-y-1/2 rounded-[6px] border border-ds-line bg-ds-surface-soft px-1.5 py-0.5 text-[11px] text-ds-faint sm:block">
               ⌘K
             </kbd>
           </div>
@@ -321,7 +321,7 @@ export default function Storybook() {
           ) : (
             filteredGroups.map((group) => (
               <div key={group.title}>
-                <p className="mb-1 mt-4 px-2.5 font-ds-mono text-[9.5px] font-medium uppercase tracking-[0.1em] text-ds-faint">
+                <p className="mb-1 mt-4 px-2.5 text-[11px] font-medium text-ds-muted">
                   {group.title}
                 </p>
                 <div className="space-y-0.5">
@@ -345,7 +345,7 @@ export default function Storybook() {
                       >
                         <span
                           className={cn(
-                            "w-5 shrink-0 font-ds-mono text-[10px] tabular-nums",
+                            "w-5 shrink-0 text-[11px] tabular-nums",
                             active ? "text-ds-blue" : "text-ds-faint",
                           )}
                         >
@@ -371,7 +371,7 @@ export default function Storybook() {
         <div className="border-t border-ds-line p-4">
           <div className="flex items-center justify-between gap-2 text-[11.5px] text-ds-muted">
             <span>v0.1 · Foundation</span>
-            <span className="font-ds-mono text-[10px] text-ds-faint">Stellar Testnet</span>
+            <span className="text-[11px] text-ds-faint">Stellar Testnet</span>
           </div>
           <div className="mt-3 flex items-center gap-2">
             <Link
@@ -404,7 +404,7 @@ export default function Storybook() {
             <Icon name="menu" size={16} />
           </button>
           <nav aria-label="Breadcrumb" className="flex min-w-0 items-center gap-2 text-[12.5px] text-ds-muted">
-            <span className="hidden font-ds-mono text-[10.5px] uppercase tracking-[0.07em] text-ds-faint sm:inline">
+            <span className="hidden text-xs font-medium text-ds-faint sm:inline">
               Confide
             </span>
             <Icon name="chevron-right" size={12} className="hidden text-ds-faint sm:block" />
@@ -413,7 +413,7 @@ export default function Storybook() {
             <span className="truncate font-medium text-ds-ink">{activeLabel}</span>
           </nav>
           <div className="ml-auto flex items-center gap-2.5">
-            <span className="hidden items-center gap-1.5 rounded-full border border-ds-line bg-ds-surface px-2.5 py-1 font-ds-mono text-[10px] uppercase tracking-[0.05em] text-ds-muted xl:inline-flex">
+            <span className="hidden items-center gap-1.5 rounded-full border border-ds-line bg-ds-surface px-2.5 py-1 text-[11px] text-ds-muted xl:inline-flex">
               <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-ds-green" />
               Light · v0.1
             </span>
@@ -442,7 +442,7 @@ export default function Storybook() {
                 </div>
                 <h1
                   id="overview-heading"
-                  className="mb-0 mt-5 text-[clamp(40px,5.4vw,64px)] font-[560] leading-[0.99] tracking-[-0.055em] text-ds-ink"
+                  className="mb-0 mt-5 text-[clamp(38px,5vw,58px)] font-[560] leading-[1.0] tracking-[-0.05em] text-ds-ink"
                 >
                   Quiet surfaces.
                   <br />
@@ -482,7 +482,7 @@ export default function Storybook() {
                       <dd className="m-0 text-[24px] font-[560] leading-none tracking-[-0.04em] tabular-nums text-ds-ink">
                         {value}
                       </dd>
-                      <dt className="mt-1.5 font-ds-mono text-[10px] uppercase tracking-[0.07em] text-ds-faint">
+                      <dt className="mt-1.5 text-[11px] font-medium text-ds-faint">
                         {label}
                       </dt>
                     </div>
@@ -535,7 +535,7 @@ export default function Storybook() {
                     >
                       <Icon name={principle.icon} size={17} />
                     </span>
-                    <span className="font-ds-mono text-[10.5px] tracking-[0.08em] text-ds-faint">
+                    <span className="text-[11px] text-ds-faint">
                       {principle.index}
                     </span>
                   </div>
@@ -545,11 +545,11 @@ export default function Storybook() {
                   <p className="mb-0 mt-2 text-[13px] leading-relaxed text-ds-muted">{principle.body}</p>
                   <div className="mt-5 space-y-2 border-t border-ds-line/70 pt-4 text-[12px] leading-relaxed">
                     <p className="m-0 flex items-start gap-2 text-ds-ink-soft">
-                      <span className="mt-0.5 font-ds-mono text-[10px] uppercase tracking-[0.06em] text-ds-green">Do</span>
+                      <span className="mt-0.5 text-[11px] font-medium text-ds-green">Do</span>
                       <span>{principle.do}</span>
                     </p>
                     <p className="m-0 flex items-start gap-2 text-ds-muted">
-                      <span className="mt-0.5 font-ds-mono text-[10px] uppercase tracking-[0.06em] text-ds-red">
+                      <span className="mt-0.5 text-[11px] font-medium text-ds-red">
                         Avoid
                       </span>
                       <span>{principle.avoid}</span>
@@ -591,20 +591,20 @@ export default function Storybook() {
                         {reference.name}
                         <Icon name="arrow-up-right" size={16} />
                       </a>
-                      <p className="m-0 mt-1 font-ds-mono text-[10.5px] text-ds-faint">{reference.tag}</p>
+                      <p className="m-0 mt-1 text-[11px] text-ds-faint">{reference.tag}</p>
                     </div>
                     <Badge>Reference</Badge>
                   </div>
                   <div className="mt-5 space-y-4 border-t border-ds-line/70 pt-4">
                     <div>
-                      <div className="flex items-center gap-1.5 text-[11px] font-medium uppercase tracking-[0.06em] text-ds-green">
+                      <div className="flex items-center gap-1.5 text-[11px] font-medium text-ds-green">
                         <Icon name="check-circle" size={13} />
                         Borrow
                       </div>
                       <p className="mb-0 mt-1.5 text-[12.5px] leading-relaxed text-ds-muted">{reference.borrow}</p>
                     </div>
                     <div>
-                      <div className="flex items-center gap-1.5 text-[11px] font-medium uppercase tracking-[0.06em] text-ds-red">
+                      <div className="flex items-center gap-1.5 text-[11px] font-medium text-ds-red">
                         <Icon name="x" size={13} />
                         Leave behind
                       </div>
@@ -642,7 +642,7 @@ export default function Storybook() {
                         <Icon name="check-circle" size={16} />
                       </span>
                     ) : (
-                      <span className="mt-0.5 grid h-4 w-4 shrink-0 place-items-center font-ds-mono text-[10px] text-ds-faint">
+                      <span className="mt-0.5 grid h-4 w-4 shrink-0 place-items-center text-[11px] text-ds-faint">
                         {String(index + 1).padStart(2, "0")}
                       </span>
                     )}
@@ -660,7 +660,7 @@ export default function Storybook() {
                 <Link href="/" className={buttonClassName({ variant: "secondary", size: "sm" })}>
                   Back to landing page
                 </Link>
-                <code className="ml-auto hidden rounded-[9px] border border-ds-line bg-ds-surface-soft px-2.5 py-1.5 font-ds-mono text-[10.5px] text-ds-muted sm:inline">
+                <code className="ml-auto hidden rounded-[9px] border border-ds-line bg-ds-surface-soft px-2.5 py-1.5 text-[11px] text-ds-muted sm:inline">
                   docs/design-system.md
                 </code>
               </div>

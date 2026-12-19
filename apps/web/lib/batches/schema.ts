@@ -7,6 +7,7 @@ import {
   createEmptyFystackStoreState,
 } from "../fystack/schema";
 import { AuthStoreStateSchema } from "../auth/schema";
+import { PRIMARY_DEMO_ORG_ID } from "../auth/constants";
 
 export const BatchIdSchema = z.string().regex(/^[A-Za-z0-9_-]{3,64}$/);
 
@@ -23,6 +24,7 @@ export const StoredClaimSchema = z.object({
   amountUsdc: z.string(),
   claimToken: z.string(),
   claimLink: z.string().url(),
+  recipientEmail: z.string().email().optional(),
 });
 
 export const StoredEscrowSchema = z.object({
@@ -36,6 +38,7 @@ export const StoredEscrowSchema = z.object({
 
 export const StoredBatchSchema = z.object({
   batchId: z.string(),
+  orgId: z.string().optional(),
   createdAt: z.string(),
   merkleRootDecimal: z.string().regex(/^\d+$/),
   merkleRootHex: z.string().regex(/^[0-9a-f]{64}$/),
@@ -69,6 +72,7 @@ export const PendingBatchQuoteSchema = z.object({
 
 export const PendingBatchSchema = z.object({
   batchId: z.string(),
+  orgId: z.string().optional(),
   createdAt: z.string(),
   merkleRootDecimal: z.string().regex(/^\d+$/),
   merkleRootHex: z.string().regex(/^[0-9a-f]{64}$/),
@@ -168,8 +172,14 @@ export const BatchDetailResponseSchema = z.object({
   commitExplorerUrl: z.string().url(),
   escrowExplorerUrl: z.string().url(),
   claimCount: z.number().int().nonnegative(),
+  totalClaims: z.number().int().nonnegative().optional(),
+  claimedCount: z.number().int().nonnegative().optional(),
   fystack: FystackTransferRecordSchema.optional(),
 });
+
+export function batchOrgId(batch: { orgId?: string }): string {
+  return batch.orgId && batch.orgId.trim() !== "" ? batch.orgId : PRIMARY_DEMO_ORG_ID;
+}
 
 export const BatchErrorResponseSchema = z.object({
   error: z.object({

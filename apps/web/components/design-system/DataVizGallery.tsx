@@ -243,7 +243,7 @@ function RoutingFlow() {
               </button>
             );
           })}
-          <span className="ml-auto hidden font-ds-mono text-[10px] uppercase tracking-[0.06em] text-ds-faint md:inline">
+          <span className="ml-auto hidden text-[11px] text-ds-faint md:inline">
             Filter updates metrics
           </span>
         </div>
@@ -311,13 +311,13 @@ export function DataVizGallery() {
               </div>
               <div className="mt-5 flex flex-wrap gap-x-6 gap-y-2 border-t border-ds-line/70 pt-4 text-[11.5px] text-ds-muted">
                 <span>
-                  Batches <strong className="font-ds-mono font-medium text-ds-ink">12</strong>
+                  Batches <strong className="font-medium tabular-nums text-ds-ink">12</strong>
                 </span>
                 <span>
-                  Average <strong className="font-ds-mono font-medium text-ds-ink">$3,036</strong>
+                  Average <strong className="font-medium tabular-nums text-ds-ink">$3,036</strong>
                 </span>
                 <span>
-                  Peak <strong className="font-ds-mono font-medium text-ds-ink">$9,480</strong>
+                  Peak <strong className="font-medium tabular-nums text-ds-ink">$9,480</strong>
                 </span>
               </div>
             </Card>
@@ -345,7 +345,7 @@ export function DataVizGallery() {
                       <span
                         key={person}
                         className={cn(
-                          "grid h-6 w-6 place-items-center rounded-full border-2 border-ds-surface text-[10px] font-semibold",
+                          "grid h-6 w-6 place-items-center rounded-full border-2 border-ds-surface text-[11px] font-semibold",
                           index === 0 ? "bg-ds-green-soft text-ds-green" : "bg-ds-violet-soft text-ds-violet",
                         )}
                       >
@@ -358,7 +358,7 @@ export function DataVizGallery() {
             </div>
             <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-[11.5px] text-ds-muted">
               <span>17 items across three queues</span>
-              <span className="font-ds-mono text-[10.5px] text-ds-faint">Updated 2 min ago</span>
+              <span className="text-[11px] text-ds-faint">Updated 2 min ago</span>
             </div>
           </StoryCard>
         </div>
@@ -388,7 +388,7 @@ export function DataVizGallery() {
                 <div key={segment.label} className="border-l border-ds-line pl-3">
                   <div className="flex flex-wrap items-baseline gap-x-2">
                     <span className="text-[13.5px] font-[560] tabular-nums text-ds-ink">{segment.pct}%</span>
-                    <span className="font-ds-mono text-[11px] tabular-nums text-ds-muted">{segment.hours}h</span>
+                    <span className="text-[11px] tabular-nums text-ds-muted">{segment.hours}h</span>
                   </div>
                   <p className="m-0 mt-1 text-[11.5px] text-ds-muted">{segment.label}</p>
                 </div>

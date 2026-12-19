@@ -4,6 +4,7 @@ import {
   BatchErrorResponseSchema,
 } from "@/lib/batches/schema";
 import { readStore } from "@/lib/store";
+import { computeClaimProgress } from "@/lib/dashboard/service";
 
 export const runtime = "nodejs";
 
@@ -22,6 +23,7 @@ export async function GET(
       { status: 404 },
     );
   }
+  const progress = computeClaimProgress(batch, store);
   const detail = BatchDetailResponseSchema.parse({
     batchId: batch.batchId,
     createdAt: batch.createdAt,
@@ -34,6 +36,8 @@ export async function GET(
     commitExplorerUrl: batch.commitExplorerUrl,
     escrowExplorerUrl: batch.escrowExplorerUrl,
     claimCount: batch.claims.length,
+    totalClaims: progress.totalClaims,
+    claimedCount: progress.claimedCount,
     fystack: batch.fystackFunding,
   });
   return NextResponse.json(detail, { status: 200 });

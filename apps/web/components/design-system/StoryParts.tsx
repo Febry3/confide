@@ -35,7 +35,7 @@ export function SectionShell({
     >
       <div className="mb-7 grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,420px)] lg:items-end lg:gap-12">
         <div>
-          <p className="m-0 flex items-center gap-2.5 font-ds-mono text-[10.5px] uppercase tracking-[0.12em] text-ds-faint">
+          <p className="m-0 flex items-center gap-2.5 text-xs font-medium text-ds-muted">
             <span className="text-ds-blue">{index}</span>
             <span aria-hidden="true" className="h-px w-5 bg-ds-line-strong" />
             {eyebrow}
@@ -85,7 +85,7 @@ export function StoryCard({
         <div className="flex shrink-0 items-center gap-2">
           {headerRight}
           {meta ? (
-            <span className="rounded-full border border-ds-line bg-ds-surface-soft px-2.5 py-1 font-ds-mono text-[10px] uppercase tracking-[0.05em] text-ds-faint">
+            <span className="rounded-full border border-ds-line bg-ds-surface-soft px-2.5 py-1 text-[11px] font-medium text-ds-muted">
               {meta}
             </span>
           ) : null}
@@ -108,7 +108,7 @@ export function StoryCard({
 
 export function SmallLabel({ children }: { children: ReactNode }) {
   return (
-    <span className="font-ds-mono text-[10px] font-medium uppercase tracking-[0.09em] text-ds-faint">
+    <span className="text-[11.5px] font-medium text-ds-muted">
       {children}
     </span>
   );

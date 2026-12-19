@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { ChangeEvent } from "react";
+import Link from "next/link";
 import { AuditResponseSchema } from "@/lib/audit/schema";
 import type { AuditedPayoutItem, AuditResponse, ExtractedPayoutItem } from "@/lib/audit/schema";
 import { countAnomalies, validateAuditItems } from "@/lib/audit/validator";
@@ -528,6 +529,22 @@ export default function EmployerDashboard() {
         ? "Blocked"
         : "Draft";
 
+  const workflowSteps = [
+    { index: "01", label: "Intake & AI Audit" },
+    { index: "02", label: "Review & Resolve" },
+    { index: "03", label: "Reflector FX & Solvency" },
+    { index: "04", label: "MPC Funding & Lock" },
+  ] as const;
+  const currentWorkflowStep = lockedBatch || pendingBatch
+    ? 4
+    : fx
+      ? 4
+      : approved
+        ? 3
+        : rows.length > 0
+          ? 2
+          : 1;
+
   const barColors = [
     "bg-[linear-gradient(90deg,#7c7cf8,#a6a6ff)]",
     "bg-[linear-gradient(90deg,#ffd166,#ffe6a1)]",
@@ -557,6 +574,54 @@ export default function EmployerDashboard() {
           <span className={ui.chipAccent}>100% solvency gate</span>
         </div>
       </div>
+
+      <ol
+        className="mb-5 grid list-none grid-cols-1 gap-2 p-0 sm:grid-cols-4"
+        aria-label="Payroll workflow progress"
+        data-testid="payroll-stepper"
+      >
+        {workflowSteps.map((step, index) => {
+          const stepNumber = index + 1;
+          const state =
+            stepNumber < currentWorkflowStep || (lockedBatch && stepNumber === 4)
+              ? "complete"
+              : stepNumber === currentWorkflowStep
+                ? "current"
+                : "upcoming";
+          return (
+            <li
+              key={step.index}
+              data-state={state}
+              className={`flex items-center gap-2.5 rounded-[11px] border px-3 py-2.5 ${
+                state === "current"
+                  ? "border-acid/35 bg-acid/[0.08]"
+                  : state === "complete"
+                    ? "border-emerald-glow/25 bg-emerald-glow/[0.06]"
+                    : "border-white/[0.08] bg-white/[0.02]"
+              }`}
+            >
+              <span
+                className={`grid h-6 w-6 shrink-0 place-items-center rounded-[7px] font-mono text-[10px] ${
+                  state === "current"
+                    ? "bg-acid text-black"
+                    : state === "complete"
+                      ? "bg-emerald-glow/20 text-emerald-200"
+                      : "border border-white/12 text-dim"
+                }`}
+              >
+                {step.index}
+              </span>
+              <span
+                className={`text-[12px] font-medium ${
+                  state === "upcoming" ? "text-muted" : "text-ink"
+                }`}
+              >
+                {step.label}
+              </span>
+            </li>
+          );
+        })}
+      </ol>
 
       <section className="mb-5 grid grid-cols-1 gap-3 min-[1100px]:grid-cols-4" aria-label="Workflow summary">
         <div className={ui.metricCard}>
@@ -1163,6 +1228,11 @@ export default function EmployerDashboard() {
               </div>
             </div>
           </div>
+          <div className="mb-3 flex flex-wrap items-center gap-3">
+            <Link href={`/dashboard/batches/${pendingBatch.batchId}`} className={ui.explorerLink}>
+              Open Batch Detail →
+            </Link>
+          </div>
           <div className="flex flex-wrap items-center gap-3">
             <button
               className={ui.btnAccent}
@@ -1205,6 +1275,17 @@ export default function EmployerDashboard() {
             <span className={ui.badgeOk} role="status">
               Escrow funded &amp; root committed
             </span>
+          </div>
+          <div className="mb-3.5 flex flex-wrap items-center gap-3">
+            <Link href={`/dashboard/batches/${lockedBatch.batchId}`} className={ui.explorerLink}>
+              Open Batch Detail →
+            </Link>
+            <Link
+              href={`/dashboard/privacy?batchId=${encodeURIComponent(lockedBatch.batchId)}`}
+              className={ui.explorerLink}
+            >
+              Open Privacy Explorer →
+            </Link>
           </div>
           <div className="mb-3.5 mt-1 grid grid-cols-1 gap-2.5 md:grid-cols-2">
             <div className={ui.batchField}>

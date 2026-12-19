@@ -312,7 +312,7 @@ export default function WorkspaceShell({
       </aside>
 
       <div className="min-w-0 flex-1">
-        <header className="sticky top-0 z-40 flex h-14 items-center justify-between gap-3 border-b border-white/[0.08] bg-[#07080a]/85 px-4 backdrop-blur-xl sm:px-7">
+        <header className="flex h-14 items-center justify-between gap-3 border-b border-white/[0.08] bg-[#07080a]/85 px-4 backdrop-blur-xl sm:px-7">
           <div className="flex min-w-0 items-center gap-2 text-[12.5px] text-muted">
             <span className="font-medium text-ink">{orgName}</span>
             <span aria-hidden="true">/</span>

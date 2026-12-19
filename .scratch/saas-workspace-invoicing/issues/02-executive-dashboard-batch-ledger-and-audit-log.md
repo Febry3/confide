@@ -4,7 +4,7 @@
 
 **Blocked by:** `01: Signed-Cookie Auth, Multi-Organization Workspace & App Shell`
 
-**Status:** ready-for-agent
+**Status:** done
 
 **Labels:** enhancement, ready-for-agent
 
@@ -14,10 +14,10 @@ covering the problem, fix, evidence, verification command, and residual risks.
 
 ## Acceptance Criteria
 
-- [ ] Stored and pending batch schemas include backward-compatible optional `orgId` (defaulting cleanly for legacy records) and `POST /api/batches/lock` associates new batches with the caller's active organization and appends a Compliance Audit Log event.
-- [ ] Batch listing and dashboard summary APIs return organization-scoped batches enriched with live claim completion counts (`claimedCount / totalClaims`) derived from spent `nullifierHash` state, live Reflector Oracle FX quotes, Fystack MPC Treasury summary, audit log entries, and Guided Demo Checklist progress.
-- [ ] A Compliance Attestation download endpoint returns a validated Zero-PII JSON receipt per committed batch proving `kycEnforced: true`, `leakedSalaryBytes: 0`, `merkleRoot`, contract/transfer references, and spent nullifier count without exposing recipient names or individual salaries.
-- [ ] `/dashboard` renders 4 live KPI cards (bank-grade USDC headline + Stroops metadata), the auto-updating Guided Demo Checklist, live Reflector FX strip, custom SVG disbursement breakdown, Recent Confidential Batches table, and live Compliance Audit Log (plus a guided empty state when an organization has no batches yet).
-- [ ] `/dashboard/batches` and `/dashboard/batches/[batchId]` persist all locked and pending batches across page reloads, display live claim progress, Fystack transfer ID and `X-Idempotency-Key` (with status refresh for `PENDING_APPROVAL`), Stellar Explorer links, copyable Private Claim Links, and the Compliance Attestation JSON download button.
-- [ ] `/employer` renders inside the SaaS workspace shell with a 4-step progress stepper and post-lock navigation to Batch Detail while remaining directly accessible for automated tests and keeping 100% of existing `e2e/browser/*.spec.ts` selectors and assertions green.
-- [ ] Playwright API and browser tests cover batch persistence across reload, live claim count updates, compliance attestation download, audit log visibility, and `tsc --noEmit` + full existing E2E suite pass with zero regressions.
+- [x] Stored and pending batch schemas include backward-compatible optional `orgId` (defaulting cleanly for legacy records) and `POST /api/batches/lock` associates new batches with the caller's active organization and appends a Compliance Audit Log event.
+- [x] Batch listing and dashboard summary APIs return organization-scoped batches enriched with live claim completion counts (`claimedCount / totalClaims`) derived from spent `nullifierHash` state, live Reflector Oracle FX quotes, Fystack MPC Treasury summary, audit log entries, and Guided Demo Checklist progress.
+- [x] A Compliance Attestation download endpoint returns a validated Zero-PII JSON receipt per committed batch proving `kycEnforced: true`, `leakedSalaryBytes: 0`, `merkleRoot`, contract/transfer references, and spent nullifier count without exposing recipient names or individual salaries.
+- [x] `/dashboard` renders 4 live KPI cards (bank-grade USDC headline + Stroops metadata), the auto-updating Guided Demo Checklist, live Reflector FX strip, custom SVG disbursement breakdown, Recent Confidential Batches table, and live Compliance Audit Log (plus a guided empty state when an organization has no batches yet).
+- [x] `/dashboard/batches` and `/dashboard/batches/[batchId]` persist all locked and pending batches across page reloads, display live claim progress, Fystack transfer ID and `X-Idempotency-Key` (with status refresh for `PENDING_APPROVAL`), Stellar Explorer links, copyable Private Claim Links, and the Compliance Attestation JSON download button.
+- [x] `/employer` renders inside the SaaS workspace shell with a 4-step progress stepper and post-lock navigation to Batch Detail while remaining directly accessible for automated tests and keeping 100% of existing `e2e/browser/*.spec.ts` selectors and assertions green.
+- [x] Playwright API and browser tests cover batch persistence across reload, live claim count updates, compliance attestation download, audit log visibility, and `tsc --noEmit` + full existing E2E suite pass with zero regressions.

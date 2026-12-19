@@ -95,9 +95,9 @@ export function MotionSection({ pushToast }: { pushToast: PushToast }) {
                   className="grid gap-1.5 px-5 py-3.5 sm:grid-cols-[108px_86px_minmax(0,1fr)] sm:items-baseline sm:gap-3 sm:px-6"
                 >
                   <span className="text-[12.5px] font-[560] text-ds-ink">{token.name}</span>
-                  <span className="font-ds-mono text-[11px] tabular-nums text-ds-blue">{token.value}</span>
+                  <span className="text-[11.5px] font-medium tabular-nums text-ds-blue">{token.value}</span>
                   <span className="text-[11.5px] leading-snug text-ds-muted">
-                    <span className="font-ds-mono text-[10.5px] text-ds-faint">{token.easing}</span>
+                    <span className="text-[11px] text-ds-faint">{token.easing}</span>
                     <span className="mx-1.5 text-ds-line-strong">·</span>
                     {token.use}
                   </span>
@@ -249,7 +249,7 @@ export function MotionSection({ pushToast }: { pushToast: PushToast }) {
                 The same media query that protects vestibular comfort also keeps this Storybook deterministic for
                 visual regression tests.
               </p>
-              <pre className="mb-0 mt-4 overflow-x-auto rounded-[14px] border border-ds-line bg-ds-surface-soft p-4 font-ds-mono text-[11px] leading-[1.7] text-ds-ink-soft">
+              <pre className="mb-0 mt-4 overflow-x-auto rounded-[14px] border border-ds-line bg-ds-surface-soft p-4 text-xs leading-[1.7] text-ds-ink-soft">
                 <code>{`@media (prefers-reduced-motion: reduce) {
   .ds *, .ds *::before, .ds *::after {
     animation-duration: 0.01ms !important;
@@ -266,8 +266,8 @@ export function MotionSection({ pushToast }: { pushToast: PushToast }) {
                 ["Stagger", "Max three steps at 40ms so lists feel alive without delaying reading."],
                 ["Loops", "Only dotted flow paths may loop, and they stop under reduced motion."],
               ].map(([label, copy]) => (
-                <div key={label} className="grid grid-cols-[86px_minmax(0,1fr)] items-baseline gap-3">
-                  <span className="font-ds-mono text-[10.5px] uppercase tracking-[0.06em] text-ds-faint">{label}</span>
+                <div key={label} className="grid grid-cols-[100px_minmax(0,1fr)] items-baseline gap-3">
+                  <span className="text-[11.5px] font-medium text-ds-muted">{label}</span>
                   <span className="text-[12.5px] leading-relaxed text-ds-ink-soft">{copy}</span>
                 </div>
               ))}

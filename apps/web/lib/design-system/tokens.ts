@@ -106,15 +106,15 @@ export const typeScale: ReadonlyArray<TypeSpecimen> = [
   },
   {
     name: "Label",
-    meta: "11 / 16 · 0.08em · 560 · uppercase",
-    sample: "Stellar Testnet · Groth16 · BN254",
-    className: "text-[11px] font-[560] uppercase leading-4 tracking-[0.08em] text-ds-muted",
+    meta: "12 / 16 · 0 · 520 · sentence case",
+    sample: "Payment rail · Stellar Testnet · USDC",
+    className: "text-xs font-medium leading-4 text-ds-muted",
   },
   {
-    name: "Mono / numeric",
-    meta: "12 / 18 · 0 · tabular-nums",
-    sample: "$36,435.00 · 364_350_000_000n · 1ab67f11…a719",
-    className: "font-ds-mono text-xs leading-[1.5] tabular-nums text-ds-ink-soft",
+    name: "Data & numeric",
+    meta: "13 / 18 · 500 · tabular-nums",
+    sample: "$36,435.00 · 364,350,000,000 · 1ab67f11…a719",
+    className: "text-[13px] font-medium leading-[1.5] tabular-nums text-ds-ink-soft",
   },
 ];
 
