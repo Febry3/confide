@@ -64,6 +64,7 @@ export const PendingBatchLeafSchema = z.object({
   secret: z.string().regex(/^\d+$/),
   amountUsdcStroops: StroopsIntegerSchema,
 });
+export type PendingBatchLeaf = z.infer<typeof PendingBatchLeafSchema>;
 
 export const PendingBatchQuoteSchema = z.object({
   id: z.string(),
@@ -72,6 +73,7 @@ export const PendingBatchQuoteSchema = z.object({
   amountUsdcStroops: StroopsIntegerSchema,
   amountUsdc: z.string(),
 });
+export type PendingBatchQuote = z.infer<typeof PendingBatchQuoteSchema>;
 
 export const PendingBatchSchema = z.object({
   batchId: z.string(),

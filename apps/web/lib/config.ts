@@ -102,6 +102,49 @@ const ZkSchema = z.object({
   setupEntropy: z.string(),
 });
 
+const DatabaseDriverSchema = z.enum(["postgres", "pglite"]);
+export type DatabaseDriver = z.infer<typeof DatabaseDriverSchema>;
+
+const DatabaseSslSchema = z.enum(["disable", "require", "no-verify"]);
+export type DatabaseSslMode = z.infer<typeof DatabaseSslSchema>;
+
+const DatabaseBaseSchema = z.object({
+  driver: DatabaseDriverSchema.default("pglite"),
+  url: z.string().default(""),
+  pgliteDataDir: z.string().min(1).default(".data/pglite"),
+  ssl: DatabaseSslSchema.default("disable"),
+});
+
+const DatabaseSchema = DatabaseBaseSchema.superRefine((value, context) => {
+  if (value.driver !== "postgres") return;
+  const rawUrl = value.url.trim();
+  if (rawUrl === "") {
+    context.addIssue({
+      code: "custom",
+      path: ["url"],
+      message: "database.url is required when database.driver=postgres (set DATABASE_URL)",
+    });
+    return;
+  }
+  if (!/^postgres(?:ql)?:\/\//i.test(rawUrl)) {
+    context.addIssue({
+      code: "custom",
+      path: ["url"],
+      message: "database.url must be a postgres:// or postgresql:// connection string",
+    });
+    return;
+  }
+  try {
+    new URL(rawUrl);
+  } catch {
+    context.addIssue({
+      code: "custom",
+      path: ["url"],
+      message: "database.url must be a valid PostgreSQL connection URL",
+    });
+  }
+});
+
 function isSandboxFystackHost(hostname: string): boolean {
   const host = hostname.toLowerCase();
   if (host === "api.fystack.io" || host.includes("production") || host.includes(".prod")) {
@@ -181,6 +224,12 @@ export const ConfigSchema = z.object({
   }),
   zk: ZkSchema,
   fystack: FystackSchema,
+  database: DatabaseSchema.default({
+    driver: "pglite",
+    url: "",
+    pgliteDataDir: ".data/pglite",
+    ssl: "disable",
+  }),
 });
 
 export type AppConfig = z.infer<typeof ConfigSchema>;
@@ -248,10 +297,42 @@ export function buildConfig(): AppConfig {
     ini[section]?.[key] ?? fallback;
   const env = (name: string, fallback: string): string => process.env[name] ?? fallback;
 
+  const appDataDir = env("DATA_DIR", get("app", "data_dir", ".data"));
+  const databaseUrl = firstNonEmpty(
+    env("DATABASE_URL", ""),
+    get("database", "url", ""),
+  );
+  const configuredDriver = firstNonEmpty(
+    env("DATABASE_DRIVER", ""),
+    get("database", "driver", ""),
+  ).toLowerCase();
+  const databaseDriver = configuredDriver || (databaseUrl !== "" ? "postgres" : "pglite");
+  const configuredSsl = firstNonEmpty(
+    env("DATABASE_SSL", ""),
+    get("database", "ssl", ""),
+  ).toLowerCase();
+  const defaultSsl = (() => {
+    if (databaseDriver !== "postgres" || databaseUrl === "") return "disable";
+    try {
+      const hostname = new URL(databaseUrl).hostname.toLowerCase();
+      if (hostname === "localhost" || hostname === "127.0.0.1" || hostname === "::1") {
+        return "disable";
+      }
+      return "require";
+    } catch {
+      return "require";
+    }
+  })();
+  const pgliteDataDir = firstNonEmpty(
+    env("DATABASE_PGLITE_DATA_DIR", ""),
+    get("database", "pglite_data_dir", ""),
+    path.join(appDataDir, "pglite"),
+  );
+
   const raw = {
     app: {
       baseUrl: env("APP_BASE_URL", get("app", "base_url", "http://localhost:3100")),
-      dataDir: env("DATA_DIR", get("app", "data_dir", ".data")),
+      dataDir: appDataDir,
       sessionSecret: firstNonEmpty(
         env("APP_SESSION_SECRET", ""),
         get("app", "session_secret", ""),
@@ -405,6 +486,12 @@ export function buildConfig(): AppConfig {
       walletId: env("FYSTACK_WALLET_ID", get("fystack", "wallet_id", "")),
       usdcAssetId: env("FYSTACK_USDC_ASSET_ID", get("fystack", "usdc_asset_id", "")),
       xlmAssetId: env("FYSTACK_XLM_ASSET_ID", get("fystack", "xlm_asset_id", "")),
+    },
+    database: {
+      driver: databaseDriver,
+      url: databaseUrl,
+      pgliteDataDir,
+      ssl: configuredSsl || defaultSsl,
     },
   };
 

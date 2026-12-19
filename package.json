@@ -10,7 +10,9 @@
     "test": "pnpm -r --if-present test",
     "zk:build": "bash scripts/build-zk.sh",
     "test:e2e": "pnpm --filter @payroll/e2e test",
-    "fystack:smoke": "node scripts/fystack-sandbox-smoke.mjs"
+    "fystack:smoke": "node scripts/fystack-sandbox-smoke.mjs",
+    "db:generate": "pnpm --filter @payroll/web db:generate",
+    "db:migrate": "pnpm --filter @payroll/web db:migrate"
   },
   "devDependencies": {
     "@types/node": "^24.10.1",

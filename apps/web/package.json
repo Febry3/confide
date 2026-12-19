@@ -6,27 +6,35 @@
     "dev": "next dev --webpack -p 3100",
     "build": "next build --webpack",
     "start": "next start -p 3100",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "db:generate": "drizzle-kit generate",
+    "db:migrate": "tsx scripts/db-migrate.ts"
   },
   "dependencies": {
     "@ai-sdk/openai": "^4.0.134",
+    "@electric-sql/pglite": "^0.6.3",
     "@fystack/sdk": "0.2.0",
     "@payroll/zk-compliance": "workspace:*",
     "@stellar/stellar-sdk": "^16.3.0",
     "@trustless-work/escrow": "3.0.5",
     "ai": "^7.1.5",
+    "drizzle-orm": "^0.45.4",
     "lucide-react": "^1.94.0",
     "next": "^16.5.1",
     "passkey-kit": "^0.20.1",
+    "pg": "^8.23.1",
     "react": "^19.2.3",
     "react-dom": "^19.2.3",
     "zod": "^4.3.4"
   },
   "devDependencies": {
     "@tailwindcss/postcss": "^4.3.5",
+    "@types/pg": "^8.23.1",
     "@types/react": "^19.2.7",
     "@types/react-dom": "^19.2.3",
+    "drizzle-kit": "^0.31.11",
     "tailwindcss": "^4.3.5",
+    "tsx": "^4.23.16",
     "typescript": "^5.9.3"
   }
 }

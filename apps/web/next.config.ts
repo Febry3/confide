@@ -5,7 +5,13 @@ const nextConfig: NextConfig = {
     return [{ source: "/storybook", destination: "/design-system", permanent: false }];
   },
   transpilePackages: ["@payroll/zk-compliance"],
-  serverExternalPackages: ["snarkjs", "circomlibjs"],
+  serverExternalPackages: [
+    "snarkjs",
+    "circomlibjs",
+    "pg",
+    "drizzle-orm",
+    "@electric-sql/pglite",
+  ],
   webpack: (config) => {
     config.resolve.fallback = {
       ...(config.resolve.fallback ?? {}),
