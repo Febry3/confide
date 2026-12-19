@@ -211,14 +211,14 @@ pnpm fystack:smoke --json     # machine-readable Testnet evidence output
 
 ### 2. Trustless Work Devnet (Per-Batch Escrow)
 
-1. Create a free Devnet account at <https://devnet.trustlesswork.com/> and generate a Devnet API key.
+1. Open the Trustless Work Backoffice at <https://backoffice.trustlesswork.com/> (or <https://dapp.trustlesswork.com/>), connect a Stellar wallet, complete your profile/use case, then go to **Settings → API Keys**, select **Testnet**, and generate an API key. The key is shown only once.
 2. Set `[trustless_work]` in `env.ini`:
 
 ```ini
 [trustless_work]
 adapter_mode=live
-api_url=https://devnet.trustlesswork.com
-api_key=<your-devnet-api-key>
+api_url=https://api.dev.trustlesswork.com
+api_key=<your-testnet-api-key>
 escrow_factory=
 ```
 
@@ -226,7 +226,7 @@ escrow_factory=
 
 ### 3. OpenZeppelin Relayer Channels Testnet (Passkey Smart Wallets)
 
-1. Create a free Testnet account at <https://channels.openzeppelin.com/> (OpenZeppelin Relayer Channels), provision a Testnet relayer/channel, and copy its **base URL** and **API key**.
+1. Open <https://channels.openzeppelin.com/testnet/gen> to generate a free Stellar Testnet Channels API key (no login required). The Testnet service base URL is `https://channels.openzeppelin.com/testnet`.
 2. Upload the Passkey Kit smart-wallet WASM to Stellar Testnet and copy the returned hex WASM hash (or use the Testnet hash published for your Passkey Kit deployment):
 
 ```bash
