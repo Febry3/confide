@@ -1,9 +1,19 @@
-import { parseClaimCredential } from "@payroll/zk-compliance/claim";
-import { computeNullifierHash } from "@payroll/zk-compliance/merkle";
 import { getConfig } from "../config";
-import { readStore } from "../store";
+import { getDb } from "../db/client";
+import {
+  findSpentNullifiers,
+  getBatchById,
+  getBatchesByOrg,
+  getPendingBatchById,
+  getPendingBatchesByOrg,
+} from "../db/repositories/batches";
+import { countAuditEventsByTypes } from "../db/repositories/auth";
 import { batchOrgId } from "../batches/schema";
-import type { PendingBatch, StoredBatch, StoredClaim, StoreData } from "../batches/schema";
+import type { PendingBatch, StoredBatch, StoredClaim } from "../batches/schema";
+import {
+  claimNullifierHex,
+  getBatchClaimNullifiers,
+} from "../batches/nullifier";
 import { formatStroops } from "../fx/math";
 import { getReflectorAdapter } from "../fx/reflector-adapter";
 import type { ReflectorOracleAdapter } from "../fx/reflector-adapter";
@@ -47,7 +57,9 @@ export class DashboardDomainError extends Error {
 
 const FX_STRIP_CURRENCIES = ["CLP", "TRY", "IDR", "USD"] as const;
 
-export async function resolveOrganization(orgId: string | undefined): Promise<Organization> {
+export async function resolveOrganization(
+  orgId: string | undefined,
+): Promise<Organization> {
   if (orgId) {
     const match = await getOrganizationById(orgId);
     if (match) return match;
@@ -55,25 +67,14 @@ export async function resolveOrganization(orgId: string | undefined): Promise<Or
   return getDemoOrganization();
 }
 
-export function claimNullifierHex(claim: StoredClaim): string | null {
-  try {
-    const credential = parseClaimCredential(claim.claimToken);
-    const nullifier = computeNullifierHash(credential.secret, credential.batchIdField);
-    return nullifier.toString(16).padStart(64, "0");
-  } catch {
-    return null;
-  }
-}
+export { claimNullifierHex, getBatchClaimNullifiers };
 
-export function getBatchClaimNullifiers(batch: StoredBatch): string[] {
-  return batch.claims
-    .map((claim) => claimNullifierHex(claim))
-    .filter((value): value is string => typeof value === "string");
-}
-
-export function computeClaimProgress(batch: StoredBatch, store: StoreData): ClaimProgress {
+export function computeClaimProgress(
+  batch: StoredBatch,
+  spentNullifiers: ReadonlySet<string>,
+): ClaimProgress {
   const nullifiers = getBatchClaimNullifiers(batch);
-  const spent = nullifiers.filter((hash) => store.nullifiers[hash] === true);
+  const spent = nullifiers.filter((hash) => spentNullifiers.has(hash));
   const total = batch.claims.length;
   const percent = total > 0 ? Math.round((spent.length / total) * 1000) / 10 : 0;
   return ClaimProgressSchema.parse({
@@ -83,7 +84,10 @@ export function computeClaimProgress(batch: StoredBatch, store: StoreData): Clai
   });
 }
 
-function toBatchSummary(batch: StoredBatch, store: StoreData): BatchSummary {
+function toBatchSummary(
+  batch: StoredBatch,
+  spentNullifiers: ReadonlySet<string>,
+): BatchSummary {
   return BatchSummarySchema.parse({
     batchId: batch.batchId,
     orgId: batchOrgId(batch),
@@ -96,7 +100,7 @@ function toBatchSummary(batch: StoredBatch, store: StoreData): BatchSummary {
     verifierContractId: batch.verifierContractId,
     escrowExplorerUrl: batch.escrowExplorerUrl,
     commitExplorerUrl: batch.commitExplorerUrl,
-    progress: computeClaimProgress(batch, store),
+    progress: computeClaimProgress(batch, spentNullifiers),
     fystack: batch.fystackFunding ?? null,
   });
 }
@@ -123,14 +127,16 @@ function toPendingSummary(batch: PendingBatch): BatchSummary {
   });
 }
 
-export function listOrgBatches(orgId: string): BatchSummary[] {
-  const store = readStore();
-  const locked = Object.values(store.batches)
-    .filter((batch) => batchOrgId(batch) === orgId)
-    .map((batch) => toBatchSummary(batch, store));
-  const pending = Object.values(store.pendingBatches)
-    .filter((batch) => batchOrgId(batch) === orgId)
-    .map((batch) => toPendingSummary(batch));
+export async function listOrgBatches(orgId: string): Promise<BatchSummary[]> {
+  const db = await getDb();
+  const [lockedRows, pendingRows] = await Promise.all([
+    getBatchesByOrg(db, orgId),
+    getPendingBatchesByOrg(db, orgId),
+  ]);
+  const allNullifiers = lockedRows.flatMap((batch) => getBatchClaimNullifiers(batch));
+  const spent = await findSpentNullifiers(db, allNullifiers);
+  const locked = lockedRows.map((batch) => toBatchSummary(batch, spent));
+  const pending = pendingRows.map((batch) => toPendingSummary(batch));
   return [...locked, ...pending].sort((left, right) =>
     right.createdAt.localeCompare(left.createdAt),
   );
@@ -140,15 +146,19 @@ export async function getBatchListForOrg(orgId: string): Promise<BatchListRespon
   const organization = await resolveOrganization(orgId);
   return BatchListResponseSchema.parse({
     organization,
-    batches: listOrgBatches(organization.id),
+    batches: await listOrgBatches(organization.id),
   });
 }
 
-export async function getManagedBatchDetail(orgId: string, batchId: string): Promise<ManagedBatchDetail> {
-  const store = readStore();
-  const committed = store.batches[batchId];
+export async function getManagedBatchDetail(
+  orgId: string,
+  batchId: string,
+): Promise<ManagedBatchDetail> {
+  const db = await getDb();
+  const committed = await getBatchById(db, batchId);
   if (committed && batchOrgId(committed) === orgId) {
     const nullifiers = getBatchClaimNullifiers(committed);
+    const spent = await findSpentNullifiers(db, nullifiers);
     const claims = committed.claims.map((claim, index) => {
       const nullifier = nullifiers[index];
       return {
@@ -158,7 +168,7 @@ export async function getManagedBatchDetail(orgId: string, batchId: string): Pro
         amountUsdc: claim.amountUsdc,
         amountUsdcStroops: claim.amountUsdcStroops,
         claimLink: claim.claimLink,
-        claimed: Boolean(nullifier && store.nullifiers[nullifier] === true),
+        claimed: Boolean(nullifier && spent.has(nullifier)),
       };
     });
     return ManagedBatchDetailSchema.parse({
@@ -176,12 +186,12 @@ export async function getManagedBatchDetail(orgId: string, batchId: string): Pro
       escrowDeployTxHash: committed.escrowDeployTxHash,
       escrowFundTxHash: committed.escrowFundTxHash,
       commitTxHash: committed.commitTxHash,
-      progress: computeClaimProgress(committed, store),
+      progress: computeClaimProgress(committed, spent),
       claims,
       fystack: committed.fystackFunding ?? null,
     });
   }
-  const pending = store.pendingBatches[batchId];
+  const pending = await getPendingBatchById(db, batchId);
   if (pending && batchOrgId(pending) === orgId) {
     return ManagedBatchDetailSchema.parse({
       batchId: pending.batchId,
@@ -210,9 +220,12 @@ export async function getManagedBatchDetail(orgId: string, batchId: string): Pro
   throw new DashboardDomainError("BATCH_NOT_FOUND", `Batch ${batchId} was not found`, 404);
 }
 
-export async function getComplianceAttestation(orgId: string, batchId: string): Promise<ComplianceAttestation> {
-  const store = readStore();
-  const batch = store.batches[batchId];
+export async function getComplianceAttestation(
+  orgId: string,
+  batchId: string,
+): Promise<ComplianceAttestation> {
+  const db = await getDb();
+  const batch = await getBatchById(db, batchId);
   if (!batch || batchOrgId(batch) !== orgId) {
     throw new DashboardDomainError(
       "BATCH_NOT_FOUND",
@@ -221,9 +234,10 @@ export async function getComplianceAttestation(orgId: string, batchId: string): 
     );
   }
   const organization = await resolveOrganization(orgId);
-  const progress = computeClaimProgress(batch, store);
   const nullifiers = getBatchClaimNullifiers(batch);
-  const spentNullifiers = [...new Set(nullifiers.filter((hash) => store.nullifiers[hash] === true))];
+  const spentSet = await findSpentNullifiers(db, nullifiers);
+  const progress = computeClaimProgress(batch, spentSet);
+  const spentNullifiers = [...new Set(nullifiers.filter((hash) => spentSet.has(hash)))];
   const funding = batch.fystackFunding;
   if (!funding) {
     throw new DashboardDomainError(
@@ -268,7 +282,9 @@ async function loadTreasurySummary(): Promise<TreasuryWalletSummary | null> {
   }
 }
 
-async function loadFxStrip(adapter: ReflectorOracleAdapter = getReflectorAdapter()): Promise<FxStripItem[]> {
+async function loadFxStrip(
+  adapter: ReflectorOracleAdapter = getReflectorAdapter(),
+): Promise<FxStripItem[]> {
   const config = getConfig();
   const now = Math.floor(Date.now() / 1000);
   const items: FxStripItem[] = [];
@@ -325,9 +341,9 @@ export async function getDashboardSummary(
     reflectorAdapter?: ReflectorOracleAdapter;
   } = {},
 ): Promise<DashboardSummary> {
-  const store = readStore();
+  const db = await getDb();
   const organization = await resolveOrganization(orgId);
-  const batches = listOrgBatches(organization.id);
+  const batches = await listOrgBatches(organization.id);
   const locked = batches.filter((batch) => batch.status === "locked");
   const pending = batches.filter((batch) => batch.status === "pending");
 
@@ -342,8 +358,16 @@ export async function getDashboardSummary(
   const claimCompletionPercent =
     totalClaims > 0 ? Math.round((claimedCount / totalClaims) * 1000) / 10 : 0;
 
-  const auditEvents = store.auth.auditEvents.filter((event) => event.orgId === organization.id);
-  const hasAuditType = (type: string) => auditEvents.some((event) => event.type === type);
+  const [auditLog, auditTypes] = await Promise.all([
+    listAuditEvents(organization.id, 60),
+    countAuditEventsByTypes(db, organization.id, [
+      "INVOICE_CREATED",
+      "INVOICE_TEMPLATE_CREATED",
+      "EMAIL_DISPATCHED",
+      "PRIVACY_EXPLORER_VIEWED",
+    ]),
+  ]);
+  const hasAuditType = (type: string) => auditTypes.has(type);
   const checklist = [
     ChecklistItemSchema.parse({
       id: "invoice_created",
@@ -402,6 +426,6 @@ export async function getDashboardSummary(
     fxStrip,
     checklist,
     recentBatches: batches.slice(0, 6),
-    auditLog: await listAuditEvents(organization.id, 60),
+    auditLog,
   });
 }

@@ -41,23 +41,10 @@ const approvedItems = [
 const TOTAL_STROOPS = "36435000000";
 const DEFAULT_TREASURY_STROOPS = 500000000000n;
 const EXPECTED_AFTER_FUNDING = (DEFAULT_TREASURY_STROOPS - BigInt(TOTAL_STROOPS)).toString();
-const STORE_PATH = path.resolve(__dirname, "../.data/store.json");
 
 async function setStubState(request: APIRequestContext, data: Record<string, unknown>) {
   const response = await request.put("/api/treasury/stub-state", { data });
   expect(response.status()).toBe(200);
-}
-
-function readStoreFile(): {
-  batches: Record<string, Record<string, unknown>>;
-  pendingBatches: Record<string, unknown>;
-  fystack: { transfers: Record<string, Record<string, unknown>> };
-} {
-  return JSON.parse(fs.readFileSync(STORE_PATH, "utf8")) as {
-    batches: Record<string, Record<string, unknown>>;
-    pendingBatches: Record<string, unknown>;
-    fystack: { transfers: Record<string, Record<string, unknown>> };
-  };
 }
 
 function collectFiles(dir: string): string[] {
@@ -125,9 +112,9 @@ test.describe("Fystack MPC batch funding & approval lifecycle", () => {
 
     const treasuryRetry = await request.get("/api/treasury");
     expect((await treasuryRetry.json()).usdcBalanceStroops).toBe(EXPECTED_AFTER_FUNDING);
-    const store = readStoreFile();
-    const matchingTransfers = Object.values(store.fystack.transfers).filter(
-      (transfer) => transfer.idempotencyKey === expectedKey,
+    const ledger = await (await request.get("/api/dashboard/treasury")).json();
+    const matchingTransfers = ledger.transfers.filter(
+      (transfer: { idempotencyKey: string }) => transfer.idempotencyKey === expectedKey,
     );
     expect(matchingTransfers).toHaveLength(1);
 
@@ -146,14 +133,15 @@ test.describe("Fystack MPC batch funding & approval lifecycle", () => {
     expect(lock.status()).toBe(201);
     const body = await lock.json();
     const idempotencyKey = deriveFystackIdempotencyKey(batchId);
-    const store = readStoreFile();
-    const transferRecord = Object.values(store.fystack.transfers).find(
-      (transfer) => transfer.idempotencyKey === idempotencyKey,
-    );
+    const detailResponse = await request.get(`/api/batches/${batchId}`);
+    expect(detailResponse.status()).toBe(200);
+    const storedBatch = (await detailResponse.json()) as {
+      fystack?: Record<string, unknown>;
+    };
+    const transferRecord = body.fystack as Record<string, unknown>;
     expect(transferRecord).toBeDefined();
-    const storedBatch = store.batches[batchId];
-    expect(storedBatch).toBeDefined();
-    const storedFunding = storedBatch?.fystackFunding;
+    expect(transferRecord.idempotencyKey).toBe(idempotencyKey);
+    const storedFunding = storedBatch.fystack;
     expect(storedFunding).toBeDefined();
 
     const serializedFunding = JSON.stringify({
@@ -301,13 +289,14 @@ test.describe("Fystack MPC batch funding & approval lifecycle", () => {
       expect((await request.get(`/api/batches/${batchId}`)).status()).toBe(404);
       const wallet = await (await request.get("/api/treasury")).json();
       expect(wallet.usdcBalanceStroops).toBe(DEFAULT_TREASURY_STROOPS.toString());
-      const store = readStoreFile();
-      expect(store.batches[batchId]).toBeUndefined();
-      expect(store.pendingBatches[batchId]).toBeUndefined();
-      const failedTransfer = Object.values(store.fystack.transfers).find(
-        (transfer) => transfer.idempotencyKey === deriveFystackIdempotencyKey(batchId),
-      );
-      expect(failedTransfer?.status).toBe(scenario.expectedStatus);
+      const retry = await request.post("/api/batches/lock", {
+        data: { items: approvedItems, fundingTotalStroops: TOTAL_STROOPS, batchId },
+      });
+      expect(retry.status()).toBe(422);
+      const retryBody = await retry.json();
+      expect(retryBody.error.code).toBe(scenario.expectedCode);
+      expect(retryBody.error.details.join(" ")).toContain(`status: ${scenario.expectedStatus}`);
+      expect(retryBody.error.details.join(" ")).toContain("transferId: fys_stub_");
     }
   });
 

@@ -3,8 +3,15 @@ import {
   BatchDetailResponseSchema,
   BatchErrorResponseSchema,
 } from "@/lib/batches/schema";
-import { readStore } from "@/lib/store";
-import { computeClaimProgress } from "@/lib/dashboard/service";
+import { getDb } from "@/lib/db/client";
+import {
+  findSpentNullifiers,
+  getBatchById,
+} from "@/lib/db/repositories/batches";
+import {
+  computeClaimProgress,
+  getBatchClaimNullifiers,
+} from "@/lib/dashboard/service";
 
 export const runtime = "nodejs";
 
@@ -13,8 +20,8 @@ export async function GET(
   context: { params: Promise<{ batchId: string }> },
 ) {
   const { batchId } = await context.params;
-  const store = readStore();
-  const batch = store.batches[batchId];
+  const db = await getDb();
+  const batch = await getBatchById(db, batchId);
   if (!batch) {
     return NextResponse.json(
       BatchErrorResponseSchema.parse({
@@ -23,7 +30,9 @@ export async function GET(
       { status: 404 },
     );
   }
-  const progress = computeClaimProgress(batch, store);
+  const nullifiers = getBatchClaimNullifiers(batch);
+  const spent = await findSpentNullifiers(db, nullifiers);
+  const progress = computeClaimProgress(batch, spent);
   const detail = BatchDetailResponseSchema.parse({
     batchId: batch.batchId,
     createdAt: batch.createdAt,

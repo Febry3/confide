@@ -30,7 +30,7 @@ function handleError(error: unknown): NextResponse {
 
 export async function GET() {
   try {
-    return NextResponse.json(readStubTreasuryState(), { status: 200 });
+    return NextResponse.json(await readStubTreasuryState(), { status: 200 });
   } catch (error) {
     return handleError(error);
   }
@@ -53,7 +53,7 @@ export async function PUT(request: Request) {
     );
   }
   try {
-    return NextResponse.json(updateStubTreasuryState(parsed.data), { status: 200 });
+    return NextResponse.json(await updateStubTreasuryState(parsed.data), { status: 200 });
   } catch (error) {
     return handleError(error);
   }

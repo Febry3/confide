@@ -5,7 +5,8 @@ import { FxDomainError } from "@/lib/fx/service";
 import { batchOrgId } from "@/lib/batches/schema";
 import { getSessionPayloadFromRequest } from "@/lib/auth/session";
 import { recordAuditEvent, resolveRequestOrgContext } from "@/lib/auth/service";
-import { readStore } from "@/lib/store";
+import { getDb } from "@/lib/db/client";
+import { getPendingBatchById } from "@/lib/db/repositories/batches";
 
 export const runtime = "nodejs";
 
@@ -19,8 +20,8 @@ function errorResponse(status: number, code: string, message: string, details?: 
 }
 
 async function handleRefresh(request: Request, batchId: string): Promise<NextResponse> {
-  const storeBefore = readStore();
-  const pendingBefore = storeBefore.pendingBatches[batchId];
+  const db = await getDb();
+  const pendingBefore = await getPendingBatchById(db, batchId);
   const payload = getSessionPayloadFromRequest(request);
   const orgContext = await resolveRequestOrgContext(payload);
   const actorEmail = orgContext.user?.email ?? "demo@confide.test";

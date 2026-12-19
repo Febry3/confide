@@ -1,0 +1,1 @@
+ALTER TABLE "batch_claims" ADD COLUMN "position" integer DEFAULT 0 NOT NULL;

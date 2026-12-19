@@ -3,47 +3,10 @@ import { Account, Keypair, rpc } from "@stellar/stellar-sdk";
 import type { Transaction } from "@stellar/stellar-sdk";
 import { createLiveSorobanVerifierAdapter } from "../../apps/web/lib/adapters/soroban-verifier-adapter";
 import type { LiveSorobanRpcClient } from "../../apps/web/lib/adapters/soroban-verifier-adapter";
-import type { StoreData } from "../../apps/web/lib/batches/schema";
-import { createEmptyFystackStoreState } from "../../apps/web/lib/fystack/schema";
 
 const NETWORK_PASSPHRASE = "Test SDF Network ; September 2015";
 const CONTRACT_ID = "CDXJPJ2YHBQYMZ4XTMJOYVSCYQ47B6ZIJRM3C3WUG7U2C5CMDXB5DR6S";
 const BATCH_ID = "batch-live-signing-regression";
-
-function emptyStoreWithBatch(): StoreData {
-  return {
-    batches: {
-      [BATCH_ID]: {
-        batchId: BATCH_ID,
-        createdAt: "2026-12-19T00:00:00.000Z",
-        merkleRootDecimal: "1",
-        merkleRootHex: "0".repeat(64),
-        totalUsdcStroops: "10000000",
-        totalUsdc: "1.0000000",
-        escrowAdapter: "stub-trustless-work",
-        escrowContractId: "CAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD2KM",
-        escrowStatus: "funded",
-        escrowDeployTxHash: "1".repeat(64),
-        escrowFundTxHash: "2".repeat(64),
-        escrowExplorerUrl: "https://stellar.expert/explorer/testnet/tx/" + "2".repeat(64),
-        sorobanAdapter: "soroban-rpc-testnet",
-        verifierContractId: CONTRACT_ID,
-        commitTxHash: "3".repeat(64),
-        commitExplorerUrl: "https://stellar.expert/explorer/testnet/tx/" + "3".repeat(64),
-        claims: [],
-      },
-    },
-    nullifiers: {},
-    verifyCount: 0,
-    escrowReleases: [],
-    fystack: createEmptyFystackStoreState(),
-    pendingBatches: {},
-    auth: { users: [], organizations: [], auditEvents: [] },
-    invoiceTemplates: [],
-    invoices: [],
-    emails: [],
-  };
-}
 
 test.describe("Live Soroban verifier signing regression", () => {
   test("signs verify_claim with the configured Testnet fee-payer before sendTransaction", async () => {
@@ -78,8 +41,10 @@ test.describe("Live Soroban verifier signing regression", () => {
       },
       {
         rpcClient,
-        readStore: emptyStoreWithBatch,
-        updateStore: () => undefined,
+        loadBatch: async (batchId) =>
+          batchId === BATCH_ID
+            ? { merkleRootHex: "0".repeat(64), merkleRootDecimal: "1" }
+            : null,
       },
     );
 

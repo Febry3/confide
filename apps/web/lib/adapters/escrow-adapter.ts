@@ -2,7 +2,6 @@ import crypto from "node:crypto";
 import { Keypair, StrKey, TransactionBuilder } from "@stellar/stellar-sdk";
 import { z } from "zod";
 import { getConfig } from "../config";
-import { updateStore } from "../store";
 
 export type EscrowDeployInput = {
   batchId: string;
@@ -64,18 +63,9 @@ export const stubEscrowAdapter: EscrowAdapter = {
     };
   },
   async releaseClaim(input) {
+    void input;
     const txHash = randomTxHash();
     const explorerUrl = testnetExplorerTxUrl(txHash);
-    updateStore((store) => {
-      store.escrowReleases.push({
-        escrowContractId: input.escrowContractId,
-        recipientAddress: input.recipientAddress,
-        amountStroops: input.amountStroops,
-        claimRefHex: input.claimRefHex,
-        txHash,
-        explorerUrl,
-      });
-    });
     return { txHash, explorerUrl };
   },
 };
@@ -244,16 +234,6 @@ export function createLiveTrustlessWorkAdapter(options: {
         txHash = sent.txHash ?? sent.hash ?? txHash;
       }
       const explorerUrl = testnetExplorerTxUrl(txHash);
-      updateStore((store) => {
-        store.escrowReleases.push({
-          escrowContractId: input.escrowContractId,
-          recipientAddress: input.recipientAddress,
-          amountStroops: input.amountStroops,
-          claimRefHex: input.claimRefHex,
-          txHash,
-          explorerUrl,
-        });
-      });
       return { txHash, explorerUrl };
     },
   };

@@ -1,13 +1,14 @@
 import { getConfig } from "../config";
-import { readStore, updateStore } from "../store";
 import { getFystackTreasuryAdapter } from "../adapters/fystack-treasury-adapter";
 import type { FystackTreasuryAdapter } from "../adapters/fystack-treasury-adapter";
-import { TreasuryDomainError } from "./errors";
+import { getDb } from "../db/client";
 import {
-  StubStateResponseSchema,
-  StubStateUpdateSchema,
-  createEmptyFystackStoreState,
-} from "./schema";
+  anyWalletProvisioned,
+  applyStubTreasuryStateUpdate,
+  getStubTreasuryState,
+} from "../db/repositories/treasury";
+import { TreasuryDomainError } from "./errors";
+import { StubStateResponseSchema, StubStateUpdateSchema } from "./schema";
 import type { StubStateResponse, StubStateUpdate, TreasuryWalletSummary } from "./schema";
 
 export async function getTreasuryWallet(
@@ -46,48 +47,32 @@ function assertStubControlEnabled(): void {
   }
 }
 
-export function readStubTreasuryState(): StubStateResponse {
+export async function readStubTreasuryState(): Promise<StubStateResponse> {
   assertStubControlEnabled();
-  const store = readStore();
+  const db = await getDb();
+  const [walletProvisioned, stub] = await Promise.all([
+    anyWalletProvisioned(db),
+    getStubTreasuryState(db),
+  ]);
   return StubStateResponseSchema.parse({
     adapter: "stub-fystack-mpc-treasury",
     environment: "sandbox",
     network: "testnet",
-    walletProvisioned: Boolean(store.fystack.wallet),
-    stub: store.fystack.stub,
+    walletProvisioned,
+    stub,
   });
 }
 
-export function updateStubTreasuryState(input: unknown): StubStateResponse {
+export async function updateStubTreasuryState(input: unknown): Promise<StubStateResponse> {
   assertStubControlEnabled();
   const parsed: StubStateUpdate = StubStateUpdateSchema.parse(input);
-  const updated = updateStore((state) => {
-    if (parsed.reset) {
-      state.fystack = createEmptyFystackStoreState();
-      state.pendingBatches = {};
-    }
-    if (parsed.xlmBalanceStroops !== undefined) {
-      state.fystack.stub.xlmBalanceStroops = parsed.xlmBalanceStroops;
-    }
-    if (parsed.usdcBalanceStroops !== undefined) {
-      state.fystack.stub.usdcBalanceStroops = parsed.usdcBalanceStroops;
-    }
-    if (parsed.usdcTrustlineActive !== undefined) {
-      state.fystack.stub.usdcTrustlineActive = parsed.usdcTrustlineActive;
-    }
-    if (parsed.transferBehavior !== undefined) {
-      state.fystack.stub.transferBehavior = parsed.transferBehavior;
-    }
-    if (parsed.pendingPollsBeforeExecuted !== undefined) {
-      state.fystack.stub.pendingPollsBeforeExecuted = parsed.pendingPollsBeforeExecuted;
-    }
-  });
+  const updated = await applyStubTreasuryStateUpdate(parsed);
   return StubStateResponseSchema.parse({
     adapter: "stub-fystack-mpc-treasury",
     environment: "sandbox",
     network: "testnet",
-    walletProvisioned: Boolean(updated.fystack.wallet),
-    stub: updated.fystack.stub,
+    walletProvisioned: updated.walletProvisioned,
+    stub: updated.stub,
   });
 }
 

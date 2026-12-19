@@ -21,7 +21,14 @@ import { evaluateTreasuryCoverage } from "../fystack/solvency";
 import { ensureTreasuryWallet } from "../fystack/service";
 import { isFailedTransferStatus, isTerminalTransferStatus } from "../fystack/schema";
 import type { FystackTransferRecord } from "../fystack/schema";
-import { readStore, updateStore } from "../store";
+import { getDb } from "../db/client";
+import {
+  deletePendingBatchRow,
+  finalizePendingBatchToCommitted,
+  getBatchById,
+  getPendingBatchById,
+  insertPendingBatchRow,
+} from "../db/repositories/batches";
 import { PRIMARY_DEMO_ORG_ID } from "../auth/constants";
 import {
   BatchLockPendingResponseSchema,
@@ -164,10 +171,10 @@ async function finalizePendingBatch(
     claims: claimLinks,
     fystackFunding: pending.fystackFunding,
   };
-  updateStore((store) => {
-    store.batches[pending.batchId] = storedBatch;
-    delete store.pendingBatches[pending.batchId];
-  });
+  const finalized = await finalizePendingBatchToCommitted(pending, storedBatch);
+  if (!finalized.committed && finalized.existing) {
+    return batchLockResponseFromStored(finalized.existing);
+  }
 
   return BatchLockResponseSchema.parse({
     status: "completed",
@@ -320,11 +327,11 @@ export async function lockBatch(
     `batch-${new Date().toISOString().slice(0, 10).replace(/-/g, "")}-${crypto
       .randomBytes(4)
       .toString("hex")}`;
-  const storeBefore = readStore();
-  if (storeBefore.batches[batchId]) {
+  const db = await getDb();
+  if (await getBatchById(db, batchId)) {
     throw new BatchDomainError("BATCH_EXISTS", `Batch ${batchId} already exists`, 409);
   }
-  const existingPending = storeBefore.pendingBatches[batchId];
+  const existingPending = await getPendingBatchById(db, batchId);
   if (existingPending) {
     return pendingToResponse(existingPending);
   }
@@ -393,6 +400,7 @@ export async function lockBatch(
       amountStroops: fx.totalUsdcStroops,
       destinationAddress: escrow.escrowContractId,
       idempotencyKey,
+      organizationId: orgId,
     });
   } catch (error) {
     if (error instanceof TreasuryDomainError) {
@@ -436,9 +444,7 @@ export async function lockBatch(
   });
 
   if (!isTerminalTransferStatus(transfer.status)) {
-    updateStore((store) => {
-      store.pendingBatches[batchId] = pending;
-    });
+    await insertPendingBatchRow(db, pending);
     return pendingToResponse(pending);
   }
   return finalizePendingBatch(pending, { sorobanAdapter });
@@ -451,10 +457,10 @@ export async function refreshPendingBatchFunding(
     treasuryAdapter?: ReturnType<typeof getFystackTreasuryAdapter>;
   } = {},
 ): Promise<BatchLockResult> {
-  const store = readStore();
-  const pending = store.pendingBatches[batchId];
+  const db = await getDb();
+  const pending = await getPendingBatchById(db, batchId);
   if (!pending) {
-    const committed = store.batches[batchId];
+    const committed = await getBatchById(db, batchId);
     if (!committed) {
       throw new BatchDomainError("BATCH_NOT_FOUND", `Batch ${batchId} was not found`, 404);
     }
@@ -477,17 +483,10 @@ export async function refreshPendingBatchFunding(
   }
   const updatedPending = PendingBatchSchema.parse({ ...pending, fystackFunding: transfer });
   if (isFailedTransferStatus(transfer.status)) {
-    updateStore((state) => {
-      delete state.pendingBatches[batchId];
-    });
+    await deletePendingBatchRow(db, batchId);
     throwFundingFailed(transfer);
   }
   if (!isTerminalTransferStatus(transfer.status)) {
-    updateStore((state) => {
-      if (state.pendingBatches[batchId]) {
-        state.pendingBatches[batchId] = updatedPending;
-      }
-    });
     return pendingToResponse(updatedPending);
   }
   return finalizePendingBatch(updatedPending, { sorobanAdapter });

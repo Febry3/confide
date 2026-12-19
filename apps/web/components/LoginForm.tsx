@@ -2,7 +2,6 @@
 
 import { useMemo, useState } from "react";
 import type { FormEvent } from "react";
-import { useRouter } from "next/navigation";
 import Link from "next/link";
 import {
   ArrowRight,
@@ -32,7 +31,6 @@ function extractError(payload: unknown, fallback: string): string {
 }
 
 export default function LoginForm({ initialNext }: { initialNext?: string }) {
-  const router = useRouter();
   const nextPath = useMemo(() => safeNextPath(initialNext), [initialNext]);
   const [mode, setMode] = useState<Mode>("login");
   const [busy, setBusy] = useState(false);
@@ -53,8 +51,7 @@ export default function LoginForm({ initialNext }: { initialNext?: string }) {
       setError("Session response failed validation");
       return;
     }
-    router.push(nextPath);
-    router.refresh();
+    window.location.assign(nextPath);
   }
 
   async function handleDemo() {

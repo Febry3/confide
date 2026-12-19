@@ -3,7 +3,19 @@ import { Keypair } from "@stellar/stellar-sdk";
 import { z } from "zod";
 import { getConfig, FYSTACK_SANDBOX_API_URL } from "../config";
 import { parseDecimal, formatStroops } from "../fx/math";
-import { readStore, updateStore } from "../store";
+import { getDb } from "../db/client";
+import {
+  debitStubBalance,
+  findTransferById,
+  findTransferByIdempotencyKey,
+  findWalletRow,
+  getStubTreasuryState,
+  getTransferPollCount,
+  insertTransfer,
+  updateTransfer,
+  upsertTransferRecord,
+  upsertWallet,
+} from "../db/repositories/treasury";
 import { TreasuryDomainError } from "../fystack/errors";
 import {
   FystackTransferRecordSchema,
@@ -24,6 +36,7 @@ export type FystackFundingInput = {
   amountStroops: string;
   destinationAddress: string;
   idempotencyKey: string;
+  organizationId?: string;
 };
 
 export type FystackFundingStatusInput = {
@@ -89,8 +102,8 @@ function buildStubSummary(
 export const stubFystackTreasuryAdapter: FystackTreasuryAdapter = {
   name: "stub-fystack-mpc-treasury",
   async getTreasuryWallet() {
-    const store = readStore();
-    const wallet = store.fystack.wallet;
+    const db = await getDb();
+    const wallet = await findWalletRow(db, STUB_MPC_WALLET_ID);
     if (!wallet) {
       throw new TreasuryDomainError(
         "TREASURY_WALLET_NOT_CONFIGURED",
@@ -98,184 +111,182 @@ export const stubFystackTreasuryAdapter: FystackTreasuryAdapter = {
         404,
       );
     }
-    return buildStubSummary(wallet, store.fystack.stub);
+    const state = await getStubTreasuryState(db);
+    return buildStubSummary(wallet, state);
   },
   async provisionTreasuryWallet() {
-    const store = readStore();
-    if (store.fystack.wallet) {
-      return buildStubSummary(store.fystack.wallet, store.fystack.stub);
-    }
-    const created = {
-      walletId: STUB_MPC_WALLET_ID,
-      stellarAddress: STUB_MPC_STELLAR_ADDRESS,
-      provisionedAt: STUB_MPC_WALLET_CREATED_AT,
-    };
-    const updated = updateStore((state) => {
-      if (!state.fystack.wallet) state.fystack.wallet = created;
+    const db = await getDb();
+    return db.transaction(async (tx) => {
+      const existing = await findWalletRow(tx, STUB_MPC_WALLET_ID);
+      const state = await getStubTreasuryState(tx);
+      if (existing) {
+        return buildStubSummary(existing, state);
+      }
+      const created = await upsertWallet(tx, {
+        walletId: STUB_MPC_WALLET_ID,
+        organizationId: null,
+        workspaceId: "",
+        stellarAddress: STUB_MPC_STELLAR_ADDRESS,
+        xlmBalanceStroops: state.xlmBalanceStroops,
+        usdcBalanceStroops: state.usdcBalanceStroops,
+        usdcTrustlineActive: state.usdcTrustlineActive,
+        adapterMode: "stub-fystack-mpc-treasury",
+        stubConfig: state,
+        provisionedAt: new Date(STUB_MPC_WALLET_CREATED_AT),
+        updatedAt: new Date(),
+      });
+      return buildStubSummary(created, state);
     });
-    const wallet = updated.fystack.wallet ?? created;
-    return buildStubSummary(wallet, updated.fystack.stub);
   },
   async createFundingTransfer(input) {
     const amount = assertPositiveStroops(input.amountStroops);
-    const store = readStore();
-    const existing = Object.values(store.fystack.transfers).find(
-      (transfer) => transfer.idempotencyKey === input.idempotencyKey,
-    );
-    if (existing) {
-      return FystackTransferRecordSchema.parse(existing);
-    }
-    const wallet = store.fystack.wallet;
-    if (!wallet) {
-      throw new TreasuryDomainError(
-        "TREASURY_WALLET_NOT_CONFIGURED",
-        "No Fystack MPC Treasury wallet is provisioned yet.",
-        404,
-      );
-    }
-    const stub = store.fystack.stub;
-    if (!stub.usdcTrustlineActive) {
-      throw new TreasuryDomainError(
-        "TREASURY_TRUSTLINE_INACTIVE",
-        "Fystack MPC Treasury USDC trustline is not active.",
-        422,
-      );
-    }
-    const balance = BigInt(stub.usdcBalanceStroops);
-    if (balance < amount) {
-      const shortfall = (amount - balance).toString();
-      throw new TreasuryDomainError(
-        "TREASURY_INSUFFICIENT_BALANCE",
-        `Fystack MPC Treasury USDC balance is below the batch funding total (shortfall ${shortfall} stroops).`,
-        422,
-        [`shortfallStroops: ${shortfall}`],
-      );
-    }
-
-    const now = new Date().toISOString();
-    const transferId = `fys_stub_${crypto.randomBytes(8).toString("hex")}`;
-    let status: FystackTransferStatus;
-    let failureReason: string | null = null;
-    let txHash: string | null = null;
-    let pollsRemaining = 0;
-    switch (stub.transferBehavior) {
-      case "auto":
-        status = "EXECUTED";
-        txHash = randomTxHash();
-        break;
-      case "pending":
-        status = "PENDING_APPROVAL";
-        pollsRemaining = stub.pendingPollsBeforeExecuted;
-        break;
-      case "fail":
-        status = "FAILED";
-        failureReason = "Stub Fystack MPC policy rejected the withdrawal";
-        break;
-      case "cancel":
-        status = "CANCELLED";
-        failureReason = "Cancelled by finance approver before signing";
-        break;
-      default:
-        status = "FAILED";
-        failureReason = "Unsupported stub transfer behavior";
-        break;
-    }
-
-    const record = FystackTransferRecordSchema.parse({
-      adapter: "stub-fystack-mpc-treasury",
-      walletId: wallet.walletId,
-      transferId,
-      idempotencyKey: input.idempotencyKey,
-      status,
-      amountStroops: amount.toString(),
-      assetId: STUB_USDC_ASSET_ID,
-      destinationAddress: input.destinationAddress,
-      batchRef: input.batchId,
-      txHash,
-      explorerUrl: txHash ? testnetExplorerTxUrl(txHash) : null,
-      failureReason,
-      createdAt: now,
-      updatedAt: now,
-    });
-    const updated = updateStore((state) => {
-      state.fystack.transfers[transferId] = record;
-      if (status === "EXECUTED") {
-        state.fystack.stub.usdcBalanceStroops = (
-          BigInt(state.fystack.stub.usdcBalanceStroops) - amount
-        ).toString();
+    const db = await getDb();
+    return db.transaction(async (tx) => {
+      const existing = await findTransferByIdempotencyKey(tx, input.idempotencyKey);
+      if (existing) {
+        return FystackTransferRecordSchema.parse(existing);
       }
-      if (status === "PENDING_APPROVAL") {
-        state.fystack.stubTransferPolls[transferId] = pollsRemaining;
-      }
-    });
-    return updated.fystack.transfers[transferId] ?? record;
-  },
-  async getFundingTransferStatus(input) {
-    const store = readStore();
-    const record =
-      store.fystack.transfers[input.transferId] ??
-      Object.values(store.fystack.transfers).find(
-        (transfer) => transfer.idempotencyKey === input.idempotencyKey,
-      );
-    if (!record || record.idempotencyKey !== input.idempotencyKey) {
-      throw new TreasuryDomainError(
-        "TRANSFER_NOT_FOUND",
-        `Fystack MPC funding transfer ${input.transferId} was not found`,
-        404,
-      );
-    }
-    if (isTerminalTransferStatus(record.status)) {
-      return FystackTransferRecordSchema.parse(record);
-    }
-    const now = new Date().toISOString();
-    const remaining = store.fystack.stubTransferPolls[record.transferId] ?? 1;
-    if (remaining > 1) {
-      const nextStatus: FystackTransferStatus =
-        record.status === "PENDING_APPROVAL"
-          ? "QUEUED"
-          : record.status === "QUEUED"
-            ? "FUNDING_GAS"
-            : "PROCESSING";
-      const advanced = FystackTransferRecordSchema.parse({
-        ...record,
-        status: nextStatus,
-        updatedAt: now,
-      });
-      const updated = updateStore((state) => {
-        state.fystack.transfers[record.transferId] = advanced;
-        state.fystack.stubTransferPolls[record.transferId] = remaining - 1;
-      });
-      return updated.fystack.transfers[record.transferId] ?? advanced;
-    }
-
-    const txHash = randomTxHash();
-    const executed = FystackTransferRecordSchema.parse({
-      ...record,
-      status: "EXECUTED",
-      txHash,
-      explorerUrl: testnetExplorerTxUrl(txHash),
-      failureReason: null,
-      updatedAt: now,
-    });
-    const amount = BigInt(record.amountStroops);
-    const updated = updateStore((state) => {
-      const current = state.fystack.transfers[record.transferId];
-      if (!current || isFailedTransferStatus(current.status) || isTerminalTransferStatus(current.status)) {
-        return;
-      }
-      const currentBalance = BigInt(state.fystack.stub.usdcBalanceStroops);
-      if (currentBalance < amount) {
+      const wallet = await findWalletRow(tx, STUB_MPC_WALLET_ID);
+      if (!wallet) {
         throw new TreasuryDomainError(
-          "TREASURY_INSUFFICIENT_BALANCE",
-          "Fystack MPC Treasury USDC balance fell below the pending transfer amount.",
+          "TREASURY_WALLET_NOT_CONFIGURED",
+          "No Fystack MPC Treasury wallet is provisioned yet.",
+          404,
+        );
+      }
+      const stub = await getStubTreasuryState(tx);
+      if (!stub.usdcTrustlineActive) {
+        throw new TreasuryDomainError(
+          "TREASURY_TRUSTLINE_INACTIVE",
+          "Fystack MPC Treasury USDC trustline is not active.",
           422,
         );
       }
-      state.fystack.transfers[record.transferId] = executed;
-      state.fystack.stub.usdcBalanceStroops = (currentBalance - amount).toString();
-      delete state.fystack.stubTransferPolls[record.transferId];
+      const balance = BigInt(stub.usdcBalanceStroops);
+      if (balance < amount) {
+        const shortfall = (amount - balance).toString();
+        throw new TreasuryDomainError(
+          "TREASURY_INSUFFICIENT_BALANCE",
+          `Fystack MPC Treasury USDC balance is below the batch funding total (shortfall ${shortfall} stroops).`,
+          422,
+          [`shortfallStroops: ${shortfall}`],
+        );
+      }
+
+      const now = new Date().toISOString();
+      const transferId = `fys_stub_${crypto.randomBytes(8).toString("hex")}`;
+      let status: FystackTransferStatus;
+      let failureReason: string | null = null;
+      let txHash: string | null = null;
+      let pollsRemaining = 0;
+      switch (stub.transferBehavior) {
+        case "auto":
+          status = "EXECUTED";
+          txHash = randomTxHash();
+          break;
+        case "pending":
+          status = "PENDING_APPROVAL";
+          pollsRemaining = stub.pendingPollsBeforeExecuted;
+          break;
+        case "fail":
+          status = "FAILED";
+          failureReason = "Stub Fystack MPC policy rejected the withdrawal";
+          break;
+        case "cancel":
+          status = "CANCELLED";
+          failureReason = "Cancelled by finance approver before signing";
+          break;
+        default:
+          status = "FAILED";
+          failureReason = "Unsupported stub transfer behavior";
+          break;
+      }
+
+      const record = FystackTransferRecordSchema.parse({
+        adapter: "stub-fystack-mpc-treasury",
+        walletId: wallet.walletId,
+        transferId,
+        idempotencyKey: input.idempotencyKey,
+        status,
+        amountStroops: amount.toString(),
+        assetId: STUB_USDC_ASSET_ID,
+        destinationAddress: input.destinationAddress,
+        batchRef: input.batchId,
+        txHash,
+        explorerUrl: txHash ? testnetExplorerTxUrl(txHash) : null,
+        failureReason,
+        createdAt: now,
+        updatedAt: now,
+      });
+      const inserted = await insertTransfer(tx, record, {
+        pollCount: status === "PENDING_APPROVAL" ? pollsRemaining : 0,
+        organizationId: input.organizationId ?? wallet.organizationId,
+      });
+      if (!inserted.inserted) {
+        return inserted.record;
+      }
+      if (status === "EXECUTED") {
+        await debitStubBalance(tx, amount.toString(), wallet.walletId);
+      }
+      return inserted.record;
     });
-    return updated.fystack.transfers[record.transferId] ?? executed;
+  },
+  async getFundingTransferStatus(input) {
+    const db = await getDb();
+    return db.transaction(async (tx) => {
+      const record =
+        (await findTransferById(tx, input.transferId)) ??
+        (await findTransferByIdempotencyKey(tx, input.idempotencyKey));
+      if (!record || record.idempotencyKey !== input.idempotencyKey) {
+        throw new TreasuryDomainError(
+          "TRANSFER_NOT_FOUND",
+          `Fystack MPC funding transfer ${input.transferId} was not found`,
+          404,
+        );
+      }
+      if (isTerminalTransferStatus(record.status)) {
+        return FystackTransferRecordSchema.parse(record);
+      }
+      const now = new Date().toISOString();
+      const remaining = await getTransferPollCount(tx, record.transferId);
+      if (remaining > 1) {
+        const nextStatus: FystackTransferStatus =
+          record.status === "PENDING_APPROVAL"
+            ? "QUEUED"
+            : record.status === "QUEUED"
+              ? "FUNDING_GAS"
+              : "PROCESSING";
+        const advanced = FystackTransferRecordSchema.parse({
+          ...record,
+          status: nextStatus,
+          updatedAt: now,
+        });
+        const updated = await updateTransfer(tx, advanced, {
+          pollCount: remaining - 1,
+          expectedStatus: record.status,
+        });
+        return updated.record;
+      }
+
+      const txHash = randomTxHash();
+      const executed = FystackTransferRecordSchema.parse({
+        ...record,
+        status: "EXECUTED",
+        txHash,
+        explorerUrl: testnetExplorerTxUrl(txHash),
+        failureReason: null,
+        updatedAt: now,
+      });
+      const updated = await updateTransfer(tx, executed, {
+        pollCount: 0,
+        expectedStatus: record.status,
+      });
+      if (!updated.updated) {
+        return updated.record;
+      }
+      await debitStubBalance(tx, record.amountStroops, record.walletId);
+      return updated.record;
+    });
   },
 };
 
@@ -539,8 +550,9 @@ export function createLiveFystackTreasuryAdapter(options: {
     });
   }
 
-  function resolveWalletId(): string {
-    const stored = readStore().fystack.wallet;
+  async function resolveWalletId(): Promise<string> {
+    const db = await getDb();
+    const stored = await findWalletRow(db);
     const walletId = stored?.walletId || options.walletId;
     if (!walletId) {
       throw new TreasuryDomainError(
@@ -584,27 +596,40 @@ export function createLiveFystackTreasuryAdapter(options: {
     });
   }
 
+  async function persistSummary(
+    summary: TreasuryWalletSummary,
+    existingProvisionedAt?: Date,
+  ): Promise<TreasuryWalletSummary> {
+    const db = await getDb();
+    const existing = await findWalletRow(db, summary.walletId);
+    await upsertWallet(db, {
+      walletId: summary.walletId,
+      organizationId: existing?.organizationId ?? null,
+      workspaceId: options.workspaceId,
+      stellarAddress: summary.stellarAddress,
+      xlmBalanceStroops: summary.xlmBalanceStroops,
+      usdcBalanceStroops: summary.usdcBalanceStroops,
+      usdcTrustlineActive: summary.usdcTrustlineActive,
+      adapterMode: "fystack-sandbox-mpc",
+      stubConfig: null,
+      provisionedAt: existing?.provisionedAt ?? existingProvisionedAt ?? new Date(),
+      updatedAt: new Date(),
+    });
+    return summary;
+  }
+
   return {
     name: "fystack-sandbox-mpc",
     async getTreasuryWallet() {
-      const walletId = resolveWalletId();
+      const walletId = await resolveWalletId();
       const summary = await loadWalletSummary(walletId);
-      const stored = readStore().fystack.wallet;
-      if (!stored || stored.walletId !== summary.walletId) {
-        updateStore((state) => {
-          state.fystack.wallet = {
-            walletId: summary.walletId,
-            stellarAddress: summary.stellarAddress,
-            provisionedAt: new Date().toISOString(),
-          };
-        });
-      }
-      return summary;
+      return persistSummary(summary);
     },
     async provisionTreasuryWallet() {
-      const existing = readStore().fystack.wallet;
-      if (existing) return loadWalletSummary(existing.walletId);
-      if (options.walletId) return loadWalletSummary(options.walletId);
+      const db = await getDb();
+      const existing = await findWalletRow(db);
+      if (existing) return persistSummary(await loadWalletSummary(existing.walletId));
+      if (options.walletId) return persistSummary(await loadWalletSummary(options.walletId));
       const sdk = await createSdk();
       const { WalletPurpose, WalletType } = await import("@fystack/sdk");
       const created = await sdk.createWallet({
@@ -620,19 +645,12 @@ export function createLiveFystackTreasuryAdapter(options: {
         );
       }
       const summary = await loadWalletSummary(created.wallet_id);
-      updateStore((state) => {
-        state.fystack.wallet = {
-          walletId: summary.walletId,
-          stellarAddress: summary.stellarAddress,
-          provisionedAt: new Date().toISOString(),
-        };
-      });
-      return summary;
+      return persistSummary(summary);
     },
     async createFundingTransfer(input) {
       const amount = assertPositiveStroops(input.amountStroops);
       const sdk = await createSdk();
-      const walletId = resolveWalletId();
+      const walletId = await resolveWalletId();
       const response = await sdk.requestWithdrawal(
         walletId,
         {
@@ -644,7 +662,8 @@ export function createLiveFystackTreasuryAdapter(options: {
         { idempotencyKey: input.idempotencyKey },
       );
       const withdrawal = LiveWithdrawalSchema.parse(response.withdrawal);
-      const existing = readStore().fystack.transfers[withdrawal.id];
+      const db = await getDb();
+      const existing = (await findTransferById(db, withdrawal.id)) ?? undefined;
       const record = liveTransferRecord({
         withdrawal,
         existing,
@@ -653,15 +672,16 @@ export function createLiveFystackTreasuryAdapter(options: {
         walletId,
         amountStroops: amount.toString(),
       });
-      const updated = updateStore((state) => {
-        state.fystack.transfers[record.transferId] = record;
+      return upsertTransferRecord(db, record, {
+        pollCount: 0,
+        organizationId: input.organizationId ?? null,
       });
-      return updated.fystack.transfers[record.transferId] ?? record;
     },
     async getFundingTransferStatus(input) {
-      const existing = readStore().fystack.transfers[input.transferId];
+      const db = await getDb();
+      const existing = (await findTransferById(db, input.transferId)) ?? undefined;
       const sdk = await createSdk();
-      const walletId = existing?.walletId ?? resolveWalletId();
+      const walletId = existing?.walletId ?? (await resolveWalletId());
       const raw: unknown = await sdk.getWithdrawalStatus(walletId, input.transferId);
       const withdrawal = LiveWithdrawalSchema.parse(raw);
       const record = liveTransferRecord({
@@ -671,10 +691,7 @@ export function createLiveFystackTreasuryAdapter(options: {
         batchId: input.batchId,
         walletId,
       });
-      const updated = updateStore((state) => {
-        state.fystack.transfers[record.transferId] = record;
-      });
-      return updated.fystack.transfers[record.transferId] ?? record;
+      return upsertTransferRecord(db, record);
     },
   };
 }

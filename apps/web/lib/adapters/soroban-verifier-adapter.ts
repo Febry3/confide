@@ -23,8 +23,9 @@ import {
   verifyClaimProofLocally,
 } from "@payroll/zk-compliance";
 import { getCircuitArtifactsDir, getConfig } from "../config";
-import { readStore, updateStore } from "../store";
-import type { StoreData } from "../batches/schema";
+import { getDb } from "../db/client";
+import { getBatchById } from "../db/repositories/batches";
+import { isNullifierSpent } from "../db/repositories/batches";
 import { testnetExplorerTxUrl } from "./escrow-adapter";
 
 export type CommitRootInput = {
@@ -103,8 +104,8 @@ export const stubSorobanVerifierAdapter: SorobanVerifierAdapter = {
     if (!parsedProof.success || !parsedSignals.success) {
       return { accepted: false, code: "INVALID_PROOF_FORMAT", message: "Proof payload is malformed" };
     }
-    const store = readStore();
-    const batch = store.batches[input.batchId];
+    const db = await getDb();
+    const batch = await getBatchById(db, input.batchId);
     if (!batch) {
       return { accepted: false, code: "BATCH_NOT_FOUND", message: "Batch not found" };
     }
@@ -120,7 +121,7 @@ export const stubSorobanVerifierAdapter: SorobanVerifierAdapter = {
       return { accepted: false, code: "RECIPIENT_BINDING_MISMATCH", message: "Recipient address does not match proof public input" };
     }
     const nullifierHex = BigInt(parsedSignals.data[1]).toString(16).padStart(64, "0");
-    if (store.nullifiers[nullifierHex]) {
+    if (await isNullifierSpent(db, nullifierHex)) {
       return { accepted: false, code: "NULLIFIER_ALREADY_USED", message: "Already claimed" };
     }
     const valid = await verifyClaimProofLocally({
@@ -132,10 +133,6 @@ export const stubSorobanVerifierAdapter: SorobanVerifierAdapter = {
       return { accepted: false, code: "VERIFICATION_FAILED", message: "Groth16 verification failed" };
     }
     const txHash = randomTxHash();
-    updateStore((state) => {
-      state.nullifiers[nullifierHex] = true;
-      state.verifyCount += 1;
-    });
     return {
       accepted: true,
       txHash,
@@ -143,8 +140,8 @@ export const stubSorobanVerifierAdapter: SorobanVerifierAdapter = {
     };
   },
   async isNullifierUsed(nullifierHex) {
-    const store = readStore();
-    return store.nullifiers[nullifierHex] === true;
+    const db = await getDb();
+    return isNullifierSpent(db, nullifierHex);
   },
 };
 
@@ -168,8 +165,9 @@ export type LiveSorobanRpcClient = {
 
 export type LiveSorobanVerifierDependencies = {
   rpcClient?: LiveSorobanRpcClient;
-  readStore?: () => StoreData;
-  updateStore?: (mutator: (state: StoreData) => void) => void;
+  loadBatch?: (
+    batchId: string,
+  ) => Promise<{ merkleRootHex: string; merkleRootDecimal: string } | null>;
 };
 
 export function createLiveSorobanVerifierAdapter(
@@ -187,11 +185,14 @@ export function createLiveSorobanVerifierAdapter(
     new rpc.Server(options.rpcUrl, {
       allowHttp: options.rpcUrl.startsWith("http://"),
     });
-  const readStoreFn = dependencies.readStore ?? readStore;
-  const updateStoreFn =
-    dependencies.updateStore ??
-    ((mutator: (state: StoreData) => void) => {
-      updateStore(mutator);
+  const loadBatchFn =
+    dependencies.loadBatch ??
+    (async (batchId: string) => {
+      const db = await getDb();
+      const batch = await getBatchById(db, batchId);
+      return batch
+        ? { merkleRootHex: batch.merkleRootHex, merkleRootDecimal: batch.merkleRootDecimal }
+        : null;
     });
   const requireDeployer = () => {
     if (!options.contractId) {
@@ -287,8 +288,7 @@ export function createLiveSorobanVerifierAdapter(
       if (!parsedProof.success || !parsedSignals.success) {
         return { accepted: false, code: "INVALID_PROOF_FORMAT", message: "Proof payload is malformed" };
       }
-      const store = readStoreFn();
-      const batch = store.batches[input.batchId];
+      const batch = await loadBatchFn(input.batchId);
       if (!batch) {
         return { accepted: false, code: "BATCH_NOT_FOUND", message: "Batch not found" };
       }
@@ -302,11 +302,6 @@ export function createLiveSorobanVerifierAdapter(
       ];
       try {
         const txHash = await submitInvocation("verify_claim", args, true);
-        const nullifierHex = BigInt(parsedSignals.data[1]).toString(16).padStart(64, "0");
-        updateStoreFn((state) => {
-          state.nullifiers[nullifierHex] = true;
-          state.verifyCount += 1;
-        });
         return { accepted: true, txHash, explorerUrl: testnetExplorerTxUrl(txHash) };
       } catch (error) {
         return {

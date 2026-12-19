@@ -235,6 +235,7 @@ export const batchClaims = pgTable(
     amountUsdc: text("amount_usdc").notNull(),
     claimToken: text("claim_token").notNull(),
     claimLink: text("claim_link").notNull(),
+    position: integer("position").notNull().default(0),
   },
   (table) => [
     uniqueIndex("batch_claims_batch_invoice_unique").on(

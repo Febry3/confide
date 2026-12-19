@@ -1,7 +1,14 @@
 import { formatStroops } from "../fx/math";
-import { readStore } from "../store";
 import { getEscrowAdapter } from "../adapters/escrow-adapter";
 import { getSorobanVerifierAdapter } from "../adapters/soroban-verifier-adapter";
+import { getDb } from "../db/client";
+import { isUniqueViolation } from "../db/errors";
+import {
+  getBatchById,
+  insertEscrowReleaseRow,
+  insertNullifierRow,
+  isNullifierSpent,
+} from "../db/repositories/batches";
 import { ClaimSubmitResponseSchema } from "./schema";
 import type { ClaimSubmitRequest, ClaimSubmitResponse } from "./schema";
 
@@ -48,18 +55,26 @@ export async function submitClaim(
 ): Promise<ClaimSubmitResponse> {
   const verifier = dependencies.verifier ?? getSorobanVerifierAdapter();
   const escrow = dependencies.escrow ?? getEscrowAdapter();
-  const store = readStore();
-  const batch = store.batches[request.batchId];
+  const db = await getDb();
+  const batch = await getBatchById(db, request.batchId);
   if (!batch) {
     throw new ClaimDomainError("BATCH_NOT_FOUND", `Batch ${request.batchId} was not found`, 404);
   }
   const committedRootDecimal = BigInt(`0x${batch.merkleRootHex}`).toString();
   if (request.publicSignals[0] !== committedRootDecimal) {
-    throw new ClaimDomainError("ROOT_NOT_COMMITTED", "Proof merkleRoot does not match committed batch root", 409);
+    throw new ClaimDomainError(
+      "ROOT_NOT_COMMITTED",
+      "Proof merkleRoot does not match committed batch root",
+      409,
+    );
   }
   const nullifierHex = fieldHexFromDecimal(request.publicSignals[1]);
-  if (await verifier.isNullifierUsed(nullifierHex)) {
-    throw new ClaimDomainError("ALREADY_CLAIMED", "Already claimed — this nullifier has already been spent", 409);
+  if ((await isNullifierSpent(db, nullifierHex)) || (await verifier.isNullifierUsed(nullifierHex))) {
+    throw new ClaimDomainError(
+      "ALREADY_CLAIMED",
+      "Already claimed — this nullifier has already been spent",
+      409,
+    );
   }
   const verification = await verifier.verifyClaim({
     batchId: request.batchId,
@@ -81,6 +96,15 @@ export async function submitClaim(
 
   let payoutTxHash = verification.txHash ?? "";
   let payoutExplorerUrl = verification.explorerUrl ?? "";
+  let releaseRecord: {
+    escrowContractId: string;
+    recipientAddress: string;
+    amountStroops: string;
+    claimRefHex: string;
+    txHash: string;
+    explorerUrl: string;
+    batchId: string;
+  } | null = null;
   if (verifier.name === "stub-soroban-rpc") {
     const release = await escrow.releaseClaim({
       escrowContractId: batch.escrowContractId,
@@ -91,9 +115,42 @@ export async function submitClaim(
     });
     payoutTxHash = release.txHash;
     payoutExplorerUrl = release.explorerUrl;
+    releaseRecord = {
+      escrowContractId: batch.escrowContractId,
+      recipientAddress: request.recipientAddress,
+      amountStroops: request.publicSignals[3],
+      claimRefHex: nullifierHex,
+      txHash: payoutTxHash,
+      explorerUrl: payoutExplorerUrl,
+      batchId: request.batchId,
+    };
   }
   if (!payoutTxHash || !payoutExplorerUrl) {
-    throw new ClaimDomainError("PAYOUT_FAILED", "Verifier accepted proof but no payout transaction was returned", 500);
+    throw new ClaimDomainError(
+      "PAYOUT_FAILED",
+      "Verifier accepted proof but no payout transaction was returned",
+      500,
+    );
+  }
+  try {
+    await db.transaction(async (tx) => {
+      await insertNullifierRow(tx, {
+        nullifierHash: nullifierHex,
+        batchId: request.batchId,
+      });
+      if (releaseRecord) {
+        await insertEscrowReleaseRow(tx, releaseRecord);
+      }
+    });
+  } catch (error) {
+    if (isUniqueViolation(error)) {
+      throw new ClaimDomainError(
+        "ALREADY_CLAIMED",
+        "Already claimed — this nullifier has already been spent",
+        409,
+      );
+    }
+    throw error;
   }
   const amountStroops = request.publicSignals[3];
   return ClaimSubmitResponseSchema.parse({
@@ -116,14 +173,19 @@ export async function isClaimNullifierUsed(
   batchId: string,
   nullifierHex: string,
 ): Promise<boolean> {
-  const store = readStore();
-  const batch = store.batches[batchId];
+  const db = await getDb();
+  const batch = await getBatchById(db, batchId);
   if (!batch) {
     throw new ClaimDomainError("BATCH_NOT_FOUND", `Batch ${batchId} was not found`, 404);
   }
   if (!/^[0-9a-f]{64}$/.test(nullifierHex)) {
-    throw new ClaimDomainError("VALIDATION_FAILED", "nullifierHex must be 64 lowercase hex characters", 400);
+    throw new ClaimDomainError(
+      "VALIDATION_FAILED",
+      "nullifierHex must be 64 lowercase hex characters",
+      400,
+    );
   }
+  if (await isNullifierSpent(db, nullifierHex)) return true;
   const verifier = getSorobanVerifierAdapter();
   return verifier.isNullifierUsed(nullifierHex);
 }

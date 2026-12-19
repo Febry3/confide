@@ -8,6 +8,13 @@
       "when": 1797703600758,
       "tag": "0000_medical_harpoon",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1797704177870,
+      "tag": "0001_smooth_slapstick",
+      "breakpoints": true
     }
   ]
 }

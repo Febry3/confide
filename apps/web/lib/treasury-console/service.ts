@@ -1,5 +1,8 @@
-import { readStore } from "../store";
-import { batchOrgId } from "../batches/schema";
+import { getDb } from "../db/client";
+import {
+  getBatchesByOrg,
+  getPendingBatchesByOrg,
+} from "../db/repositories/batches";
 import { getOrganizationById, getDemoOrganization } from "../auth/service";
 import type { Organization } from "../auth/schema";
 import { getTreasuryWallet } from "../fystack/service";
@@ -20,7 +23,9 @@ export async function getTreasuryConsoleData(
   walletLoader: () => Promise<TreasuryWalletSummary> = getTreasuryWallet,
 ): Promise<TreasuryConsoleResponse> {
   const organization = await resolveOrganization(orgId);
-  const store = readStore();
+  const db = await getDb();
+  const committedBatches = await getBatchesByOrg(db, organization.id);
+  const pendingBatches = await getPendingBatchesByOrg(db, organization.id);
   let wallet: TreasuryWalletSummary | null = null;
   try {
     wallet = await walletLoader();
@@ -28,8 +33,8 @@ export async function getTreasuryConsoleData(
     wallet = null;
   }
   const transfers: import("./schema").FundingTransferLedgerItem[] = [];
-  for (const batch of Object.values(store.batches)) {
-    if (batchOrgId(batch) !== organization.id || !batch.fystackFunding) continue;
+  for (const batch of committedBatches) {
+    if (!batch.fystackFunding) continue;
     const funding = batch.fystackFunding;
     transfers.push(
       FundingTransferLedgerItemSchema.parse({
@@ -48,8 +53,8 @@ export async function getTreasuryConsoleData(
       }),
     );
   }
-  for (const batch of Object.values(store.pendingBatches)) {
-    if (batchOrgId(batch) !== organization.id || !batch.fystackFunding) continue;
+  for (const batch of pendingBatches) {
+    if (!batch.fystackFunding) continue;
     const funding = batch.fystackFunding;
     transfers.push(
       FundingTransferLedgerItemSchema.parse({

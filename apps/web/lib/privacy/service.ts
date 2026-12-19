@@ -1,8 +1,13 @@
 import { getConfig } from "../config";
-import { readStore } from "../store";
-import { batchOrgId } from "../batches/schema";
+import { getDb } from "../db/client";
+import { findSpentNullifiers, getBatchesByOrg } from "../db/repositories/batches";
 import type { StoredBatch } from "../batches/schema";
-import { getOrganizationById, getDemoOrganization, recordAuditEvent } from "../auth/service";
+import {
+  getOrganizationById,
+  getDemoOrganization,
+  listAuditEvents,
+  recordAuditEvent,
+} from "../auth/service";
 import type { Organization } from "../auth/schema";
 import {
   PrivacyExplorerResponseSchema,
@@ -10,7 +15,7 @@ import {
   PrivateVaultPaneSchema,
 } from "./schema";
 import type { CustodyLayer, PrivacyExplorerResponse, PublicPane } from "./schema";
-import { claimNullifierHex } from "../dashboard/service";
+import { claimNullifierHex } from "../batches/nullifier";
 
 export class PrivacyDomainError extends Error {
   readonly code: string;
@@ -72,12 +77,12 @@ async function resolveOrganization(orgId: string): Promise<Organization> {
   return (await getOrganizationById(orgId)) ?? (await getDemoOrganization());
 }
 
-function buildPublicPane(batch: StoredBatch, store: ReturnType<typeof readStore>): PublicPane {
+function buildPublicPane(batch: StoredBatch, spentNullifiers: ReadonlySet<string>): PublicPane {
   const nullifiers = batch.claims
     .map((claim) => claimNullifierHex(claim))
     .filter(
       (value): value is string =>
-        typeof value === "string" && store.nullifiers[value] === true,
+        typeof value === "string" && spentNullifiers.has(value),
     );
   return PublicPaneSchema.parse({
     network: "testnet",
@@ -103,9 +108,8 @@ export async function buildPrivacyExplorer(
   requestedBatchId?: string,
 ): Promise<PrivacyExplorerResponse> {
   const organization = await resolveOrganization(orgId);
-  const store = readStore();
-  const commitments = Object.values(store.batches)
-    .filter((batch) => batchOrgId(batch) === organization.id)
+  const db = await getDb();
+  const commitments = (await getBatchesByOrg(db, organization.id))
     .slice()
     .sort((left, right) => right.createdAt.localeCompare(left.createdAt));
   const batches = commitments.map((batch) => ({
@@ -136,7 +140,8 @@ export async function buildPrivacyExplorer(
   const selected =
     commitments.find((batch) => batch.batchId === requestedBatchId) ?? commitments[0] ?? null;
 
-  if (!store.auth.auditEvents.some((event) => event.orgId === organization.id && event.type === "PRIVACY_EXPLORER_VIEWED")) {
+  const auditEvents = await listAuditEvents(organization.id, 200);
+  if (!auditEvents.some((event) => event.type === "PRIVACY_EXPLORER_VIEWED")) {
     await recordAuditEvent({
       orgId: organization.id,
       actorEmail: "demo@confide.test",
@@ -160,6 +165,10 @@ export async function buildPrivacyExplorer(
   }
 
   const nullifiers = selected.claims.map((claim) => claimNullifierHex(claim));
+  const spent = await findSpentNullifiers(
+    db,
+    nullifiers.filter((value): value is string => typeof value === "string"),
+  );
   const claims = selected.claims.map((claim, index) => {
     const nullifier = nullifiers[index];
     return {
@@ -168,7 +177,7 @@ export async function buildPrivacyExplorer(
       amountUsdc: claim.amountUsdc,
       amountUsdcStroops: claim.amountUsdcStroops,
       kycVerifiedFlag: 1 as const,
-      claimed: Boolean(nullifier && store.nullifiers[nullifier] === true),
+      claimed: Boolean(nullifier && spent.has(nullifier)),
     };
   });
 
@@ -176,7 +185,7 @@ export async function buildPrivacyExplorer(
     organization,
     batches,
     selectedBatchId: selected.batchId,
-    publicPane: buildPublicPane(selected, store),
+    publicPane: buildPublicPane(selected, spent),
     privateVault: PrivateVaultPaneSchema.parse({
       syncStatus: "Off-chain Private Organization Vault · never published to Stellar or Fystack MPC",
       claims,
