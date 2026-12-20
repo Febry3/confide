@@ -265,7 +265,7 @@ pnpm fystack:smoke --json     # machine-readable Testnet evidence output
 ```ini
 [trustless_work]
 adapter_mode=live
-api_url=https://api.dev.trustlesswork.com
+api_url=https://dev.api.trustlesswork.com
 api_key=<your-testnet-api-key>
 escrow_factory=
 ```

@@ -445,7 +445,7 @@ export function buildConfig(): AppConfig {
       ),
       apiUrl: env(
         "TRUSTLESS_WORK_API_URL",
-        get("trustless_work", "api_url", "https://api.dev.trustlesswork.com"),
+        get("trustless_work", "api_url", "https://dev.api.trustlesswork.com"),
       ),
       apiKey: env("TRUSTLESS_WORK_API_KEY", get("trustless_work", "api_key", "")),
       escrowFactory: env(
