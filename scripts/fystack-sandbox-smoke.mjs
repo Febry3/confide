@@ -23,34 +23,43 @@ import { fileURLToPath } from "node:url";
 const SANDBOX_DEFAULT_API_URL = "https://api.enterprise-sandbox.fystack.io/api/v1";
 const rootDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
-function parseIni(content) {
-  const sections = {};
-  let current = "app";
+function parseEnvFile(content) {
+  const result = {};
   for (const rawLine of content.split(/\r?\n/)) {
-    const line = rawLine.trim();
-    if (!line || line.startsWith("#") || line.startsWith(";")) continue;
-    if (line.startsWith("[") && line.endsWith("]")) {
-      current = line.slice(1, -1).trim();
-      if (!sections[current]) sections[current] = {};
-      continue;
-    }
+    let line = rawLine.trim();
+    if (!line || line.startsWith("#")) continue;
+    if (line.startsWith("export ")) line = line.slice("export ".length).trim();
     const eq = line.indexOf("=");
     if (eq <= 0) continue;
     const key = line.slice(0, eq).trim();
-    const value = line.slice(eq + 1).trim();
-    if (!sections[current]) sections[current] = {};
-    sections[current][key] = value;
+    if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(key)) continue;
+    let value = line.slice(eq + 1).trim();
+    if (
+      value.length >= 2 &&
+      ((value.startsWith('"') && value.endsWith('"')) ||
+        (value.startsWith("'") && value.endsWith("'")))
+    ) {
+      value = value.slice(1, -1);
+    } else {
+      const commentIndex = value.search(/\s#/);
+      if (commentIndex >= 0) value = value.slice(0, commentIndex).trim();
+    }
+    result[key] = value;
   }
-  return sections;
+  return result;
 }
 
-function loadIni() {
-  const explicit = process.env.ENV_INI_PATH;
+function loadEnvFile() {
+  const explicit = process.env.ENV_FILE_PATH?.trim();
   const candidates = explicit
     ? [explicit]
-    : [path.resolve(process.cwd(), "env.ini")];
+    : [
+        path.resolve(process.cwd(), ".env"),
+        path.resolve(process.cwd(), "../.env"),
+        path.resolve(process.cwd(), "../../.env"),
+      ];
   const existing = candidates.find((candidate) => fs.existsSync(candidate));
-  return existing ? parseIni(fs.readFileSync(existing, "utf8")) : {};
+  return existing ? parseEnvFile(fs.readFileSync(existing, "utf8")) : {};
 }
 
 function firstNonEmpty(...values) {
@@ -69,7 +78,7 @@ function assertSandboxGuard(environment, apiUrl) {
   if (environment.trim().toLowerCase() !== "sandbox") {
     fail("Fystack smoke test only allows environment=sandbox (Stellar Testnet).", [
       `Received environment: ${environment || "(empty)"}`,
-      "Set [fystack] environment=sandbox and FYSTACK_ENVIRONMENT=sandbox.",
+      "Set FYSTACK_ENVIRONMENT=sandbox in .env or the environment.",
     ]);
   }
   let hostname;
@@ -86,7 +95,7 @@ function assertSandboxGuard(environment, apiUrl) {
   ) {
     fail("Fystack smoke test refuses non-Sandbox hosts (production is never allowed).", [
       `Received api_url host: ${hostname}`,
-      `Use ${SANDBOX_DEFAULT_API_URL} in [fystack] api_url.`,
+      `Use ${SANDBOX_DEFAULT_API_URL} as FYSTACK_API_URL.`,
     ]);
   }
 }
@@ -104,9 +113,11 @@ const shouldCreate = args.includes("--create");
 const jsonOutput = args.includes("--json");
 const walletIdArg = args.find((arg) => arg.startsWith("--wallet-id="))?.slice("--wallet-id=".length) ?? "";
 
-const ini = loadIni();
-const fystack = ini.fystack ?? {};
-const get = (key, fallback = "") => firstNonEmpty(process.env[`FYSTACK_${key.toUpperCase()}`], fystack[key], fallback);
+const envFile = loadEnvFile();
+const get = (key, fallback = "") => {
+  const envKey = `FYSTACK_${key.toUpperCase()}`;
+  return firstNonEmpty(process.env[envKey], envFile[envKey], fallback);
+};
 
 const environment = get("environment", "sandbox").toLowerCase();
 const apiUrl = get("api_url", SANDBOX_DEFAULT_API_URL);
@@ -120,12 +131,12 @@ const usdcAssetId = get("usdc_asset_id");
 const xlmAssetId = get("xlm_asset_id");
 
 const missing = [];
-if (!apiKey) missing.push("fystack.api_key (or FYSTACK_API_KEY)");
-if (!apiSecret) missing.push("fystack.api_secret (or FYSTACK_API_SECRET)");
-if (!workspaceId) missing.push("fystack.workspace_id (or FYSTACK_WORKSPACE_ID)");
+if (!apiKey) missing.push("FYSTACK_API_KEY (fystack.api_key)");
+if (!apiSecret) missing.push("FYSTACK_API_SECRET (fystack.api_secret)");
+if (!workspaceId) missing.push("FYSTACK_WORKSPACE_ID (fystack.workspace_id)");
 if (missing.length > 0) {
   fail("Missing Fystack Sandbox credentials. Live smoke test skipped without touching the network.", [
-    ...missing.map((item) => `Set ${item} in gitignored env.ini or process environment.`),
+    ...missing.map((item) => `Set ${item} in gitignored .env or the process environment.`),
     "Create a free Sandbox API key at https://enterprise-sandbox.fystack.io/.",
   ]);
 }
@@ -213,7 +224,7 @@ try {
       walletLookup = "created-mpc-wallet";
     } else {
       fail("No MPC wallet found in the Fystack Sandbox workspace.", [
-        "Set [fystack] wallet_id in env.ini, or rerun `pnpm fystack:smoke --create` to provision one in Sandbox.",
+        "Set FYSTACK_WALLET_ID (fystack.wallet_id) in .env, or rerun `pnpm fystack:smoke --create` to provision one in Sandbox.",
       ]);
     }
   }

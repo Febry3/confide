@@ -6,24 +6,24 @@ The secured trigger endpoint processes every due active Payroll Schedule. Correc
 
 ```http
 POST /api/schedules/trigger
-X-Scheduler-Secret: <scheduler.secret from env.ini or SCHEDULER_SECRET>
+X-Scheduler-Secret: <scheduler.secret from .env or SCHEDULER_SECRET>
 ```
 
 - Missing or invalid secrets return `401`; an unconfigured `scheduler.secret` returns `503`.
 - Processing is idempotent per `(scheduleId, nextRunAt period)`: a unique `idempotency_key` row in `schedule_runs` prevents duplicate drafts when a retry re-submits the same period.
 - Only `active` schedules with `nextRunAt <= now` are processed. Successful runs create a `submitted` Payroll Draft (never approved, locked, or funded) and advance `nextRunAt`; failed runs (inactive payee, missing KYC, FX unavailable, inactive trustline or insufficient treasury) record the failure reason in the run history and audit log.
-- The scheduler secret is server-only and never exposed by `/api/config` or any browser response. Generate it locally into gitignored `env.ini` (`node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`) and set the same value in the hosting environment.
+- The scheduler secret is server-only and never exposed by `/api/config` or any browser response. Generate it locally into gitignored `.env` (`node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`) and set the same value in the hosting environment.
 
 ## Option A: Vercel Cron
 
-Add a cron entry in `vercel.json` (every 15 minutes is usually sufficient; schedules are anchored to a local 09:00 run time):
+The committed `apps/web/vercel.json` already includes hourly Cron entries for both triggers. Add or adjust a cron entry in `apps/web/vercel.json` (every 15 minutes is usually sufficient; schedules are anchored to a local 09:00 run time):
 
 ```json
 {
   "crons": [
     {
       "path": "/api/schedules/trigger",
-      "schedule": "*/15 * * * *"
+      "schedule": "0 * * * *"
     }
   ]
 }

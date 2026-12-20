@@ -9,6 +9,13 @@ SNARKJS="$ROOT_DIR/packages/zk-compliance/node_modules/.bin/snarkjs"
 CIRCOM_INCLUDE="$ROOT_DIR/packages/zk-compliance/node_modules/circomlib/circuits"
 PTAU_POWER="${ZK_PTAU_POWER:-15}"
 
+read_env_value() {
+  local key="$1"
+  local file="$ROOT_DIR/.env"
+  [ -f "$file" ] || return 0
+  grep -E "^${key}=" "$file" | tail -n 1 | cut -d= -f2- | sed -E 's/^"//; s/"$//; s/^'"'"'//; s/'"'"'$//'
+}
+
 mkdir -p "$BUILD_DIR"
 
 echo "[zk] Compiling payroll_compliance.circom"
@@ -18,12 +25,9 @@ pnpm exec circom2 circuits/payroll_compliance.circom \
   -o "$BUILD_DIR"
 
 if [ ! -f "$BUILD_DIR/pot${PTAU_POWER}_final.ptau" ]; then
-  ENTROPY="${ZK_SETUP_ENTROPY:-}"
-  if [ -z "$ENTROPY" ] && [ -f "$ROOT_DIR/env.ini" ]; then
-    ENTROPY="$(grep '^setup_entropy=' "$ROOT_DIR/env.ini" | cut -d= -f2- || true)"
-  fi
+  ENTROPY="${ZK_SETUP_ENTROPY:-$(read_env_value ZK_SETUP_ENTROPY)}"
   if [ -z "$ENTROPY" ]; then
-    echo "[zk] Missing ZK setup entropy; set ZK_SETUP_ENTROPY or [zk] setup_entropy in env.ini" >&2
+    echo "[zk] Missing ZK setup entropy; set ZK_SETUP_ENTROPY in .env or the environment" >&2
     exit 1
   fi
   echo "[zk] Generating Powers of Tau (2^${PTAU_POWER})"
@@ -36,9 +40,10 @@ if [ ! -f "$BUILD_DIR/pot${PTAU_POWER}_final.ptau" ]; then
 fi
 
 if [ ! -f "$BUILD_DIR/payroll_compliance_final.zkey" ]; then
-  ENTROPY="${ZK_SETUP_ENTROPY:-}"
-  if [ -z "$ENTROPY" ] && [ -f "$ROOT_DIR/env.ini" ]; then
-    ENTROPY="$(grep '^setup_entropy=' "$ROOT_DIR/env.ini" | cut -d= -f2- || true)"
+  ENTROPY="${ZK_SETUP_ENTROPY:-$(read_env_value ZK_SETUP_ENTROPY)}"
+  if [ -z "$ENTROPY" ]; then
+    echo "[zk] Missing ZK setup entropy; set ZK_SETUP_ENTROPY in .env or the environment" >&2
+    exit 1
   fi
   echo "[zk] Groth16 setup + zkey contribution"
   "$SNARKJS" groth16 setup "$BUILD_DIR/payroll_compliance.r1cs" \

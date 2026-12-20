@@ -11,7 +11,7 @@ function runSmoke(envOverrides: Record<string, string> = {}) {
   const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "fystack-smoke-"));
   const baseEnv: NodeJS.ProcessEnv = { ...process.env };
   for (const key of Object.keys(baseEnv)) {
-    if (key.startsWith("FYSTACK_") || key === "ENV_INI_PATH") delete baseEnv[key];
+    if (key.startsWith("FYSTACK_") || key === "ENV_FILE_PATH") delete baseEnv[key];
   }
   return spawnSync(process.execPath, [scriptPath], {
     cwd: tempDir,

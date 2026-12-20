@@ -30,7 +30,7 @@ export function verifySchedulerSecret(request: Request): TriggerAuthResult {
       ok: false,
       status: 503,
       code: "SCHEDULER_NOT_CONFIGURED",
-      message: "scheduler.secret is not configured; set it in env.ini or SCHEDULER_SECRET",
+      message: "scheduler.secret is not configured; set SCHEDULER_SECRET in .env or the environment",
     };
   }
   const provided = extractSchedulerSecret(request);

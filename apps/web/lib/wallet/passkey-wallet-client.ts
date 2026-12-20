@@ -100,7 +100,7 @@ export async function connectPasskeyWalletSession(): Promise<PasskeyWalletSessio
     );
   }
   if (!config.passkey.walletWasmHash) {
-    throw new Error("Passkey live mode requires passkey.wallet_wasm_hash in env.ini");
+    throw new Error("Passkey live mode requires PASSKEY_WALLET_WASM_HASH in .env or the environment");
   }
   const { PasskeyKit, SACClient } = await import("passkey-kit");
   const { LocalStorageAdapter } = await import("passkey-kit/storage");

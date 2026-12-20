@@ -29,23 +29,28 @@ const TESTNET_RPC = "https://soroban-testnet.stellar.org";
 const REFLECTOR_PULSE_TESTNET = "CAVLP5DH2GJPZMVO7IJY4CVOD5MWEFTJFVPD2YY2FQXOQHRGHK4D6HLP";
 const REFLECTOR_TESTNET_ASSET = "CAWH4XMRQL7AJZCXEJVRHHMT6Y7ZPFCQCSKLIFJL3AVIQNC5TSVWKQOR";
 
-function readEnvIni(): Record<string, string> {
+function readEnvFile(): Record<string, string> {
   const root = path.resolve(import.meta.dirname, "../../..");
-  const content = fs.readFileSync(path.join(root, "env.ini"), "utf8");
-  const map: Record<string, string> = {};
-  let section = "";
-  for (const raw of content.split(/\r?\n/)) {
+  const filePath = path.join(root, ".env");
+  if (!fs.existsSync(filePath)) return {};
+  const envMap: Record<string, string> = {};
+  for (const raw of fs.readFileSync(filePath, "utf8").split(/\r?\n/)) {
     const line = raw.trim();
     if (!line || line.startsWith("#")) continue;
-    if (line.startsWith("[") && line.endsWith("]")) {
-      section = line.slice(1, -1);
-      continue;
-    }
     const eq = line.indexOf("=");
     if (eq <= 0) continue;
-    map[`${section}.${line.slice(0, eq).trim()}`] = line.slice(eq + 1).trim();
+    const key = line.slice(0, eq).replace(/^export\s+/, "").trim();
+    let value = line.slice(eq + 1).trim();
+    if (
+      value.length >= 2 &&
+      ((value.startsWith('"') && value.endsWith('"')) ||
+        (value.startsWith("'") && value.endsWith("'")))
+    ) {
+      value = value.slice(1, -1);
+    }
+    envMap[key] = value;
   }
-  return map;
+  return envMap;
 }
 
 function sleep(ms: number): Promise<void> {
@@ -53,13 +58,14 @@ function sleep(ms: number): Promise<void> {
 }
 
 async function main() {
-  const config = readEnvIni();
-  const secret = config["stellar.deployer_secret_key"] ?? "";
-  const publicKey = config["stellar.deployer_public_key"] ?? "";
-  const verifierId = config["stellar.verifier_contract_id"] ?? "";
-  const escrowHookId = config["stellar.escrow_contract_id"] ?? "";
+  const envFile = readEnvFile();
+  const read = (key: string): string => (process.env[key] ?? envFile[key] ?? "").trim();
+  const secret = read("STELLAR_DEPLOYER_SECRET_KEY");
+  const publicKey = read("STELLAR_DEPLOYER_PUBLIC_KEY");
+  const verifierId = read("STELLAR_VERIFIER_CONTRACT_ID");
+  const escrowHookId = read("STELLAR_ESCROW_CONTRACT_ID");
   if (!secret || !publicKey || !verifierId || !escrowHookId) {
-    throw new Error("Missing deployer/contract configuration in env.ini");
+    throw new Error("Missing deployer/contract configuration in .env or environment");
   }
   const keypair = Keypair.fromSecret(secret);
   if (keypair.publicKey() !== publicKey) throw new Error("Deployer keypair mismatch");

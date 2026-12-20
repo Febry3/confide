@@ -39,7 +39,7 @@ export function createOpenAiCompatibleAuditAdapter(
         throw new AuditValidationError(
           "AI_NOT_CONFIGURED",
           "An OpenAI-compatible AI provider is selected but api_key is missing",
-          ["set [ai] api_key in env.ini (or AI_API_KEY) or use provider=stub"],
+          ["set AI_API_KEY in .env or the environment, or use AI_PROVIDER=stub"],
           503,
         );
       }

@@ -17,7 +17,7 @@ Expired batches with unclaimed leaves previously had no recovery path: escrowed 
   - Upload tx: `39b20cd28c2584a54077c915355d7fd1c7dc5e3a074c61749b4910544c9f4d94` (`https://stellar.expert/explorer/testnet/tx/39b20cd28c2584a54077c915355d7fd1c7dc5e3a074c61749b4910544c9f4d94`)
   - Deploy tx: `4e1a97a9f66bf7638a0d761534f728467f24dcfba7d4096cdd9e12cbc9377a51` (`https://stellar.expert/explorer/testnet/tx/4e1a97a9f66bf7638a0d761534f728467f24dcfba7d4096cdd9e12cbc9377a51`)
   - Previous contract ID (superseded, no cancel operation): `CDXJPJ2YHBQYMZ4XTMJOYVSCYQ47B6ZIJRM3C3WUG7U2C5CMDXB5DR6S`
-  - Configured as `[stellar] verifier_contract_id` in `env.example.ini` and local `env.ini`.
+  - Configured as `STELLAR_VERIFIER_CONTRACT_ID` in `.env.example` and local `.env`.
 - **Application adapters and lifecycle:** the Soroban adapter exposes `cancelBatch` (stub and live contract invocation). The escrow adapter exposes `refundEscrow` and is called only after on-chain cancellation succeeds. Batches gain `expiresAt`, `cancelledAt`, cancellation/refund transaction metadata, and retryable `refundStatus` (`none` / `pending` / `refunded` / `failed`). Cancellation requires an MPC Approver (checker) role, an expired batch, and at least one unclaimed leaf; refund amount is computed exactly from unclaimed claim stroops. A refund failure leaves `refund_status = failed` with the on-chain cancellation persisted, and retrying the cancel action only retries the escrow refund.
 - **Auditability:** `BATCH_EXPIRY_SET`, `BATCH_CANCELLED`, `BATCH_REFUNDED` and `BATCH_REFUND_FAILED` audit events carry batch ID, amounts and Stellar Explorer transaction links; the Privacy Explorer surfaces the cancellation and refund links.
 

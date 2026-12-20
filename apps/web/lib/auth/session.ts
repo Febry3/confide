@@ -10,7 +10,7 @@ import type { SessionPayload } from "./schema";
 function resolveSigningSecret(): string {
   const configured = getConfig().app.sessionSecret.trim();
   if (configured.length >= 16) return configured;
-  // Safe derived fallback for ephemeral CI/test runs where env.ini is absent.
+  // Safe derived fallback for ephemeral CI/test runs where .env is absent.
   return crypto
     .createHash("sha256")
     .update(`confide-session-fallback:${getConfig().app.baseUrl}:${getConfig().app.dataDir}`)

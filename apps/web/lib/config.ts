@@ -69,29 +69,61 @@ const PasskeySchema = z.object({
   relayerApiKey: z.string(),
 });
 
+const EmailProviderSchema = z.enum(["resend", "gmail"]);
+
+const SmtpTimeoutSchema = z
+  .string()
+  .min(1)
+  .default("30s")
+  .refine(
+    (value) => /^\d+(?:\.\d+)?\s*(?:ms|s|m)?$/i.test(value.trim()),
+    "GMAIL_SMTP_TIMEOUT must be a duration such as 30s, 500ms, or 2m",
+  );
+
 const EmailSchema = z
   .object({
     adapterMode: AdapterModeSchema.default("stub"),
+    provider: EmailProviderSchema.default("resend"),
     resendApiKey: z.string().default(""),
     fromEmail: z.string().default("payroll@confide.test"),
     fromName: z.string().min(1).default("Confide Payroll"),
+    gmailUsername: z.string().default(""),
+    gmailAppPassword: z.string().default(""),
+    gmailFromName: z.string().default(""),
+    gmailSmtpTimeout: SmtpTimeoutSchema,
   })
   .superRefine((value, context) => {
-    if (value.adapterMode === "live") {
-      if (value.resendApiKey.trim() === "") {
+    if (value.adapterMode !== "live") return;
+    if (value.provider === "gmail") {
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.gmailUsername.trim())) {
         context.addIssue({
           code: "custom",
-          path: ["resendApiKey"],
-          message: "Email live mode requires email.resend_api_key (Resend API key)",
+          path: ["gmailUsername"],
+          message: "Email live mode with provider=gmail requires a valid GMAIL_USERNAME address",
         });
       }
-      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.fromEmail.trim())) {
+      if (value.gmailAppPassword.trim() === "") {
         context.addIssue({
           code: "custom",
-          path: ["fromEmail"],
-          message: "Email live mode requires a valid email.from_email address",
+          path: ["gmailAppPassword"],
+          message: "Email live mode with provider=gmail requires GMAIL_APP_PASSWORD",
         });
       }
+      return;
+    }
+    if (value.resendApiKey.trim() === "") {
+      context.addIssue({
+        code: "custom",
+        path: ["resendApiKey"],
+        message: "Email live mode requires email.resend_api_key (Resend API key)",
+      });
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.fromEmail.trim())) {
+      context.addIssue({
+        code: "custom",
+        path: ["fromEmail"],
+        message: "Email live mode requires a valid email.from_email address",
+      });
     }
   });
 
@@ -240,9 +272,14 @@ export const ConfigSchema = z.object({
   passkey: PasskeySchema,
   email: EmailSchema.default({
     adapterMode: "stub",
+    provider: "resend",
     resendApiKey: "",
     fromEmail: "payroll@confide.test",
     fromName: "Confide Payroll",
+    gmailUsername: "",
+    gmailAppPassword: "",
+    gmailFromName: "",
+    gmailSmtpTimeout: "30s",
   }),
   zk: ZkSchema,
   fystack: FystackSchema,
@@ -260,39 +297,62 @@ export const ConfigSchema = z.object({
 
 export type AppConfig = z.infer<typeof ConfigSchema>;
 
-type IniDocument = Record<string, Record<string, string>>;
-
-function parseIni(content: string): IniDocument {
-  const sections: IniDocument = {};
-  let currentSection = "app";
+function parseEnvFile(content: string): Record<string, string> {
+  const result: Record<string, string> = {};
   for (const rawLine of content.split(/\r?\n/)) {
-    const line = rawLine.trim();
-    if (!line || line.startsWith("#") || line.startsWith(";")) continue;
-    if (line.startsWith("[") && line.endsWith("]")) {
-      currentSection = line.slice(1, -1).trim();
-      if (!sections[currentSection]) sections[currentSection] = {};
-      continue;
-    }
+    let line = rawLine.trim();
+    if (!line || line.startsWith("#")) continue;
+    if (line.startsWith("export ")) line = line.slice("export ".length).trim();
     const eq = line.indexOf("=");
     if (eq <= 0) continue;
     const key = line.slice(0, eq).trim();
-    const value = line.slice(eq + 1).trim();
-    const section = sections[currentSection] ?? {};
-    section[key] = value;
-    sections[currentSection] = section;
+    if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(key)) continue;
+    let value = line.slice(eq + 1).trim();
+    if (
+      value.length >= 2 &&
+      ((value.startsWith('"') && value.endsWith('"')) ||
+        (value.startsWith("'") && value.endsWith("'")))
+    ) {
+      const quote = value[0];
+      value = value.slice(1, -1);
+      if (quote === '"') {
+        value = value
+          .replace(/\\n/g, "\n")
+          .replace(/\\r/g, "\r")
+          .replace(/\\t/g, "\t")
+          .replace(/\\"/g, '"')
+          .replace(/\\\\/g, "\\");
+      }
+    } else {
+      const commentIndex = value.search(/\s#/);
+      if (commentIndex >= 0) value = value.slice(0, commentIndex).trim();
+    }
+    result[key] = value;
   }
-  return sections;
+  return result;
 }
 
-function findEnvIniPath(): string | null {
-  const explicit = process.env.ENV_INI_PATH;
+function findEnvFilePath(): string | null {
+  const explicit = process.env.ENV_FILE_PATH?.trim();
   if (explicit && fs.existsSync(explicit)) return explicit;
   const candidates = [
-    path.resolve(process.cwd(), "env.ini"),
-    path.resolve(process.cwd(), "../../env.ini"),
+    path.resolve(process.cwd(), ".env"),
+    path.resolve(process.cwd(), "../.env"),
+    path.resolve(process.cwd(), "../../.env"),
   ];
   return candidates.find((candidate) => fs.existsSync(candidate)) ?? null;
 }
+
+function loadEnvFile(): void {
+  const envPath = findEnvFilePath();
+  if (!envPath) return;
+  const parsed = parseEnvFile(fs.readFileSync(envPath, "utf8"));
+  for (const [key, value] of Object.entries(parsed)) {
+    if (process.env[key] === undefined) process.env[key] = value;
+  }
+}
+
+loadEnvFile();
 
 function optionalNumber(value: string | undefined): number | undefined {
   if (value === undefined || value.trim() === "") return undefined;
@@ -317,26 +377,11 @@ function normalizeAiApiStyle(value: string): string {
 }
 
 export function buildConfig(): AppConfig {
-  const iniPath = findEnvIniPath();
-  const ini = iniPath ? parseIni(fs.readFileSync(iniPath, "utf8")) : {};
-  const get = (section: string, key: string, fallback = ""): string =>
-    ini[section]?.[key] ?? fallback;
-  const env = (name: string, fallback: string): string => process.env[name] ?? fallback;
-
-  const appDataDir = env("DATA_DIR", get("app", "data_dir", ".data"));
-  const databaseUrl = firstNonEmpty(
-    env("DATABASE_URL", ""),
-    get("database", "url", ""),
-  );
-  const configuredDriver = firstNonEmpty(
-    env("DATABASE_DRIVER", ""),
-    get("database", "driver", ""),
-  ).toLowerCase();
+  const appDataDir = firstNonEmpty(process.env.DATA_DIR, ".data");
+  const databaseUrl = firstNonEmpty(process.env.DATABASE_URL);
+  const configuredDriver = firstNonEmpty(process.env.DATABASE_DRIVER).toLowerCase();
   const databaseDriver = configuredDriver || (databaseUrl !== "" ? "postgres" : "pglite");
-  const configuredSsl = firstNonEmpty(
-    env("DATABASE_SSL", ""),
-    get("database", "ssl", ""),
-  ).toLowerCase();
+  const configuredSsl = firstNonEmpty(process.env.DATABASE_SSL).toLowerCase();
   const defaultSsl = (() => {
     if (databaseDriver !== "postgres" || databaseUrl === "") return "disable";
     try {
@@ -350,211 +395,151 @@ export function buildConfig(): AppConfig {
     }
   })();
   const pgliteDataDir = firstNonEmpty(
-    env("DATABASE_PGLITE_DATA_DIR", ""),
-    get("database", "pglite_data_dir", ""),
+    process.env.DATABASE_PGLITE_DATA_DIR,
     path.join(appDataDir, "pglite"),
   );
 
   const raw = {
     app: {
-      baseUrl: env("APP_BASE_URL", get("app", "base_url", "http://localhost:3100")),
+      baseUrl: firstNonEmpty(process.env.APP_BASE_URL, "http://localhost:3100"),
       dataDir: appDataDir,
-      sessionSecret: firstNonEmpty(
-        env("APP_SESSION_SECRET", ""),
-        get("app", "session_secret", ""),
-      ),
+      sessionSecret: firstNonEmpty(process.env.APP_SESSION_SECRET),
     },
     ai: {
-      provider: normalizeAiProvider(env("AI_PROVIDER", get("ai", "provider", "stub"))),
+      provider: normalizeAiProvider(firstNonEmpty(process.env.AI_PROVIDER, "stub")),
       baseUrl: firstNonEmpty(
         process.env.AI_BASE_URL,
         process.env.OPENAI_BASE_URL,
-        get("ai", "base_url"),
-        get("ai", "openai_base_url"),
         "https://api.openai.com/v1",
       ),
-      apiKey: firstNonEmpty(
-        process.env.AI_API_KEY,
-        process.env.OPENAI_API_KEY,
-        get("ai", "api_key"),
-        get("ai", "openai_api_key"),
-      ),
+      apiKey: firstNonEmpty(process.env.AI_API_KEY, process.env.OPENAI_API_KEY),
       model: firstNonEmpty(
         process.env.AI_MODEL,
         process.env.AI_OPENAI_MODEL,
-        get("ai", "model"),
-        get("ai", "openai_model"),
         "gpt-4o-mini",
       ),
       apiStyle: normalizeAiApiStyle(
-        firstNonEmpty(process.env.AI_API_STYLE, get("ai", "api_style"), "chat"),
+        firstNonEmpty(process.env.AI_API_STYLE, "chat"),
       ),
-      policyCapUsd:
-        optionalNumber(process.env.AI_POLICY_CAP_USD) ??
-        optionalNumber(get("ai", "policy_cap_usd")) ??
-        10000,
+      policyCapUsd: optionalNumber(process.env.AI_POLICY_CAP_USD) ?? 10000,
     },
     stellar: {
-      network: env("STELLAR_NETWORK", get("stellar", "network", "testnet")),
-      rpcUrl: env("STELLAR_RPC_URL", get("stellar", "rpc_url", TESTNET_RPC_URL)),
-      networkPassphrase: env(
-        "STELLAR_NETWORK_PASSPHRASE",
-        get("stellar", "network_passphrase", TESTNET_PASSPHRASE),
+      network: firstNonEmpty(process.env.STELLAR_NETWORK, "testnet"),
+      rpcUrl: firstNonEmpty(process.env.STELLAR_RPC_URL, TESTNET_RPC_URL),
+      networkPassphrase: firstNonEmpty(
+        process.env.STELLAR_NETWORK_PASSPHRASE,
+        TESTNET_PASSPHRASE,
       ),
-      horizonUrl: env(
-        "STELLAR_HORIZON_URL",
-        get("stellar", "horizon_url", TESTNET_HORIZON_URL),
+      horizonUrl: firstNonEmpty(process.env.STELLAR_HORIZON_URL, TESTNET_HORIZON_URL),
+      verifierContractId: firstNonEmpty(process.env.STELLAR_VERIFIER_CONTRACT_ID),
+      escrowContractId: firstNonEmpty(process.env.STELLAR_ESCROW_CONTRACT_ID),
+      escrowDeployTxHash: firstNonEmpty(process.env.STELLAR_ESCROW_DEPLOY_TX_HASH),
+      usdcAssetIssuer: firstNonEmpty(
+        process.env.STELLAR_USDC_ASSET_ISSUER,
+        "GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5",
       ),
-      verifierContractId: env(
-        "STELLAR_VERIFIER_CONTRACT_ID",
-        get("stellar", "verifier_contract_id", ""),
+      deployerIdentity: firstNonEmpty(
+        process.env.STELLAR_DEPLOYER_IDENTITY,
+        "employer",
       ),
-      escrowContractId: env(
-        "STELLAR_ESCROW_CONTRACT_ID",
-        get("stellar", "escrow_contract_id", ""),
-      ),
-      escrowDeployTxHash: env(
-        "STELLAR_ESCROW_DEPLOY_TX_HASH",
-        get("stellar", "escrow_deploy_tx_hash", ""),
-      ),
-      usdcAssetIssuer: env(
-        "STELLAR_USDC_ASSET_ISSUER",
-        get("stellar", "usdc_asset_issuer", "GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5"),
-      ),
-      deployerIdentity: env(
-        "STELLAR_DEPLOYER_IDENTITY",
-        get("stellar", "deployer_identity", "employer"),
-      ),
-      deployerPublicKey: env(
-        "STELLAR_DEPLOYER_PUBLIC_KEY",
-        get("stellar", "deployer_public_key", ""),
-      ),
-      deployerSecretKey: env(
-        "STELLAR_DEPLOYER_SECRET_KEY",
-        get("stellar", "deployer_secret_key", ""),
-      ),
-      adapterMode: env("STELLAR_ADAPTER_MODE", get("stellar", "adapter_mode", "stub")),
+      deployerPublicKey: firstNonEmpty(process.env.STELLAR_DEPLOYER_PUBLIC_KEY),
+      deployerSecretKey: firstNonEmpty(process.env.STELLAR_DEPLOYER_SECRET_KEY),
+      adapterMode: firstNonEmpty(process.env.STELLAR_ADAPTER_MODE, "stub"),
     },
     reflector: {
-      adapterMode: env("REFLECTOR_ADAPTER_MODE", get("reflector", "adapter_mode", "stub")),
-      contractId: env("REFLECTOR_CONTRACT_ID", get("reflector", "contract_id", "")),
-      maxAgeSeconds:
-        optionalNumber(process.env.REFLECTOR_MAX_AGE_SECONDS) ??
-        optionalNumber(get("reflector", "max_age_seconds")) ??
-        300,
+      adapterMode: firstNonEmpty(process.env.REFLECTOR_ADAPTER_MODE, "stub"),
+      contractId: firstNonEmpty(process.env.REFLECTOR_CONTRACT_ID),
+      maxAgeSeconds: optionalNumber(process.env.REFLECTOR_MAX_AGE_SECONDS) ?? 300,
     },
     trustlessWork: {
-      adapterMode: env(
-        "TRUSTLESS_WORK_ADAPTER_MODE",
-        get("trustless_work", "adapter_mode", "stub"),
+      adapterMode: firstNonEmpty(process.env.TRUSTLESS_WORK_ADAPTER_MODE, "stub"),
+      apiUrl: firstNonEmpty(
+        process.env.TRUSTLESS_WORK_API_URL,
+        "https://beta.api.trustlesswork.com",
       ),
-      apiUrl: env(
-        "TRUSTLESS_WORK_API_URL",
-        get("trustless_work", "api_url", "https://beta.api.trustlesswork.com"),
-      ),
-      apiKey: env("TRUSTLESS_WORK_API_KEY", get("trustless_work", "api_key", "")),
-      escrowFactory: env(
-        "TRUSTLESS_WORK_ESCROW_FACTORY",
-        get("trustless_work", "escrow_factory", ""),
-      ),
+      apiKey: firstNonEmpty(process.env.TRUSTLESS_WORK_API_KEY),
+      escrowFactory: firstNonEmpty(process.env.TRUSTLESS_WORK_ESCROW_FACTORY),
     },
     passkey: {
-      adapterMode: env("PASSKEY_ADAPTER_MODE", get("passkey", "adapter_mode", "stub")),
-      walletWasmHash: env("PASSKEY_WALLET_WASM_HASH", get("passkey", "wallet_wasm_hash", "")),
-      relayerBaseUrl: env(
-        "PASSKEY_RELAYER_BASE_URL",
-        get("passkey", "relayer_base_url", ""),
-      ),
-      relayerApiKey: env(
-        "PASSKEY_RELAYER_API_KEY",
-        get("passkey", "relayer_api_key", ""),
-      ),
+      adapterMode: firstNonEmpty(process.env.PASSKEY_ADAPTER_MODE, "stub"),
+      walletWasmHash: firstNonEmpty(process.env.PASSKEY_WALLET_WASM_HASH),
+      relayerBaseUrl: firstNonEmpty(process.env.PASSKEY_RELAYER_BASE_URL),
+      relayerApiKey: firstNonEmpty(process.env.PASSKEY_RELAYER_API_KEY),
     },
-    email: {
-      adapterMode: env("EMAIL_ADAPTER_MODE", get("email", "adapter_mode", "stub")),
-      resendApiKey: firstNonEmpty(
-        env("EMAIL_RESEND_API_KEY", ""),
-        env("RESEND_API_KEY", ""),
-        get("email", "resend_api_key", ""),
-      ),
-      fromEmail: firstNonEmpty(
-        env("EMAIL_FROM_EMAIL", ""),
-        get("email", "from_email", ""),
-        "payroll@confide.test",
-      ),
-      fromName: firstNonEmpty(
-        env("EMAIL_FROM_NAME", ""),
-        get("email", "from_name", ""),
+    email: (() => {
+      const provider = firstNonEmpty(process.env.EMAIL_PROVIDER, "resend").toLowerCase();
+      const gmailUsername = firstNonEmpty(process.env.GMAIL_USERNAME);
+      const gmailFromName = firstNonEmpty(process.env.GMAIL_FROM_NAME);
+      const configuredFromName = firstNonEmpty(
+        process.env.EMAIL_FROM_NAME,
         "Confide Payroll",
-      ),
-    },
+      );
+      const isGmail = provider === "gmail";
+      return {
+        adapterMode: firstNonEmpty(process.env.EMAIL_ADAPTER_MODE, "stub"),
+        provider,
+        resendApiKey: firstNonEmpty(
+          process.env.EMAIL_RESEND_API_KEY,
+          process.env.RESEND_API_KEY,
+        ),
+        fromEmail: isGmail
+          ? firstNonEmpty(gmailUsername, process.env.EMAIL_FROM_EMAIL, "payroll@confide.test")
+          : firstNonEmpty(process.env.EMAIL_FROM_EMAIL, "payroll@confide.test"),
+        fromName: isGmail
+          ? firstNonEmpty(gmailFromName, configuredFromName)
+          : configuredFromName,
+        gmailUsername,
+        gmailAppPassword: firstNonEmpty(process.env.GMAIL_APP_PASSWORD),
+        gmailFromName,
+        gmailSmtpTimeout: firstNonEmpty(process.env.GMAIL_SMTP_TIMEOUT, "30s"),
+      };
+    })(),
     zk: {
-      adapterMode: env("ZK_ADAPTER_MODE", get("zk", "adapter_mode", "stub")),
-      circuitArtifactsDir: env(
-        "ZK_CIRCUIT_ARTIFACTS_DIR",
-        get("zk", "circuit_artifacts_dir", "circom/build"),
+      adapterMode: firstNonEmpty(process.env.ZK_ADAPTER_MODE, "stub"),
+      circuitArtifactsDir: firstNonEmpty(
+        process.env.ZK_CIRCUIT_ARTIFACTS_DIR,
+        "circom/build",
       ),
-      artifactsBaseUrl: firstNonEmpty(
-        env("ZK_ARTIFACTS_BASE_URL", ""),
-        get("zk", "artifacts_base_url", ""),
-      ).replace(/\/+$/, ""),
-      circuitDepth:
-        optionalNumber(process.env.ZK_CIRCUIT_DEPTH) ??
-        optionalNumber(get("zk", "circuit_depth")) ??
-        20,
-      claimSigningSecret: env(
-        "ZK_CLAIM_SIGNING_SECRET",
-        get("zk", "claim_signing_secret", ""),
-      ),
-      setupEntropy: env("ZK_SETUP_ENTROPY", get("zk", "setup_entropy", "")),
+      artifactsBaseUrl: firstNonEmpty(process.env.ZK_ARTIFACTS_BASE_URL).replace(/\/+$/, ""),
+      circuitDepth: optionalNumber(process.env.ZK_CIRCUIT_DEPTH) ?? 20,
+      claimSigningSecret: firstNonEmpty(process.env.ZK_CLAIM_SIGNING_SECRET),
+      setupEntropy: firstNonEmpty(process.env.ZK_SETUP_ENTROPY),
     },
     fystack: {
-      adapterMode: env("FYSTACK_ADAPTER_MODE", get("fystack", "adapter_mode", "stub")),
-      environment: env("FYSTACK_ENVIRONMENT", get("fystack", "environment", "sandbox"))
+      adapterMode: firstNonEmpty(process.env.FYSTACK_ADAPTER_MODE, "stub"),
+      environment: firstNonEmpty(
+        process.env.FYSTACK_ENVIRONMENT,
+        "sandbox",
+      )
         .trim()
         .toLowerCase(),
-      apiUrl: env("FYSTACK_API_URL", get("fystack", "api_url", FYSTACK_SANDBOX_API_URL)),
-      apiKey: env("FYSTACK_API_KEY", get("fystack", "api_key", "")),
-      apiSecret: env("FYSTACK_API_SECRET", get("fystack", "api_secret", "")),
-      workspaceId: env("FYSTACK_WORKSPACE_ID", get("fystack", "workspace_id", "")),
-      walletId: env("FYSTACK_WALLET_ID", get("fystack", "wallet_id", "")),
-      usdcAssetId: env("FYSTACK_USDC_ASSET_ID", get("fystack", "usdc_asset_id", "")),
-      xlmAssetId: env("FYSTACK_XLM_ASSET_ID", get("fystack", "xlm_asset_id", "")),
+      apiUrl: firstNonEmpty(process.env.FYSTACK_API_URL, FYSTACK_SANDBOX_API_URL),
+      apiKey: firstNonEmpty(process.env.FYSTACK_API_KEY),
+      apiSecret: firstNonEmpty(process.env.FYSTACK_API_SECRET),
+      workspaceId: firstNonEmpty(process.env.FYSTACK_WORKSPACE_ID),
+      walletId: firstNonEmpty(process.env.FYSTACK_WALLET_ID),
+      usdcAssetId: firstNonEmpty(process.env.FYSTACK_USDC_ASSET_ID),
+      xlmAssetId: firstNonEmpty(process.env.FYSTACK_XLM_ASSET_ID),
     },
     scheduler: {
-      secret: firstNonEmpty(
-        env("SCHEDULER_SECRET", ""),
-        get("scheduler", "secret", ""),
-      ),
+      secret: firstNonEmpty(process.env.SCHEDULER_SECRET),
     },
     tax: {
       estimatorEnabledDefault: (() => {
-        const raw = firstNonEmpty(
-          env("TAX_ESTIMATOR_ENABLED_DEFAULT", ""),
-          get("tax", "estimator_enabled_default", ""),
-        ).toLowerCase();
-        return raw === "true" || raw === "1" || raw === "yes";
+        const rawValue = firstNonEmpty(process.env.TAX_ESTIMATOR_ENABLED_DEFAULT).toLowerCase();
+        return rawValue === "true" || rawValue === "1" || rawValue === "yes";
       })(),
     },
     reminders: {
-      defaultDelayDays:
-        optionalNumber(process.env.REMINDER_DELAY_DAYS) ??
-        optionalNumber(get("reminders", "default_delay_days")) ??
-        7,
-      defaultMaxReminders:
-        optionalNumber(process.env.REMINDER_MAX_REMINDERS) ??
-        optionalNumber(get("reminders", "default_max_reminders")) ??
-        3,
+      defaultDelayDays: optionalNumber(process.env.REMINDER_DELAY_DAYS) ?? 7,
+      defaultMaxReminders: optionalNumber(process.env.REMINDER_MAX_REMINDERS) ?? 3,
     },
     database: {
       driver: databaseDriver,
       url: databaseUrl,
       pgliteDataDir,
       ssl: configuredSsl || defaultSsl,
-      maxConnections:
-        optionalNumber(process.env.DATABASE_MAX_CONNECTIONS) ??
-        optionalNumber(get("database", "max_connections")) ??
-        10,
+      maxConnections: optionalNumber(process.env.DATABASE_MAX_CONNECTIONS) ?? 10,
     },
   };
 

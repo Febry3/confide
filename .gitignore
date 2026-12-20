@@ -16,9 +16,6 @@ target/
 *.wasm
 
 # Environment & Secrets (NEVER commit)
-env.ini
-*.local.ini
-!env.example.ini
 .env
 .env.*
 !.env.example
@@ -43,3 +40,5 @@ e2e/.auth/
 .vscode/
 .idea/
 *.log
+/landing-gap-fixed.png
+contracts/zk-payroll-verifier/test_snapshots/
