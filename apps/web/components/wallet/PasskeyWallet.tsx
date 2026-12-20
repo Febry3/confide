@@ -10,6 +10,7 @@ import {
 import { formatStroops } from "@/lib/fx/math";
 import { ui } from "@/lib/ds-ui";
 import { connectFreighterWallet } from "@/lib/claim/freighter-adapter";
+import { toast } from "@/components/design-system/sonner";
 
 function parseUsdcToStroops(input: string): string {
   const value = input.trim();
@@ -32,8 +33,6 @@ export default function PasskeyWallet() {
   const [amount, setAmount] = useState("");
   const [sending, setSending] = useState(false);
   const [freighterLoading, setFreighterLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [status, setStatus] = useState<string | null>(null);
   const [txHash, setTxHash] = useState<string | null>(null);
   const sessionRef = useRef<PasskeyWalletSession | null>(null);
 
@@ -47,7 +46,7 @@ export default function PasskeyWallet() {
       const balance = await session.getUsdcBalanceStroops();
       setBalanceStroops(balance);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not read USDC balance");
+      toast.error(err instanceof Error ? err.message : "Could not read USDC balance");
     } finally {
       setRefreshing(false);
     }
@@ -55,16 +54,15 @@ export default function PasskeyWallet() {
 
   async function handleConnect() {
     setConnecting(true);
-    setError(null);
-    setStatus(null);
     setTxHash(null);
     try {
       const session = await connectPasskeyWalletSession();
       sessionRef.current = session;
       setAddress(session.address);
       await refreshBalance(session);
+      toast.success("Passkey wallet connected");
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Passkey connection failed");
+      toast.error(err instanceof Error ? err.message : "Passkey connection failed");
     } finally {
       setConnecting(false);
     }
@@ -73,7 +71,6 @@ export default function PasskeyWallet() {
   async function handleRefresh() {
     const session = sessionRef.current;
     if (!session) return;
-    setError(null);
     await refreshBalance(session);
   }
 
@@ -82,8 +79,6 @@ export default function PasskeyWallet() {
     const session = sessionRef.current;
     if (!session) return;
     setSending(true);
-    setError(null);
-    setStatus(null);
     setTxHash(null);
     try {
       const amountStroops = parseUsdcToStroops(amount);
@@ -95,11 +90,13 @@ export default function PasskeyWallet() {
         amountStroops,
       });
       setTxHash(result.txHash);
-      setStatus(`Sent ${formatStroops(BigInt(amountStroops))} USDC to ${recipient.trim()}`);
+      toast.success(
+        `Transfer confirmed — sent ${formatStroops(BigInt(amountStroops))} USDC to ${recipient.trim()}`,
+      );
       setAmount("");
       await refreshBalance(session);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "USDC transfer failed");
+      toast.error(err instanceof Error ? err.message : "USDC transfer failed");
     } finally {
       setSending(false);
     }
@@ -107,14 +104,12 @@ export default function PasskeyWallet() {
 
   async function handleConnectFreighter() {
     setFreighterLoading(true);
-    setError(null);
-    setStatus(null);
     try {
       const connected = await connectFreighterWallet();
       setRecipient(connected.address);
-      setStatus(`Connected Freighter Testnet wallet ${connected.address}`);
+      toast.success(`Connected Freighter Testnet wallet ${connected.address}`);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not connect Freighter");
+      toast.error(err instanceof Error ? err.message : "Could not connect Freighter");
     } finally {
       setFreighterLoading(false);
     }
@@ -124,9 +119,9 @@ export default function PasskeyWallet() {
     if (!address) return;
     try {
       await navigator.clipboard.writeText(address);
-      setStatus("Wallet address copied");
+      toast.success("Wallet address copied");
     } catch {
-      setStatus("Copy unavailable; select the address manually");
+      toast.info("Copy unavailable; select the address manually");
     }
   }
 
@@ -151,17 +146,6 @@ export default function PasskeyWallet() {
           My Payouts
         </Link>
       </div>
-
-      {error ? (
-        <p role="alert" className={`${ui.alertBase} ${ui.alertError} mb-4`}>
-          {error}
-        </p>
-      ) : null}
-      {status ? (
-        <p role="status" className={`${ui.alertBase} ${ui.alertSuccess} mb-4`}>
-          {status}
-        </p>
-      ) : null}
 
       <section className={ui.card} aria-labelledby="wallet-connect-heading">
         <div className={ui.sectionHead}>
