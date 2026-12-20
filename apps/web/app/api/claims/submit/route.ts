@@ -7,6 +7,7 @@ import { ClaimDomainError, submitClaim } from "@/lib/claims/service";
 import { FxDomainError } from "@/lib/fx/service";
 
 export const runtime = "nodejs";
+export const maxDuration = 60;
 
 function errorResponse(status: number, code: string, message: string): NextResponse {
   return NextResponse.json(

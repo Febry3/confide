@@ -10,6 +10,7 @@ import {
 import { ReminderDomainError, sendManualBatchReminders } from "@/lib/reminders/service";
 
 export const runtime = "nodejs";
+export const maxDuration = 60;
 
 function errorResponse(
   status: number,

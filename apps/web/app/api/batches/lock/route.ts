@@ -11,6 +11,7 @@ import { recordAuditEvent, resolveRequestOrgContext, resolveSessionContext } fro
 import { isAuditorRole } from "@/lib/auth/roles";
 
 export const runtime = "nodejs";
+export const maxDuration = 60;
 
 function errorResponse(status: number, code: string, message: string, details?: string[]): NextResponse {
   return NextResponse.json(

@@ -8,6 +8,7 @@ import { DraftDomainError, lockPayrollDraft } from "@/lib/drafts/service";
 import { FxDomainError } from "@/lib/fx/service";
 
 export const runtime = "nodejs";
+export const maxDuration = 60;
 
 function errorResponse(
   status: number,

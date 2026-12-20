@@ -5,6 +5,7 @@ import { DraftErrorResponseSchema } from "@/lib/drafts/schema";
 import { DraftDomainError, approvePayrollDraft } from "@/lib/drafts/service";
 
 export const runtime = "nodejs";
+export const maxDuration = 60;
 
 function errorResponse(
   status: number,

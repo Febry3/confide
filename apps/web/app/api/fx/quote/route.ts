@@ -3,6 +3,7 @@ import { FxErrorResponseSchema, FxQuoteRequestSchema } from "@/lib/fx/schema";
 import { FxDomainError, quoteBatch } from "@/lib/fx/service";
 
 export const runtime = "nodejs";
+export const maxDuration = 60;
 
 function fxError(error: FxDomainError): NextResponse {
   return NextResponse.json(

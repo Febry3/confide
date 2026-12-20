@@ -3,6 +3,7 @@ import { z } from "zod";
 import { getConfig } from "@/lib/config";
 
 export const runtime = "nodejs";
+export const maxDuration = 60;
 
 const RelayRequestSchema = z.object({
   signedTx: z.string().min(1),

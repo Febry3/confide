@@ -1,12 +1,135 @@
-# Compliant Confidential B2B Payroll & Vendor Escrow
+<div align="center">
 
-Stellar Testnet hackathon project built for both:
-- **Build Your Bridge: Hackathon** — 4/4 bonus tools: **ZK on Soroban**, **Reflector Oracle**, **Trustless Work Escrow**, and **Passkey Smart Wallets + OpenZeppelin Relayer Channels**.
-- **Stellar Payments with Fystack & Gaian** — corporate payroll funding through a **Fystack Sandbox MPC Treasury** on Stellar Testnet.
+# Confide
 
-Companies pay global contractors and vendors in USDC confidentially while mathematically enforcing KYC compliance on-chain using Groth16 zero-knowledge proofs on Soroban. Salaries, recipient identities, Merkle leaves, and claim secrets never reach Fystack, Soroban, or the public ledger.
+**Compliant Confidential B2B Payroll & Vendor Escrow on Stellar**
 
-## Non-Overlapping Architecture
+Pay global contractors and vendors in USDC without publishing a single salary — while proving, in zero knowledge, that every payout is KYC-compliant.
+
+`Stellar Testnet only` · `Soroban ZK (Groth16 / BN254)` · `Passkey wallets` · `Non-custodial escrow`
+
+Built for the **Build Your Bridge: Hackathon** (4/4 bonus tools: ZK on Soroban, Trustless Work, Passkey Smart Wallets, Reflector Oracle) and **Stellar Payments with Fystack & Gaian**.
+
+</div>
+
+---
+
+## Demo
+
+- Landing-page product film: [`demos/confide-45s-social-cut.mp4`](demos/confide-45s-social-cut.mp4)
+- Kinetic hero film: [`demos/confide-hero-demo.mp4`](demos/confide-hero-demo.mp4)
+- Full operations walkthrough: [`demos/confide-payroll-operations-demo.webm`](demos/confide-payroll-operations-demo.webm)
+
+## Hackathon tracks
+
+Confide is submitted to two tracks.
+
+### 1. Build Your Bridge: Hackathon (Stellar Chile, Stellar Türkiye, Rise In)
+
+> Build on Stellar in any of these areas: **Payments & Remittances**, **DeFi & Savings**, or **Open / Builder Tools**. Using two or more ecosystem tools (Reflector, Trustless Work, Passkey Kit / Smart Wallets, ZK on Soroban) earns a bonus. Prizes: 1st 600 USDC · 2nd 300 USDC · 3rd 200 USDC.
+
+| Requirement | How Confide meets it |
+| --- | --- |
+| **Area: Payments & Remittances** (primary) | Cross-border B2B payroll and vendor payouts in USDC for contractors paid in CLP, TRY and IDR. |
+| **Area: Open / Builder Tools** (secondary) | The `packages/zk-compliance` SDK (Merkle builder, claim credentials, browser Groth16 prover, Soroban verifier bindings) is reusable by other Stellar builders. See [`packages/zk-compliance/README.md`](packages/zk-compliance/README.md). |
+| **Bonus: 2+ ecosystem tools** | **All four are integrated (4/4).** |
+| ↳ **ZK on Soroban** | Circom Groth16 (BN254) compliance circuit, verified on-chain by the Soroban verifier using Protocol 25 BN254 host functions, with a nullifier registry. |
+| ↳ **Trustless Work** | Non-custodial per-batch escrow: deploy, fund and release through the `@trustless-work/escrow` adapter. |
+| ↳ **Passkey Kit / Smart Wallets** | `passkey-kit` creates a fresh `C...` smart wallet from Face ID / Touch ID for each claim, with no seed phrase. Fees are sponsored through an OpenZeppelin Relayer. |
+| ↳ **Reflector** | Reflector oracle quotes (with timestamp and staleness checks) price CLP/TRY/IDR/USD obligations into exact USDC stroops. |
+
+Each integration has a `stub` and a `live` mode. See [Free Stellar Testnet Activation Guide](#free-stellar-testnet-activation-guide) and [Deployed Stellar Testnet Contracts](#deployed-stellar-testnet-contracts) for what runs live on Testnet.
+
+### 2. Stellar Payments with Fystack & Gaian
+
+> Build a payments or remittances app on Stellar using the Fystack or Gaian APIs. Use Fystack for MPC wallets and custody with XLM and USDC, or Gaian to let users pay local QR codes and bank accounts with crypto on Stellar. The project must integrate at least one of these APIs.
+
+| Requirement | How Confide meets it |
+| --- | --- |
+| **Payments or remittances app on Stellar** | Confidential USDC payroll and vendor escrow on Stellar Testnet. |
+| **Integrates at least one API** | **Fystack** (official `@fystack/sdk`, `Environment.Sandbox`). |
+| **MPC wallets and custody with XLM and USDC** | The corporate treasury is a Fystack Sandbox MPC wallet on Stellar Testnet. The app provisions it, reads XLM and USDC balances and the USDC trustline, and gates batch locking on `mpcUsdc >= batchTotal`. |
+| **Funding flow** | One idempotent aggregate USDC transfer (`X-Idempotency-Key` derived from the batch ID) moves funds from the MPC treasury into the escrow. It follows the full lifecycle (`PENDING_APPROVAL` to `EXECUTED`, with `FAILED` and `CANCELLED` aborting cleanly). The Merkle root is committed only after `EXECUTED`. |
+| **Privacy boundary** | Fystack receives only the aggregate total, destination, asset and an opaque batch reference. It never sees salaries, recipients, Merkle leaves or claim credentials. |
+| **Gaian** | Not integrated. Confide uses Fystack for this track. |
+
+Setup steps for Fystack Sandbox are in [Free Stellar Testnet Activation Guide](#1-fystack-sandbox-corporate-mpc-treasury), and the API surface is in [Fystack MPC Treasury APIs & Safety Invariants](#fystack-mpc-treasury-apis--safety-invariants).
+
+## Contents
+
+- [Demo](#demo) · [Hackathon tracks](#hackathon-tracks) · [The problem](#the-problem)
+- [Products](#products)
+- [Core mechanisms](#core-mechanisms)
+- [How a payout flows](#how-a-payout-flows)
+- [Who does what](#who-does-what)
+- [Tech stack](#tech-stack)
+- [Repository structure](#repository-structure) · [Architecture](#architecture-diagram)
+- [Local setup](#local-setup) · [Testnet activation guide](#free-stellar-testnet-activation-guide)
+- [Demo walkthroughs](#2-minute-judges-demo-walkthrough) · [Deployed contracts](#deployed-stellar-testnet-contracts)
+- [Builder SDK & docs](#builder-sdk--documentation) · [Security boundaries](#security--non-custodial-boundaries)
+
+## The problem
+
+On a public ledger every salary, vendor rate and recipient wallet is visible to competitors. Privacy mixers solve that but are unusable for businesses that must enforce KYC. And finance teams still reconcile messy multi-currency CSVs and invoices by hand, while contractors fight seed phrases just to get paid.
+
+**Confide keeps amounts and identities off-chain, proves compliance on-chain, and removes crypto friction for the recipient.**
+
+## Products
+
+| Product | Who it is for | What it does |
+| --- | --- | --- |
+| **Employer Workspace** (`/employer`) | Finance teams | Upload CSV/PDF/image → AI audit with anomaly flags → live FX + solvency check → lock the batch into escrow → distribute private claim links. |
+| **Contractor Claim Portal** (`/claim/[token]`) | Contractors & vendors | Open a private link, sign in with Face ID / Touch ID, generate a ZK proof in the browser and receive USDC in a fresh wallet. No extension, no seed phrase. |
+| **Privacy Explorer** (`/dashboard/privacy`) | Finance, auditors, judges | Side-by-side view of what the public chain sees (root, total, nullifiers) vs. the redacted private vault. |
+| **Payroll Operations Suite** (`/dashboard/*`) | Finance orgs | Payee Directory, Maker/Checker approvals, recurring schedules, analytics & CSV/PDF export, claim reminders, PPh 21 estimator, batch expiry & refund. |
+| **My Payouts** (`/my-payouts`) | Contractors | Device-local payout history (never stored server-side) with export/clear. |
+| **ZK Compliance SDK** (`packages/zk-compliance`) | Stellar builders | Reusable Merkle builder, claim credentials, browser Groth16 prover and Soroban verifier bindings. |
+
+<details>
+<summary><b>Payroll Operations Suite details</b></summary>
+
+- **Payee Directory** (`/dashboard/payees`) — employees, contractors and vendors with per-org unique email, KYC flag, payout currency, default gross, optional PPh 21 profile, CSV import with row-level errors and one-click **Start payroll run**.
+- **Maker/Checker Approvals** (`/dashboard/approvals`) — Payroll Draft lifecycle `draft → submitted → approved/rejected → locked`, server-enforced roles (Finance Admin maker, MPC Approver checker, Compliance Auditor read-only), self-approval block, approval content hash verified at lock.
+- **Recurring Schedules** (`/dashboard/schedules`) — weekly/biweekly/monthly, Run now / Simulate next period, secured idempotent trigger. Schedules only create `submitted` drafts; they never approve, lock or move funds.
+- **Analytics & Reports** (`/dashboard/analytics`) — exact integer-stroop spend by currency, month-over-month, claim rate, time-to-claim, unclaimed balance, anomaly trends, CSV export and print-ready PDF view.
+- **Claim Reminders** — configurable delay/max count, automatic trigger, manual reminders from Batch Detail.
+- **Indonesian PPh 21 Estimator** — off by default per org (TER A/B/C, non-resident 20%, freelancer 50% DPP, no-NPWP surcharge); net becomes the payout leaf, withholding is an off-chain liability.
+- **Batch Expiry, Cancellation & Refund** — checker-only on-chain cancellation, claims rejected with `BATCH_CANCELLED`, unclaimed escrow refunded only after cancellation.
+
+</details>
+
+## Core mechanisms
+
+| # | Mechanism | How it works | Why it matters |
+| --- | --- | --- | --- |
+| 1 | **Zero-knowledge compliance proof** | A Circom circuit (Groth16 over BN254) proves Merkle membership, `kycVerified == 1` and a valid nullifier. Proofs are generated in the contractor's browser with `snarkjs` and verified on Soroban using Protocol 25 native BN254 host functions. | Compliance is enforced by math, not by trusting a database — without revealing who is paid or how much. |
+| 2 | **Private Merkle commitment** | Each payout is a Poseidon leaf `Poseidon(secret, amount, kycFlag, batchId)` in a depth-20 tree. Only the 32-byte root, aggregate total and escrow link go on-chain. | Salaries and recipient identities never touch the ledger. |
+| 3 | **Nullifier anti-replay + public-input binding** | The proof's public inputs bind `merkleRoot`, `nullifierHash`, recipient address and exact stroops amount. Nullifiers are stored on-chain (and in a Postgres primary-key table). | No double claims, no relayer front-running or amount tampering. |
+| 4 | **Passkey smart wallets + gasless relay** | `passkey-kit` creates a fresh `C...` Soroban smart wallet from WebAuthn biometrics; OpenZeppelin Relayer Channels sponsors the fees. | Zero seed phrases and zero XLM needed by the contractor; payout wallet is unlinkable to the employer. |
+| 5 | **Read-only AI auditor + deterministic validation** | `generateObject` + Zod extracts rows from CSV/PDF/image, then TypeScript re-checks duplicates, math, KYC and policy caps. The AI has no keys, no signing, no treasury access. | AI speeds up intake, but correctness never depends on a probabilistic model. |
+| 6 | **Oracle FX pricing + exact solvency** | Reflector oracle quotes (with on-chain timestamp / staleness check) convert CLP/TRY/IDR/USD into integer stroops (`bigint`). Lock is blocked unless `sum(leaves) === funding total` and the treasury balance and USDC trustline cover it. | No rounding drift and no under-funded batches. |
+| 7 | **Layered custody** | Fystack MPC treasury sends one idempotent aggregate transfer → Trustless Work / USDC payout escrow holds funds → only the verifier contract can release each claim. | Treasury, escrow and release authority are separated; none sees individual salaries. |
+| 8 | **Maker/Checker governance** | Server-enforced roles, approval content hash checked at lock, self-approval blocked, immutable audit log. | Finance-grade controls around every batch. |
+| 9 | **Testnet-only guard & swappable adapters** | A single Zod config loader rejects mainnet/pubnet and Fystack production hosts. Every integration (AI, Reflector, Trustless Work, Passkey, Fystack, Soroban) sits behind a port with `stub` and `live` modes. | Safe by default; deterministic offline E2E with real Groth16 proofs. |
+
+## How a payout flows
+
+```mermaid
+flowchart LR
+  A[Upload CSV / PDF] --> B[AI audit + deterministic checks]
+  B --> C[Approve clean batch]
+  C --> D[Reflector FX + solvency check]
+  D --> E[Fystack MPC aggregate funding]
+  E --> F[Trustless Work escrow]
+  F --> G[Poseidon Merkle root committed on Soroban]
+  G --> H[Private claim links]
+  H --> I[Passkey sign-in]
+  I --> J[Browser Groth16 proof]
+  J --> K[Soroban verifies, records nullifier]
+  K --> L[USDC released to fresh wallet]
+```
+
+## Who does what
 
 | Layer | Responsibility | Never does |
 | --- | --- | --- |
@@ -18,19 +141,7 @@ Companies pay global contractors and vendors in USDC confidentially while mathem
 | **OpenZeppelin Relayer** (Channels Testnet) | Gasless fee-sponsored transaction submission for Passkey Smart Wallet onboarding and claims | Never custodies employer payroll funds, Fystack keys, or withdrawal permissions |
 | **Read-only AI Auditor** | Structured extraction (`generateObject` + Zod) and deterministic validation for payroll CSVs and vendor invoices | Never holds keys, Fystack credentials, adapter instances, or withdrawal endpoints; cannot sign transactions |
 
-## Payroll Operations Layer
-
-On top of the confidential batch pipeline, Confide includes an organization-scoped payroll operations workspace:
-
-- **Payee Directory** (`/dashboard/payees`) — saved employees, contractors and vendors with unique-per-organization email, KYC flag, payout currency, default gross amount, optional PPh 21 tax profile, CSV import with row-level errors, and one-click **Start payroll run** into `/employer`.
-- **Maker/Checker Approvals** (`/dashboard/approvals`) — Payroll Draft lifecycle (`draft` → `submitted` → `approved` / `rejected` → `locked`), enforced server-side roles (Finance Admin maker, MPC Approver checker, Compliance Auditor read-only), self-approval block, required rejection reasons, approval content hash checked at lock, approval queue with totals/currencies/FX quote age/solvency/anomaly counts, member role management and one-click maker/checker/auditor demo sign-ins on `/login`.
-- **Recurring Payroll Schedules** (`/dashboard/schedules`) — weekly, biweekly and monthly schedules over selected payees, pause/resume/edit/delete, Run now and Simulate next period, secured idempotent trigger endpoint, failure reasons, approver email/dashboard notifications. Schedules only ever create `submitted` drafts and never approve, lock or call Fystack transfer paths.
-- **Payroll Analytics & Report Export** (`/dashboard/analytics`, `/dashboard/analytics/report`) — exact integer Stroops spend by currency, month-over-month totals, batches/payees paid, claim rate, average time to claim, unclaimed amount, anomaly counts over time, authenticated organization-scoped CSV exports (batch and date range) and print-ready PDF report view.
-- **Claim Reminders & Private My Payouts** (`/my-payouts`) — configurable per-organization delay/max reminders, automatic secured trigger, manual reminders from Batch Detail, Contractor Inbox Preview records; contractor payout history lives only in browser `localStorage` with local export/clear (no server-side history endpoint).
-- **Indonesian PPh 21 Estimator** — off-by-default per-organization gross-to-net estimate (monthly TER categories A/B/C, non-resident 20%, freelancer 50% DPP, no-NPWP surcharge), labelled as an estimate with regulatory basis; net becomes the Payout Leaf and withheld total stays an off-chain liability exported in CSV reports.
-- **Batch Expiry, Cancellation & Escrow Refund** — optional batch expiry, `expired` status, checker-only cancellation enforced by the cancellation-enabled ZK Payroll Verifier Contract, claim rejection with `BATCH_CANCELLED`, unclaimed Trustless Work escrow refund only after on-chain cancellation, retryable refund failure state, audit links and Privacy Explorer visibility.
-
-## Integrated Stack
+## Tech stack
 
 | Tool | Integration |
 | --- | --- |
@@ -51,7 +162,7 @@ On top of the confidential batch pipeline, Confide includes an organization-scop
 │   ├── app/api/                      # /audit, /fx/*, /treasury/*, /batches/*, /claims/*, /invoices/*, /emails/*, /dashboard/*, /health/db
 │   ├── lib/db/                       # Drizzle schema, pg/PGlite client bootstrap, repositories, seeds, legacy import
 │   ├── drizzle/                      # Generated versioned PostgreSQL SQL migrations
-│   └── lib/                          # env.ini Zod config loader, async domain services and adapters
+│   └── lib/                          # .env / Zod config loader, async domain services and adapters
 ├── packages/zk-compliance/           # Reusable ZK Compliance SDK (Merkle, claim credential, prover, Soroban bindings)
 ├── circuits/payroll_compliance.circom# Circom circuit (Merkle inclusion + KYC flag + nullifier)
 ├── contracts/
@@ -60,7 +171,7 @@ On top of the confidential batch pipeline, Confide includes an organization-scop
 ├── e2e/                              # Playwright API + browser E2E suite (real Groth16 proofs)
 ├── docs/                             # Glossary, ADRs, agent configuration
 ├── scripts/                          # ZK build/vk export helpers + optional fystack-sandbox-smoke.mjs
-├── env.example.ini                   # Committed configuration template (copy to gitignored env.ini)
+├── .env.example                   # Committed configuration template (copy to gitignored .env)
 └── package.json
 ```
 
@@ -120,7 +231,7 @@ Contractor Claim Portal (/claim/[token])
 
 ### Local PostgreSQL (Docker) or Embedded PGlite
 
-The default `[database]` section in `env.example.ini` targets a local PostgreSQL 16 container on port `5439`:
+The default database settings in `.env.example` target a local PostgreSQL 16 container on port `5439`:
 
 ```bash
 docker compose up -d postgres
@@ -130,20 +241,22 @@ pnpm db:migrate
 pnpm db:import-json -- --file=apps/web/.data/store.json
 ```
 
-The dev database is `postgresql://confide:confide_local_dev@localhost:5439/confide_payroll` and the isolated E2E database is `confide_payroll_test`. For zero-Docker local runs or CI, set `database.driver=pglite` (or `DATABASE_DRIVER=pglite`) with `pglite_data_dir` / `DATABASE_PGLITE_DATA_DIR` (e.g. `memory://` or a local directory); PGlite executes the exact same Drizzle schema, SQL migrations, constraints, and transactions in-process. Database readiness is verifiable at `GET /api/health/db` (`{ status, driver, migrationsApplied }` without exposing connection credentials).
+The dev database is `postgresql://confide:confide_local_dev@localhost:5439/confide_payroll` and the isolated E2E database is `confide_payroll_test`. For zero-Docker local runs or CI, set `DATABASE_DRIVER=pglite` with `DATABASE_PGLITE_DATA_DIR` (e.g. `memory://` or a local directory); PGlite executes the exact same Drizzle schema, SQL migrations, constraints, and transactions in-process. Database readiness is verifiable at `GET /api/health/db` (`{ status, driver, migrationsApplied }` without exposing connection credentials).
 
-### Configure `env.ini`
+### Configure `.env`
 
 ```bash
-cp env.example.ini env.ini
+cp .env.example .env
 ```
 
-Generate local secrets into the gitignored `env.ini`:
+For Vercel deployment (project root `apps/web`, environment variable checklist, Cron and ZK artifact setup), see [`docs/vercel-deployment.md`](docs/vercel-deployment.md).
+
+Generate local secrets into the gitignored `.env`:
 
 ```bash
 # Example: generate local setup entropy + claim signing secret
 node -e "const c=require('crypto'); console.log(c.randomBytes(32).toString('hex'))"
-# Put values in [zk] setup_entropy / claim_signing_secret
+# Put values in ZK_SETUP_ENTROPY / ZK_CLAIM_SIGNING_SECRET
 ```
 
 For Testnet live signing, generate a deployer keypair (never commit it) and fund it via Friendbot:
@@ -152,32 +265,32 @@ For Testnet live signing, generate a deployer keypair (never commit it) and fund
 node - <<'JS'
 const { Keypair } = require('./apps/web/node_modules/@stellar/stellar-sdk');
 const kp = Keypair.random();
-console.log('deployer_public_key=' + kp.publicKey());
-console.log('deployer_secret_key=' + kp.secret());
+console.log('STELLAR_DEPLOYER_PUBLIC_KEY=' + kp.publicKey());
+console.log('STELLAR_DEPLOYER_SECRET_KEY=' + kp.secret());
 JS
-curl "https://friendbot.stellar.org?addr=<deployer_public_key>"
+curl "https://friendbot.stellar.org?addr=<STELLAR_DEPLOYER_PUBLIC_KEY>"
 ```
 
-Add `deployer_public_key` and `deployer_secret_key` to `[stellar]` in `env.ini`. `process.env` overrides exist for CI/hosting (e.g. `AI_PROVIDER`, `STELLAR_VERIFIER_CONTRACT_ID`, `FYSTACK_ADAPTER_MODE`, `FYSTACK_ENVIRONMENT`, `*_ADAPTER_MODE`, `DATA_DIR`, `ENV_INI_PATH`, `DATABASE_DRIVER`, `DATABASE_URL`, `DATABASE_PGLITE_DATA_DIR`, `DATABASE_SSL`, `DATABASE_MAX_CONNECTIONS`, `ZK_ARTIFACTS_BASE_URL`, `SCHEDULER_SECRET`, `REMINDER_DELAY_DAYS`, `REMINDER_MAX_REMINDERS`, `TAX_ESTIMATOR_ENABLED_DEFAULT`).
+Add `STELLAR_DEPLOYER_PUBLIC_KEY` and `STELLAR_DEPLOYER_SECRET_KEY` to `.env`. Environment variables override `.env` for CI/hosting (e.g. `AI_PROVIDER`, `STELLAR_VERIFIER_CONTRACT_ID`, `FYSTACK_ADAPTER_MODE`, `FYSTACK_ENVIRONMENT`, `*_ADAPTER_MODE`, `DATA_DIR`, `ENV_FILE_PATH`, `DATABASE_DRIVER`, `DATABASE_URL`, `DATABASE_PGLITE_DATA_DIR`, `DATABASE_SSL`, `DATABASE_MAX_CONNECTIONS`, `ZK_ARTIFACTS_BASE_URL`, `SCHEDULER_SECRET`, `REMINDER_DELAY_DAYS`, `REMINDER_MAX_REMINDERS`, `TAX_ESTIMATOR_ENABLED_DEFAULT`).
 
 ### Payroll Operations Configuration Keys
 
-All new keys are present in `env.example.ini` and parsed through the single Zod-validated loader:
+All new keys are present in `.env.example` and parsed through the single Zod-validated loader:
 
-| Section / Key | Env override | Purpose | Default |
-| --- | --- | --- | --- |
-| `[scheduler] secret` | `SCHEDULER_SECRET` | Shared secret required in `X-Scheduler-Secret` (or Bearer) for `POST /api/schedules/trigger` and `POST /api/reminders/trigger`. Generate locally into gitignored `env.ini`; never exposed to the browser. | blank (trigger rejects with 503 until configured) |
-| `[reminders] default_delay_days` | `REMINDER_DELAY_DAYS` | Default days before a claim reminder is due (per-organization setting in `/dashboard/settings` overrides). | `7` |
-| `[reminders] default_max_reminders` | `REMINDER_MAX_REMINDERS` | Default maximum reminders per claim (per-organization setting overrides). | `3` |
-| `[tax] estimator_enabled_default` | `TAX_ESTIMATOR_ENABLED_DEFAULT` | Default Indonesian PPh 21 estimator toggle for newly created organizations; existing organizations toggle it in settings and it is off by default. | `false` |
-| `[database] max_connections` | `DATABASE_MAX_CONNECTIONS` | PostgreSQL pool cap (use `3` for serverless + Supabase session pooler). | `10` |
-| `[zk] artifacts_base_url` | `ZK_ARTIFACTS_BASE_URL` | Optional public Storage/CDN base URL fallback when local `circom/build` artifacts are absent. | blank |
+| Variable | Purpose | Default |
+| --- | --- | --- |
+| `SCHEDULER_SECRET` | Shared secret required in `X-Scheduler-Secret` (or Bearer) for `POST /api/schedules/trigger` and `POST /api/reminders/trigger`. Generate locally into gitignored `.env`; never exposed to the browser. | blank (trigger rejects with 503 until configured) |
+| `REMINDER_DELAY_DAYS` | Default days before a claim reminder is due (per-organization setting in `/dashboard/settings` overrides). | `7` |
+| `REMINDER_MAX_REMINDERS` | Default maximum reminders per claim (per-organization setting overrides). | `3` |
+| `TAX_ESTIMATOR_ENABLED_DEFAULT` | Default Indonesian PPh 21 estimator toggle for newly created organizations; existing organizations toggle it in settings and it is off by default. | `false` |
+| `DATABASE_MAX_CONNECTIONS` | PostgreSQL pool cap (use `3` for serverless + Supabase session pooler). | `10` |
+| `ZK_ARTIFACTS_BASE_URL` | Optional public Storage/CDN base URL fallback when local `circom/build` artifacts are absent. | blank |
 
 ### Scheduler Wiring Options
 
 The secured trigger endpoints are platform-agnostic; correctness never depends on a particular scheduler because **Run now** and **Simulate next period** use the same logic. Deployment-friendly options include **Vercel Cron**, a **Supabase Scheduled Edge Function / pg_cron + pg_net**, or a generic cron/systemd timer calling `POST /api/schedules/trigger` (and `POST /api/reminders/trigger`) with the scheduler secret. Full examples and operational notes are in [`docs/scheduler-wiring.md`](docs/scheduler-wiring.md).
 
-> **Testnet / Sandbox-only guard:** The Zod config loader rejects `mainnet`/`pubnet`, requires the Testnet passphrase `Test SDF Network ; September 2015`, requires Testnet RPC/Horizon URLs, restricts `fystack.environment` to `sandbox`, and rejects production Fystack hosts such as `api.fystack.io` at runtime. The `[fystack]` section is documented in `env.example.ini`; the default `adapter_mode=stub` works offline with zero third-party credentials.
+> **Testnet / Sandbox-only guard:** The Zod config loader rejects `mainnet`/`pubnet`, requires the Testnet passphrase `Test SDF Network ; September 2015`, requires Testnet RPC/Horizon URLs, restricts `FYSTACK_ENVIRONMENT` to `sandbox`, and rejects production Fystack hosts such as `api.fystack.io` at runtime. The Fystack variables are documented in `.env.example`; the default `FYSTACK_ADAPTER_MODE=stub` works offline with zero third-party credentials.
 
 ### Build Circuit & Trusted Setup Artifacts
 
@@ -185,7 +298,7 @@ The secured trigger endpoints are platform-agnostic; correctness never depends o
 pnpm zk:build
 ```
 
-This compiles `circuits/payroll_compliance.circom` with `circom2`, generates a local Powers of Tau + Groth16 zkey using `[zk] setup_entropy`, exports `verification_key.json`, serializes `verification_key.bin`, and regenerates `contracts/zk-payroll-verifier/src/vk_generated.rs`.
+This compiles `circuits/payroll_compliance.circom` with `circom2`, generates a local Powers of Tau + Groth16 zkey using `ZK_SETUP_ENTROPY`, exports `verification_key.json`, serializes `verification_key.bin`, and regenerates `contracts/zk-payroll-verifier/src/vk_generated.rs`.
 
 If you change circuit/zkey artifacts, regenerate the contract cross-runtime fixture:
 
@@ -218,26 +331,25 @@ The Playwright suite starts its own Next.js dev server on port 3100 with stub ad
 
 ## Free Stellar Testnet Activation Guide
 
-All services below offer free Stellar Testnet / Sandbox access. Keep every key inside gitignored `env.ini` or local environment variables — never commit `env.ini`, secrets, or claim credentials.
+All services below offer free Stellar Testnet / Sandbox access. Keep every key inside gitignored `.env` or local environment variables — never commit `.env`, secrets, or claim credentials.
 
 ### 1. Fystack Sandbox (Corporate MPC Treasury)
 
 1. Sign up for the Fystack **Sandbox** account at <https://enterprise-sandbox.fystack.io/> (never use Production).
 2. Open the dashboard to copy your **Workspace ID**, then create an API key and copy both the **API Key** and **API Secret** (HMAC credentials).
 3. Enable **Stellar Testnet** in the Sandbox assets/networks view and copy the Stellar Testnet **XLM** and **USDC** asset UUIDs (or query `GET /assets` / `GET /networks` with the SDK). For Stellar Testnet USDC, use the Circle Testnet USDC issuer enabled in your Sandbox workspace.
-4. Fill `[fystack]` in `env.ini` (copy keys from `env.example.ini`):
+4. Fill the Fystack variables in `.env` (copy keys from `.env.example`):
 
-```ini
-[fystack]
-adapter_mode=live
-environment=sandbox
-api_url=https://api.enterprise-sandbox.fystack.io/api/v1
-api_key=<your-sandbox-api-key>
-api_secret=<your-sandbox-api-secret>
-workspace_id=<your-sandbox-workspace-uuid>
-wallet_id=
-usdc_asset_id=<stellar-testnet-usdc-asset-uuid>
-xlm_asset_id=<stellar-testnet-xlm-asset-uuid>
+```dotenv
+FYSTACK_ADAPTER_MODE=live
+FYSTACK_ENVIRONMENT=sandbox
+FYSTACK_API_URL=https://api.enterprise-sandbox.fystack.io/api/v1
+FYSTACK_API_KEY=<your-sandbox-api-key>
+FYSTACK_API_SECRET=<your-sandbox-api-secret>
+FYSTACK_WORKSPACE_ID=<your-sandbox-workspace-uuid>
+FYSTACK_WALLET_ID=
+FYSTACK_USDC_ASSET_ID=<stellar-testnet-usdc-asset-uuid>
+FYSTACK_XLM_ASSET_ID=<stellar-testnet-xlm-asset-uuid>
 ```
 
 5. Provision or inspect the MPC treasury wallet:
@@ -260,17 +372,16 @@ pnpm fystack:smoke --json     # machine-readable Testnet evidence output
 ### 2. Trustless Work Devnet (Per-Batch Escrow)
 
 1. Open the Trustless Work Backoffice at <https://backoffice.trustlesswork.com/>, connect a Stellar wallet, complete your profile/use case, then go to **API Keys** and generate a key. Backoffice keys currently authenticate against the V2 Core API on Stellar Testnet (`https://beta.api.trustlesswork.com`). Save the key immediately; it is shown only once.
-2. Set `[trustless_work]` in `env.ini`:
+2. Set the Trustless Work variables in `.env`:
 
-```ini
-[trustless_work]
-adapter_mode=live
-api_url=https://beta.api.trustlesswork.com
-api_key=<your-testnet-api-key>
-escrow_factory=
+```dotenv
+TRUSTLESS_WORK_ADAPTER_MODE=live
+TRUSTLESS_WORK_API_URL=https://beta.api.trustlesswork.com
+TRUSTLESS_WORK_API_KEY=<your-testnet-api-key>
+TRUSTLESS_WORK_ESCROW_FACTORY=
 ```
 
-3. Fund the `[stellar]` deployer account on Testnet via Friendbot and add a Stellar Testnet USDC trustline to it. The live V2 adapter deploys a single-release escrow, Fystack sends the single aggregate batch total to the employer address, and once that transfer reaches `EXECUTED` the V2 fund transaction deposits the aggregate total into the escrow. Pending Fystack approvals can be approved in the Sandbox dashboard and finalized with the Funding Refresh action.
+3. Fund the Stellar Testnet deployer account (`STELLAR_DEPLOYER_PUBLIC_KEY`) via Friendbot and add a Stellar Testnet USDC trustline to it. The live V2 adapter deploys a single-release escrow, Fystack sends the single aggregate batch total to the employer address, and once that transfer reaches `EXECUTED` the V2 fund transaction deposits the aggregate total into the escrow. Pending Fystack approvals can be approved in the Sandbox dashboard and finalized with the Funding Refresh action.
 
 ### 3. OpenZeppelin Relayer Channels Testnet (Passkey Smart Wallets)
 
@@ -281,28 +392,26 @@ escrow_factory=
 stellar contract upload --network testnet --source <your-testnet-identity> --wasm <passkey-kit-wallet.wasm>
 ```
 
-3. Set `[passkey]` in `env.ini`:
+3. Set the Passkey variables in `.env`:
 
-```ini
-[passkey]
-adapter_mode=live
-wallet_wasm_hash=<64-hex-passkey-kit-wallet-wasm-hash>
-relayer_base_url=<your-channels-testnet-base-url>
-relayer_api_key=<your-channels-testnet-api-key>
+```dotenv
+PASSKEY_ADAPTER_MODE=live
+PASSKEY_WALLET_WASM_HASH=<64-hex-passkey-kit-wallet-wasm-hash>
+PASSKEY_RELAYER_BASE_URL=<your-channels-testnet-base-url>
+PASSKEY_RELAYER_API_KEY=<your-channels-testnet-api-key>
 ```
 
 4. `passkey-kit` creates a fresh `C...` smart wallet per contractor claim, and `/api/passkey/relay` forwards the signed transaction through the Channels relayer so contractors need no XLM for gas.
 
 ### 4. Reflector Pulse Testnet (FX Oracle)
 
-1. No account is required for the public Testnet Pulse contracts. Keep `[stellar] rpc_url=https://soroban-testnet.stellar.org`.
-2. Set `[reflector]` in `env.ini` to the **Testnet Fiat FX oracle** (`Other` symbol feeds):
+1. No account is required for the public Testnet Pulse contracts. Keep `STELLAR_RPC_URL=https://soroban-testnet.stellar.org`.
+2. Set the Reflector variables in `.env` to the **Testnet Fiat FX oracle** (`Other` symbol feeds):
 
-```ini
-[reflector]
-adapter_mode=live
-contract_id=CCSSOHTBL3LEWUCBBEB5NJFC2OKFRC74OWEIJIZLRJBGAAU4VMU5NV4W
-max_age_seconds=300
+```dotenv
+REFLECTOR_ADAPTER_MODE=live
+REFLECTOR_CONTRACT_ID=CCSSOHTBL3LEWUCBBEB5NJFC2OKFRC74OWEIJIZLRJBGAAU4VMU5NV4W
+REFLECTOR_MAX_AGE_SECONDS=300
 ```
 
 The Testnet Fiat FX contract quotes USD base with supported fiat symbols `EUR`, `GBP`, `CHF`, `CAD`, `MXN`, `ARS`, `BRL`, `THB`, `XAU` (plus `USD` base). The public Testnet DEX feed `CAVLP5DH2GJPZMVO7IJY4CVOD5MWEFTJFVPD2YY2FQXOQHRGHK4D6HLP` only serves Stellar asset contract addresses. CLP/TRY/IDR are not published by the public Testnet fiat feed, so use supported 3-letter currencies in live CSV demos or configure a fiat feed contract that serves them; the deterministic stub adapter supports CLP/TRY/IDR for the sample Q4 demo.
@@ -311,8 +420,8 @@ The Testnet Fiat FX contract quotes USD base with supported fiat symbols `EUR`, 
 
 - **XLM (Friendbot):** `curl "https://friendbot.stellar.org?addr=<G_address>"`
 - **Testnet USDC (Circle):** <https://faucet.circle.com/> → select **Stellar Testnet** → send to the Fystack MPC treasury `G...` address.
-- **Testnet-only:** `[stellar] network` is locked to `testnet`, passphrase `Test SDF Network ; September 2015`, Testnet RPC/Horizon URLs, and `[fystack] environment` is locked to `sandbox`; production Fystack hosts/environments are rejected by the Zod loader.
-- **Offline deterministic mode:** leave every `adapter_mode=stub` for zero-credential local demos and the Playwright suite.
+- **Testnet-only:** `STELLAR_NETWORK` is locked to `testnet`, passphrase `Test SDF Network ; September 2015`, Testnet RPC/Horizon URLs, and `FYSTACK_ENVIRONMENT` is locked to `sandbox`; production Fystack hosts/environments are rejected by the Zod loader.
+- **Offline deterministic mode:** leave every `*_ADAPTER_MODE=stub` for zero-credential local demos and the Playwright suite.
 
 ## 2-Minute Judges Demo Walkthrough
 
@@ -363,11 +472,11 @@ Live end-to-end verifier transactions (real Groth16 proof verified on-chain, nul
 - On-chain readbacks: `is_nullifier_used = true`, escrow hook `release_count = 2` (after two live demo runs)
 - Full evidence JSON: `.scratch/compliant-confidential-payroll/fixes/08-live-testnet-evidence.json`
 
-Live Reflector Oracle Testnet read-only queries (Soroban RPC simulation, `decimals = 14`) succeeded: the Stellar DEX feed `CAVLP5DH2GJPZMVO7IJY4CVOD5MWEFTJFVPD2YY2FQXOQHRGHK4D6HLP` returned prices for Stellar asset contract addresses (e.g. `CAWH4XMRQL7AJZCXEJVRHHMT6Y7ZPFCQCSKLIFJL3AVIQNC5TSVWKQOR`), and the Fiat FX feed `CCSSOHTBL3LEWUCBBEB5NJFC2OKFRC74OWEIJIZLRJBGAAU4VMU5NV4W` returned `USD` base rates for `EUR`, `GBP`, `CHF`, `CAD`, `MXN`, `ARS`, `BRL`, `THB`, and `XAU` (`Other` symbols are encoded as Soroban Symbols per SEP-40). The CLP/TRY/IDR fiat symbols used in the sample Q4 demo are not published by the public Testnet fiat feed and use the deterministic stub adapter unless a compatible fiat feed contract is configured in `[reflector] contract_id`.
+Live Reflector Oracle Testnet read-only queries (Soroban RPC simulation, `decimals = 14`) succeeded: the Stellar DEX feed `CAVLP5DH2GJPZMVO7IJY4CVOD5MWEFTJFVPD2YY2FQXOQHRGHK4D6HLP` returned prices for Stellar asset contract addresses (e.g. `CAWH4XMRQL7AJZCXEJVRHHMT6Y7ZPFCQCSKLIFJL3AVIQNC5TSVWKQOR`), and the Fiat FX feed `CCSSOHTBL3LEWUCBBEB5NJFC2OKFRC74OWEIJIZLRJBGAAU4VMU5NV4W` returned `USD` base rates for `EUR`, `GBP`, `CHF`, `CAD`, `MXN`, `ARS`, `BRL`, `THB`, and `XAU` (`Other` symbols are encoded as Soroban Symbols per SEP-40). The CLP/TRY/IDR fiat symbols used in the sample Q4 demo are not published by the public Testnet fiat feed and use the deterministic stub adapter unless a compatible fiat feed contract is configured in `REFLECTOR_CONTRACT_ID`.
 
-The AI extraction adapter is provider-agnostic: set `[ai] provider=openai-compatible` with any OpenAI-format endpoint (`base_url`, `api_key`, `model`, and `api_style=chat` for `/chat/completions` or `responses` for `/responses`). OpenAI, OpenRouter, Groq, Together, Ollama, LM Studio, and vLLM all work through the same adapter; legacy `provider=openai` / `openai_api_key` / `openai_model` keys remain accepted.
+The AI extraction adapter is provider-agnostic: set `AI_PROVIDER=openai-compatible` with any OpenAI-format endpoint (`AI_BASE_URL`, `AI_API_KEY`, `AI_MODEL`, and `AI_API_STYLE=chat` for `/chat/completions` or `responses` for `/responses`). OpenAI, OpenRouter, Groq, Together, Ollama, LM Studio, and vLLM all work through the same adapter; legacy `provider=openai` / `OPENAI_API_KEY` / `AI_OPENAI_MODEL` keys remain accepted.
 
-Live `Fystack`, `Reflector`, `Trustless Work` REST, and `passkey-kit` adapters are selected with `adapter_mode=live` in `[fystack]`, `[reflector]`, `[trustless_work]`, and `[passkey]`. When `[stellar] adapter_mode=live` and `escrow_contract_id` points at the USDC Payout Escrow contract, live batch locking funds that contract from the employer wallet after Fystack settles the aggregate transfer, and each verified claim releases USDC directly to the proof-bound passkey smart wallet. The Trustless Work V2 adapter remains available when no payout escrow contract is configured. Third-party credentials required for live Fystack Sandbox / Trustless Work / relayer submissions (`fystack.api_key`, `fystack.api_secret`, `fystack.workspace_id`, `trustless_work.api_key`, `passkey.relayer_base_url` + `passkey.relayer_api_key`) are intentionally left blank in `env.example.ini`; the deterministic E2E suite exercises all application boundaries in stub mode while still generating real Groth16 proofs.
+Live `Fystack`, `Reflector`, `Trustless Work` REST, and `passkey-kit` adapters are selected with `FYSTACK_ADAPTER_MODE=live`, `REFLECTOR_ADAPTER_MODE=live`, `TRUSTLESS_WORK_ADAPTER_MODE=live`, and `PASSKEY_ADAPTER_MODE=live`. When `STELLAR_ADAPTER_MODE=live` and `STELLAR_ESCROW_CONTRACT_ID` points at the USDC Payout Escrow contract, live batch locking funds that contract from the employer wallet after Fystack settles the aggregate transfer, and each verified claim releases USDC directly to the proof-bound passkey smart wallet. The Trustless Work V2 adapter remains available when no payout escrow contract is configured. Third-party credentials required for live Fystack Sandbox / Trustless Work / relayer submissions (`FYSTACK_API_KEY`, `FYSTACK_API_SECRET`, `FYSTACK_WORKSPACE_ID`, `TRUSTLESS_WORK_API_KEY`, `PASSKEY_RELAYER_BASE_URL` + `PASSKEY_RELAYER_API_KEY`) are intentionally left blank in `.env.example`; the deterministic E2E suite exercises all application boundaries in stub mode while still generating real Groth16 proofs.
 
 ## Sample Data
 

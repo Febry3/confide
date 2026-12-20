@@ -3,6 +3,7 @@ import { AiDraftRequestSchema, InvoiceErrorResponseSchema } from "@/lib/invoices
 import { InvoiceDomainError, generateInvoiceDraft } from "@/lib/invoices/service";
 
 export const runtime = "nodejs";
+export const maxDuration = 60;
 
 function errorResponse(
   status: number,

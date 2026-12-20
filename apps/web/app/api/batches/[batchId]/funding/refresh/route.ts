@@ -9,6 +9,7 @@ import { getDb } from "@/lib/db/client";
 import { getPendingBatchById } from "@/lib/db/repositories/batches";
 
 export const runtime = "nodejs";
+export const maxDuration = 60;
 
 function errorResponse(status: number, code: string, message: string, details?: string[]): NextResponse {
   return NextResponse.json(

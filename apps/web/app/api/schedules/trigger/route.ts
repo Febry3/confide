@@ -4,6 +4,7 @@ import { processDueSchedules } from "@/lib/schedules/service";
 import { verifySchedulerSecret } from "@/lib/security/trigger";
 
 export const runtime = "nodejs";
+export const maxDuration = 60;
 
 async function handleTrigger(request: Request): Promise<NextResponse> {
   const auth = verifySchedulerSecret(request);

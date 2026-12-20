@@ -8,6 +8,7 @@ import { AuditValidationError, detectDocumentKind } from "@/lib/audit/types";
 import type { AuditInput } from "@/lib/audit/types";
 
 export const runtime = "nodejs";
+export const maxDuration = 60;
 
 const MAX_FILE_BYTES = 10 * 1024 * 1024;
 const MAX_FILES = 10;

@@ -4,6 +4,7 @@ import { TreasuryDomainError } from "@/lib/fystack/errors";
 import { getTreasuryWallet } from "@/lib/fystack/service";
 
 export const runtime = "nodejs";
+export const maxDuration = 60;
 
 function errorResponse(status: number, code: string, message: string, details?: string[]): NextResponse {
   return NextResponse.json(

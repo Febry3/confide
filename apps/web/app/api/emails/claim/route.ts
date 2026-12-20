@@ -10,6 +10,7 @@ import { EmailDomainError } from "@/lib/email/errors";
 import { sendClaimEmails } from "@/lib/email/service";
 
 export const runtime = "nodejs";
+export const maxDuration = 60;
 
 function errorResponse(
   status: number,

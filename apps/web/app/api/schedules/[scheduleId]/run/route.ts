@@ -9,6 +9,7 @@ import {
 import { ScheduleDomainError, runScheduleManually } from "@/lib/schedules/service";
 
 export const runtime = "nodejs";
+export const maxDuration = 60;
 
 function errorResponse(
   status: number,

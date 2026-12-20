@@ -11,6 +11,7 @@ import { evaluateTreasuryCoverage } from "@/lib/fystack/solvency";
 import { TreasuryDomainError } from "@/lib/fystack/errors";
 
 export const runtime = "nodejs";
+export const maxDuration = 60;
 
 export async function POST(request: Request) {
   let body: unknown;

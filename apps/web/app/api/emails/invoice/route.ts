@@ -7,6 +7,7 @@ import { sendInvoiceEmail } from "@/lib/email/service";
 import { InvoiceDomainError } from "@/lib/invoices/service";
 
 export const runtime = "nodejs";
+export const maxDuration = 60;
 
 function errorResponse(
   status: number,
