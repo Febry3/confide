@@ -42,3 +42,4 @@ e2e/.auth/
 *.log
 /landing-gap-fixed.png
 contracts/zk-payroll-verifier/test_snapshots/
+.vercel

@@ -4,5 +4,8 @@ packages:
   - e2e
 
 allowBuilds:
+  bigint-buffer: true
   blake-hash: true
+  bufferutil: true
   esbuild: true
+  utf-8-validate: true
