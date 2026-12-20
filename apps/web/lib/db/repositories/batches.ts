@@ -65,6 +65,7 @@ function mapStoredBatchRow(
     commitExplorerUrl: row.commitExplorerUrl,
     claims,
     ...(transfer ? { fystackFunding: transfer } : {}),
+    currencyBreakdown: row.currencyBreakdown ?? [],
   });
 }
 
@@ -141,6 +142,7 @@ async function hydratePendingBatches(
         quotes: row.quotes,
         escrow: row.escrow,
         fystackFunding: transfer,
+        currencyBreakdown: row.currencyBreakdown ?? [],
       }),
     );
   }
@@ -214,6 +216,7 @@ export async function insertPendingBatchRow(
     quotes: pending.quotes,
     escrow: pending.escrow,
     fystackTransferId: pending.fystackFunding.transferId,
+    currencyBreakdown: pending.currencyBreakdown ?? [],
     createdAt: new Date(pending.createdAt),
   });
 }
@@ -260,6 +263,7 @@ export async function finalizePendingBatchToCommitted(
         commitTxHash: storedBatch.commitTxHash,
         commitExplorerUrl: storedBatch.commitExplorerUrl,
         fystackTransferId: storedBatch.fystackFunding?.transferId ?? null,
+        currencyBreakdown: storedBatch.currencyBreakdown ?? [],
         createdAt: new Date(storedBatch.createdAt),
       })
       .onConflictDoNothing()
@@ -312,6 +316,22 @@ export async function findSpentNullifiers(
     .from(nullifiers)
     .where(inArray(nullifiers.nullifierHash, unique));
   return new Set(rows.map((row) => row.nullifierHash));
+}
+
+export async function findSpentNullifierTimestamps(
+  db: AppDbClient,
+  hashes: readonly string[],
+): Promise<Map<string, string>> {
+  if (hashes.length === 0) return new Map();
+  const unique = [...new Set(hashes)];
+  const rows = await db
+    .select({
+      nullifierHash: nullifiers.nullifierHash,
+      spentAt: nullifiers.spentAt,
+    })
+    .from(nullifiers)
+    .where(inArray(nullifiers.nullifierHash, unique));
+  return new Map(rows.map((row) => [row.nullifierHash, row.spentAt.toISOString()]));
 }
 
 export async function isNullifierSpent(

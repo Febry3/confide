@@ -1,0 +1,2 @@
+ALTER TABLE "batches" ADD COLUMN "currency_breakdown" jsonb DEFAULT '[]'::jsonb NOT NULL;--> statement-breakpoint
+ALTER TABLE "pending_batches" ADD COLUMN "currency_breakdown" jsonb DEFAULT '[]'::jsonb NOT NULL;

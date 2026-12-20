@@ -31,6 +31,13 @@ export const StoredEscrowSchema = z.object({
   explorerUrl: z.string().url(),
 });
 
+export const CurrencyBreakdownEntrySchema = z.object({
+  currency: z.string().regex(/^[A-Z]{3}$/),
+  localAmount: z.string().regex(/^\d+(?:\.\d+)?$/),
+  amountUsdcStroops: StroopsIntegerSchema,
+});
+export type CurrencyBreakdownEntry = z.infer<typeof CurrencyBreakdownEntrySchema>;
+
 export const StoredBatchSchema = z.object({
   batchId: z.string(),
   orgId: z.string().optional(),
@@ -51,6 +58,7 @@ export const StoredBatchSchema = z.object({
   commitExplorerUrl: z.string().url(),
   claims: z.array(StoredClaimSchema),
   fystackFunding: FystackTransferRecordSchema.optional(),
+  currencyBreakdown: z.array(CurrencyBreakdownEntrySchema).default([]),
 });
 
 export const PendingBatchLeafSchema = z.object({
@@ -80,6 +88,7 @@ export const PendingBatchSchema = z.object({
   quotes: z.array(PendingBatchQuoteSchema),
   escrow: StoredEscrowSchema,
   fystackFunding: FystackTransferRecordSchema,
+  currencyBreakdown: z.array(CurrencyBreakdownEntrySchema).default([]),
 });
 export type PendingBatch = z.infer<typeof PendingBatchSchema>;
 

@@ -28,6 +28,7 @@ import type {
   DraftSource,
   DraftStatus,
 } from "../drafts/schema";
+import type { CurrencyBreakdownEntry } from "../batches/schema";
 import type { FxQuoteResponse } from "../fx/schema";
 
 type StoredEscrow = {
@@ -195,6 +196,10 @@ export const batches = pgTable(
       () => fystackTransfers.transferId,
       { onDelete: "set null" },
     ),
+    currencyBreakdown: jsonb("currency_breakdown")
+      .$type<CurrencyBreakdownEntry[]>()
+      .notNull()
+      .default(sql`'[]'::jsonb`),
     createdAt: createdAtColumn("created_at"),
   },
   (table) => [
@@ -220,6 +225,10 @@ export const pendingBatches = pgTable(
       () => fystackTransfers.transferId,
       { onDelete: "cascade" },
     ),
+    currencyBreakdown: jsonb("currency_breakdown")
+      .$type<CurrencyBreakdownEntry[]>()
+      .notNull()
+      .default(sql`'[]'::jsonb`),
     createdAt: createdAtColumn("created_at"),
   },
   (table) => [

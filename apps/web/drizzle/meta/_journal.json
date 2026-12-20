@@ -29,6 +29,13 @@
       "when": 1797751617349,
       "tag": "0003_open_tarantula",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1797754121292,
+      "tag": "0004_open_captain_stacy",
+      "breakpoints": true
     }
   ]
 }

@@ -10,6 +10,7 @@ import {
 } from "@payroll/zk-compliance";
 import { getConfig } from "../config";
 import { validateAuditItems, countAnomalies } from "../audit/validator";
+import { numberToDecimalString } from "../fx/math";
 import { getReflectorAdapter } from "../fx/reflector-adapter";
 import { quoteBatch, enforceSolvency, FxDomainError } from "../fx/service";
 import { getEscrowAdapter } from "../adapters/escrow-adapter";
@@ -170,6 +171,7 @@ async function finalizePendingBatch(
     commitExplorerUrl: commit.explorerUrl,
     claims: claimLinks,
     fystackFunding: pending.fystackFunding,
+    currencyBreakdown: pending.currencyBreakdown ?? [],
   };
   const finalized = await finalizePendingBatchToCommitted(pending, storedBatch);
   if (!finalized.committed && finalized.existing) {
@@ -441,6 +443,11 @@ export async function lockBatch(
       explorerUrl: escrow.explorerUrl,
     },
     fystackFunding: transfer,
+    currencyBreakdown: fx.quotes.map((quote) => ({
+      currency: quote.localCurrency.toUpperCase(),
+      localAmount: numberToDecimalString(quote.localAmount),
+      amountUsdcStroops: quote.amountUsdcStroops,
+    })),
   });
 
   if (!isTerminalTransferStatus(transfer.status)) {
