@@ -14,6 +14,7 @@ import { ClaimSubmitResponseSchema, ClaimStatusResponseSchema } from "@/lib/clai
 import type { ClaimSubmitResponse } from "@/lib/claims/schema";
 import { getPasskeyAdapter } from "@/lib/claim/passkey-adapter";
 import type { PasskeyWallet } from "@/lib/claim/passkey-adapter";
+import { connectFreighterWallet } from "@/lib/claim/freighter-adapter";
 import { appendLocalPayout } from "@/lib/my-payouts/storage";
 import { formatStroops } from "@/lib/fx/math";
 import { formatUsdFromStroops } from "@/lib/design-system/format";
@@ -35,6 +36,7 @@ export default function ClaimPortal({ token }: { token: string }) {
   const [batchError, setBatchError] = useState<string | null>(null);
   const [wallet, setWallet] = useState<PasskeyWallet | null>(null);
   const [passkeyLoading, setPasskeyLoading] = useState(false);
+  const [freighterLoading, setFreighterLoading] = useState(false);
   const [passkeyError, setPasskeyError] = useState<string | null>(null);
   const [stage, setStage] = useState<ClaimStage>("idle");
   const [proofBundle, setProofBundle] = useState<ClaimProofBundle | null>(null);
@@ -156,6 +158,20 @@ export default function ClaimPortal({ token }: { token: string }) {
       setPasskeyError(error instanceof Error ? error.message : "Passkey authentication failed");
     } finally {
       setPasskeyLoading(false);
+    }
+  }
+
+  async function handleFreighter() {
+    if (!credential) return;
+    setFreighterLoading(true);
+    setPasskeyError(null);
+    try {
+      const connected = await connectFreighterWallet();
+      setWallet(connected);
+    } catch (error) {
+      setPasskeyError(error instanceof Error ? error.message : "Freighter connection failed");
+    } finally {
+      setFreighterLoading(false);
     }
   }
 
@@ -476,11 +492,11 @@ export default function ClaimPortal({ token }: { token: string }) {
               <span className={ui.stepIndex}>02</span>
               <div>
                 <h2 id="passkey-heading" className={ui.stepTitle}>
-                  Passkey Smart Wallet
+                  Passkey Smart Wallet or Freighter
                 </h2>
                 <p className={ui.stepDesc}>
-                  Register or sign in with device biometrics via Stellar Passkey Kit to provision a fresh
-                  C… smart account.
+                  Claim into a fresh Passkey Smart Wallet with device biometrics, or connect a Freighter
+                  Testnet wallet that already has a USDC trustline.
                 </p>
               </div>
             </div>
@@ -491,13 +507,22 @@ export default function ClaimPortal({ token }: { token: string }) {
                 <button
                   className={ui.btn}
                   onClick={handlePasskey}
-                  disabled={passkeyLoading || Boolean(wallet) || alreadySpent}
+                  disabled={passkeyLoading || freighterLoading || Boolean(wallet) || alreadySpent}
                 >
                   {passkeyLoading
                     ? "Authenticating with Passkey…"
                     : wallet
-                      ? "Passkey Connected"
+                      ? "Claim Destination Connected"
                       : "Sign in with Passkey"}
+                </button>
+                <button
+                  type="button"
+                  className={ui.btnSecondary}
+                  onClick={() => void handleFreighter()}
+                  disabled={freighterLoading || passkeyLoading || Boolean(wallet) || alreadySpent}
+                  data-testid="connect-freighter"
+                >
+                  {freighterLoading ? "Connecting Freighter…" : "Connect Freighter"}
                 </button>
                 {wallet ? (
                   <span className={ui.badgeOk} role="status">
@@ -509,7 +534,9 @@ export default function ClaimPortal({ token }: { token: string }) {
               </div>
               {wallet ? (
                 <p className="mb-0 mt-2.5 break-all rounded-lg border border-indigo-glow/[0.22] bg-indigo-glow/[0.08] px-2.5 py-2.5 font-mono text-[11px] text-[#c9cdf6]">
-                  Fresh Passkey Smart Wallet:{" "}
+                  {wallet.adapter === "freighter"
+                    ? "Freighter Testnet Wallet: "
+                    : "Fresh Passkey Smart Wallet: "}
                   <span data-testid="passkey-wallet-address">{wallet.address}</span>
                 </p>
               ) : (

@@ -9,6 +9,7 @@ import {
 } from "@/lib/wallet/passkey-wallet-client";
 import { formatStroops } from "@/lib/fx/math";
 import { ui } from "@/lib/ds-ui";
+import { connectFreighterWallet } from "@/lib/claim/freighter-adapter";
 
 function parseUsdcToStroops(input: string): string {
   const value = input.trim();
@@ -30,6 +31,7 @@ export default function PasskeyWallet() {
   const [recipient, setRecipient] = useState("");
   const [amount, setAmount] = useState("");
   const [sending, setSending] = useState(false);
+  const [freighterLoading, setFreighterLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [status, setStatus] = useState<string | null>(null);
   const [txHash, setTxHash] = useState<string | null>(null);
@@ -100,6 +102,21 @@ export default function PasskeyWallet() {
       setError(err instanceof Error ? err.message : "USDC transfer failed");
     } finally {
       setSending(false);
+    }
+  }
+
+  async function handleConnectFreighter() {
+    setFreighterLoading(true);
+    setError(null);
+    setStatus(null);
+    try {
+      const connected = await connectFreighterWallet();
+      setRecipient(connected.address);
+      setStatus(`Connected Freighter Testnet wallet ${connected.address}`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not connect Freighter");
+    } finally {
+      setFreighterLoading(false);
     }
   }
 
@@ -232,8 +249,19 @@ export default function PasskeyWallet() {
           </div>
         </div>
         <form onSubmit={(event) => void handleSend(event)} className="grid gap-3 sm:grid-cols-[minmax(0,1.4fr)_minmax(0,0.7fr)_auto] sm:items-end">
-          <label className="grid gap-1.5 text-[12px] font-medium text-ds-muted">
-            Freighter address (G...)
+          <div className="grid gap-1.5">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[12px] font-medium text-ds-muted">Freighter address (G...)</span>
+              <button
+                type="button"
+                onClick={() => void handleConnectFreighter()}
+                disabled={freighterLoading || sending}
+                data-testid="wallet-connect-freighter"
+                className="text-[11px] font-medium text-ds-blue hover:underline disabled:opacity-50"
+              >
+                {freighterLoading ? "Connecting…" : "Connect Freighter"}
+              </button>
+            </div>
             <input
               type="text"
               value={recipient}
@@ -243,7 +271,7 @@ export default function PasskeyWallet() {
               data-testid="wallet-recipient"
               className="rounded-[10px] border border-ds-line-strong/80 bg-ds-surface px-3 py-2 text-[12.5px] text-ds-ink placeholder:text-ds-faint disabled:opacity-50"
             />
-          </label>
+          </div>
           <label className="grid gap-1.5 text-[12px] font-medium text-ds-muted">
             Amount (USDC)
             <input
