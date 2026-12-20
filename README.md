@@ -259,18 +259,18 @@ pnpm fystack:smoke --json     # machine-readable Testnet evidence output
 
 ### 2. Trustless Work Devnet (Per-Batch Escrow)
 
-1. Open the Trustless Work Backoffice at <https://backoffice.trustlesswork.com/> (or <https://dapp.trustlesswork.com/>), connect a Stellar wallet, complete your profile/use case, then go to **Settings → API Keys**, select **Testnet**, and generate an API key. The key is shown only once.
+1. Open the Trustless Work Backoffice at <https://backoffice.trustlesswork.com/>, connect a Stellar wallet, complete your profile/use case, then go to **API Keys** and generate a key. Backoffice keys currently authenticate against the V2 Core API on Stellar Testnet (`https://beta.api.trustlesswork.com`). Save the key immediately; it is shown only once.
 2. Set `[trustless_work]` in `env.ini`:
 
 ```ini
 [trustless_work]
 adapter_mode=live
-api_url=https://dev.api.trustlesswork.com
+api_url=https://beta.api.trustlesswork.com
 api_key=<your-testnet-api-key>
 escrow_factory=
 ```
 
-3. Fund the `[stellar]` deployer account on Testnet via Friendbot (`curl "https://friendbot.stellar.org?addr=<deployer_public_key>"`). Trustless Work remains the per-batch non-custodial escrow layer; Fystack only funds it with one aggregate lump sum.
+3. Fund the `[stellar]` deployer account on Testnet via Friendbot and add a Stellar Testnet USDC trustline to it. The live V2 adapter deploys a single-release escrow, Fystack sends the single aggregate batch total to the employer address, and once that transfer reaches `EXECUTED` the V2 fund transaction deposits the aggregate total into the escrow. Pending Fystack approvals can be approved in the Sandbox dashboard and finalized with the Funding Refresh action.
 
 ### 3. OpenZeppelin Relayer Channels Testnet (Passkey Smart Wallets)
 

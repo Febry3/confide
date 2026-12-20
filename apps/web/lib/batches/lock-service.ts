@@ -79,6 +79,34 @@ function throwFundingFailed(transfer: FystackTransferRecord): never {
   );
 }
 
+async function fundDeferredEscrowIfNeeded(
+  escrow: {
+    adapter: string;
+    contractId: string;
+    status: "funded";
+    deployTxHash: string;
+    fundTxHash: string;
+    explorerUrl: string;
+  },
+  totalUsdcStroops: string,
+  escrowAdapter: ReturnType<typeof getEscrowAdapter>,
+): Promise<typeof escrow> {
+  if (escrow.adapter !== "trustless-work-core-v2-testnet" || !escrowAdapter.fundEscrow) {
+    return escrow;
+  }
+  const config = getConfig();
+  const funded = await escrowAdapter.fundEscrow({
+    escrowContractId: escrow.contractId,
+    amountStroops: totalUsdcStroops,
+    employerAddress: config.stellar.deployerPublicKey,
+  });
+  return {
+    ...escrow,
+    fundTxHash: funded.txHash,
+    explorerUrl: funded.explorerUrl,
+  };
+}
+
 function pendingToResponse(pending: PendingBatch): BatchLockPendingResponse {
   return BatchLockPendingResponseSchema.parse({
     status: "pending",
@@ -411,7 +439,7 @@ export async function lockBatch(
     transfer = await treasuryAdapter.createFundingTransfer({
       batchId,
       amountStroops: fx.totalUsdcStroops,
-      destinationAddress: escrow.escrowContractId,
+      destinationAddress: escrow.fundingDestination ?? escrow.escrowContractId,
       idempotencyKey,
       organizationId: orgId,
     });
@@ -423,6 +451,21 @@ export async function lockBatch(
   }
   if (isFailedTransferStatus(transfer.status)) {
     throwFundingFailed(transfer);
+  }
+  let escrowRecord = {
+    adapter: escrow.adapter,
+    contractId: escrow.escrowContractId,
+    status: "funded" as const,
+    deployTxHash: escrow.deployTxHash,
+    fundTxHash: escrow.fundTxHash,
+    explorerUrl: escrow.explorerUrl,
+  };
+  if (transfer.status === "EXECUTED") {
+    escrowRecord = await fundDeferredEscrowIfNeeded(
+      escrowRecord,
+      fx.totalUsdcStroops,
+      escrowAdapter,
+    );
   }
 
   const createdAt = new Date().toISOString();
@@ -445,14 +488,7 @@ export async function lockBatch(
       amountUsdcStroops: quote.amountUsdcStroops,
       amountUsdc: quote.amountUsdc,
     })),
-    escrow: {
-      adapter: escrow.adapter,
-      contractId: escrow.escrowContractId,
-      status: "funded",
-      deployTxHash: escrow.deployTxHash,
-      fundTxHash: escrow.fundTxHash,
-      explorerUrl: escrow.explorerUrl,
-    },
+    escrow: escrowRecord,
     fystackFunding: transfer,
     currencyBreakdown: fx.quotes.map((quote) => ({
       currency: quote.localCurrency.toUpperCase(),
@@ -474,6 +510,7 @@ export async function refreshPendingBatchFunding(
   dependencies: {
     sorobanAdapter?: ReturnType<typeof getSorobanVerifierAdapter>;
     treasuryAdapter?: ReturnType<typeof getFystackTreasuryAdapter>;
+    escrowAdapter?: ReturnType<typeof getEscrowAdapter>;
   } = {},
 ): Promise<BatchLockResult> {
   const db = await getDb();
@@ -487,6 +524,7 @@ export async function refreshPendingBatchFunding(
   }
   const treasuryAdapter = dependencies.treasuryAdapter ?? getFystackTreasuryAdapter();
   const sorobanAdapter = dependencies.sorobanAdapter ?? getSorobanVerifierAdapter();
+  const escrowAdapter = dependencies.escrowAdapter ?? getEscrowAdapter();
   let transfer: FystackTransferRecord;
   try {
     transfer = await treasuryAdapter.getFundingTransferStatus({
@@ -508,5 +546,14 @@ export async function refreshPendingBatchFunding(
   if (!isTerminalTransferStatus(transfer.status)) {
     return pendingToResponse(updatedPending);
   }
-  return finalizePendingBatch(updatedPending, { sorobanAdapter });
+  const finalizedEscrow = await fundDeferredEscrowIfNeeded(
+    updatedPending.escrow,
+    updatedPending.totalUsdcStroops,
+    escrowAdapter,
+  );
+  const fundedPending = PendingBatchSchema.parse({
+    ...updatedPending,
+    escrow: finalizedEscrow,
+  });
+  return finalizePendingBatch(fundedPending, { sorobanAdapter });
 }

@@ -28,7 +28,7 @@ function configWithDatabase(database: Record<string, unknown>) {
     reflector: { adapterMode: "stub", contractId: "", maxAgeSeconds: 300 },
     trustlessWork: {
       adapterMode: "stub",
-      apiUrl: "https://dev.api.trustlesswork.com",
+      apiUrl: "https://beta.api.trustlesswork.com",
       apiKey: "",
       escrowFactory: "",
     },

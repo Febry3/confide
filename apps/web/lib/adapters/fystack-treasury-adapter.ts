@@ -326,14 +326,14 @@ const LiveWithdrawalSchema = z
     recipient_address: z.string(),
     asset_id: z.string(),
     wallet_id: z.string(),
-    created_at: z.string().optional(),
-    updated_at: z.string().optional(),
-    error_reason: z.string().optional(),
+    created_at: z.string().nullable().optional(),
+    updated_at: z.string().nullable().optional(),
+    error_reason: z.string().nullable().optional(),
     transaction: z
       .object({
-        tx_hash: z.string().optional(),
-        hash: z.string().optional(),
-        status: z.string().optional(),
+        tx_hash: z.string().nullable().optional(),
+        hash: z.string().nullable().optional(),
+        status: z.string().nullable().optional(),
       })
       .nullable()
       .optional(),

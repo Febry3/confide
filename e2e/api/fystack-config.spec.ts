@@ -28,7 +28,7 @@ function baseConfig() {
     reflector: { adapterMode: "stub", contractId: "", maxAgeSeconds: 300 },
     trustlessWork: {
       adapterMode: "stub",
-      apiUrl: "https://dev.api.trustlesswork.com",
+      apiUrl: "https://beta.api.trustlesswork.com",
       apiKey: "",
       escrowFactory: "",
     },

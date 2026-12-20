@@ -2,6 +2,7 @@ import crypto from "node:crypto";
 import { Keypair, StrKey, TransactionBuilder } from "@stellar/stellar-sdk";
 import { z } from "zod";
 import { getConfig } from "../config";
+import { getTreasuryWallet } from "../fystack/service";
 
 export type EscrowDeployInput = {
   batchId: string;
@@ -15,6 +16,19 @@ export type EscrowDeployResult = {
   escrowContractId: string;
   deployTxHash: string;
   fundTxHash: string;
+  explorerUrl: string;
+  fundingDestination?: string;
+  deferredFunding?: boolean;
+};
+
+export type EscrowFundInput = {
+  escrowContractId: string;
+  amountStroops: string;
+  employerAddress: string;
+};
+
+export type EscrowFundResult = {
+  txHash: string;
   explorerUrl: string;
 };
 
@@ -46,6 +60,7 @@ export type EscrowRefundResult = {
 export type EscrowAdapter = {
   name: string;
   deployAndFund(input: EscrowDeployInput): Promise<EscrowDeployResult>;
+  fundEscrow?(input: EscrowFundInput): Promise<EscrowFundResult>;
   releaseClaim(input: EscrowReleaseInput): Promise<EscrowReleaseResult>;
   refundEscrow(input: EscrowRefundInput): Promise<EscrowRefundResult>;
 };
@@ -93,10 +108,44 @@ const TrustlessWorkTxResponseSchema = z.object({
   status: z.string().optional(),
   message: z.string().optional(),
   unsignedTransaction: z.string().optional(),
+  unsignedXdr: z.string().optional(),
   contractId: z.string().optional(),
   txHash: z.string().optional(),
   hash: z.string().optional(),
+  ledger: z.number().optional(),
+  code: z.string().optional(),
+  detail: z.string().optional(),
+  title: z.string().optional(),
 });
+
+function isTrustlessWorkV2Api(apiUrl: string): boolean {
+  try {
+    return new URL(apiUrl).hostname.toLowerCase() === "beta.api.trustlesswork.com";
+  } catch {
+    return false;
+  }
+}
+
+async function submitTrustlessWorkXdr(params: {
+  unsignedXdr: string;
+  secretKey: string;
+  networkPassphrase: string;
+  apiUrl: string;
+  apiKey: string;
+  v2: boolean;
+}): Promise<{ txHash: string; contractId?: string }> {
+  const signed = signAndSubmitUnsignedXdr(
+    params.unsignedXdr,
+    params.secretKey,
+    params.networkPassphrase,
+  );
+  const path = params.v2 ? "/stellar/send-transaction" : "/helper/send-transaction";
+  const sent = await trustlessWorkPost(path, { signedXdr: signed }, params.apiUrl, params.apiKey);
+  return {
+    txHash: sent.txHash ?? sent.hash ?? signed.slice(0, 64),
+    ...(sent.contractId ? { contractId: sent.contractId } : {}),
+  };
+}
 
 async function trustlessWorkPost(
   pathName: string,
@@ -143,10 +192,75 @@ export function createLiveTrustlessWorkAdapter(options: {
       throw new Error("Trustless Work live adapter requires stellar.deployer_secret_key");
     }
   };
+  const useV2 = isTrustlessWorkV2Api(options.apiUrl);
   return {
-    name: "trustless-work-rest-testnet",
+    name: useV2 ? "trustless-work-core-v2-testnet" : "trustless-work-rest-testnet",
     async deployAndFund(input) {
       requireConfig();
+      if (useV2) {
+        const amount = Number(input.totalStroops) / 10_000_000;
+        const unusedRole = () => Keypair.random().publicKey();
+        const treasuryWallet = await getTreasuryWallet();
+        const deployBody = {
+          signer: options.employerAddress,
+          engagementId: input.batchId,
+          title: `Confidential payroll ${input.batchId}`,
+          description: "Confidential ZK payroll batch escrow",
+          roles: {
+            approvers: [options.employerAddress],
+            serviceProviders: [options.employerAddress],
+            platform: options.escrowFactory || options.employerAddress,
+            releaseSigners: [options.employerAddress],
+            disputeResolvers: [unusedRole()],
+            receiver: treasuryWallet.stellarAddress,
+            admin: unusedRole(),
+            observers: [],
+          },
+          amount,
+          platformFee: 0,
+          milestones: [
+            {
+              description: `Batch ${input.batchId} ZK claim release`,
+              status: "pending",
+              approvalsTarget: 1,
+            },
+          ],
+          trustline: { symbol: "USDC", address: getConfig().stellar.usdcAssetIssuer },
+        };
+        const deploy = await trustlessWorkPost(
+          "/escrow/single-release/v2/deploy",
+          deployBody,
+          options.apiUrl,
+          options.apiKey,
+        );
+        const unsignedXdr = deploy.unsignedXdr ?? deploy.unsignedTransaction;
+        if (!unsignedXdr) {
+          throw new Error("Trustless Work V2 deploy response did not include unsignedXdr");
+        }
+        const submitted = await submitTrustlessWorkXdr({
+          unsignedXdr,
+          secretKey: options.employerSecret,
+          networkPassphrase: options.networkPassphrase,
+          apiUrl: options.apiUrl,
+          apiKey: options.apiKey,
+          v2: true,
+        });
+        const contractId = deploy.contractId ?? submitted.contractId ?? "";
+        if (!contractId) {
+          throw new Error("Trustless Work V2 deploy response did not include contractId");
+        }
+        // The Fystack MPC Treasury sends the single aggregate batch total directly to the
+        // deployed escrow contract; no separate Trustless Work fund transaction is needed.
+        return {
+          adapter: "trustless-work-core-v2-testnet",
+          escrowContractId: contractId,
+          deployTxHash: submitted.txHash,
+          fundTxHash: submitted.txHash,
+          explorerUrl: testnetExplorerTxUrl(submitted.txHash),
+          fundingDestination: options.employerAddress,
+          deferredFunding: true,
+        };
+      }
       const deployBody = {
         signer: options.employerAddress,
         issuer: options.employerAddress,
@@ -226,8 +340,67 @@ export function createLiveTrustlessWorkAdapter(options: {
         explorerUrl: testnetExplorerTxUrl(fundTxHash),
       };
     },
+    async fundEscrow(input) {
+      requireConfig();
+      if (!useV2) {
+        throw new Error("fundEscrow is only required for Trustless Work V2 deferred funding");
+      }
+      const response = await trustlessWorkPost(
+        "/escrow/single-release/v2/fund",
+        {
+          contractId: input.escrowContractId,
+          signer: options.employerAddress,
+          amount: Number(input.amountStroops) / 10_000_000,
+        },
+        options.apiUrl,
+        options.apiKey,
+      );
+      const unsignedXdr = response.unsignedXdr ?? response.unsignedTransaction;
+      if (!unsignedXdr) {
+        throw new Error("Trustless Work V2 fund response did not include unsignedXdr");
+      }
+      const submitted = await submitTrustlessWorkXdr({
+        unsignedXdr,
+        secretKey: options.employerSecret,
+        networkPassphrase: options.networkPassphrase,
+        apiUrl: options.apiUrl,
+        apiKey: options.apiKey,
+        v2: true,
+      });
+      return {
+        txHash: submitted.txHash,
+        explorerUrl: testnetExplorerTxUrl(submitted.txHash),
+      };
+    },
     async releaseClaim(input) {
       requireConfig();
+      if (useV2) {
+        const response = await trustlessWorkPost(
+          "/escrow/single-release/v2/release-funds",
+          {
+            contractId: input.escrowContractId,
+            releaseSigner: options.employerAddress,
+          },
+          options.apiUrl,
+          options.apiKey,
+        );
+        const unsignedXdr = response.unsignedXdr ?? response.unsignedTransaction;
+        if (!unsignedXdr) {
+          throw new Error("Trustless Work V2 release response did not include unsignedXdr");
+        }
+        const submitted = await submitTrustlessWorkXdr({
+          unsignedXdr,
+          secretKey: options.employerSecret,
+          networkPassphrase: options.networkPassphrase,
+          apiUrl: options.apiUrl,
+          apiKey: options.apiKey,
+          v2: true,
+        });
+        return {
+          txHash: submitted.txHash,
+          explorerUrl: testnetExplorerTxUrl(submitted.txHash),
+        };
+      }
       const response = await trustlessWorkPost(
         "/escrow/single-release/release-funds",
         {
@@ -257,6 +430,11 @@ export function createLiveTrustlessWorkAdapter(options: {
     },
     async refundEscrow(input) {
       requireConfig();
+      if (useV2) {
+        throw new Error(
+          "Trustless Work V2 beta does not expose a direct cancel-escrow endpoint; use the verifier cancellation flow and handle any residual escrow balance through dispute resolution.",
+        );
+      }
       const response = await trustlessWorkPost(
         "/escrow/single-release/cancel-escrow",
         {
