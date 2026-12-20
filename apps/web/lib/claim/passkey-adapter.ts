@@ -56,6 +56,21 @@ async function connectLiveExisting(kit: LivePasskeyKit): Promise<string> {
   return connected.contractId;
 }
 
+function relayErrorMessage(payload: unknown, status: number): string {
+  if (
+    typeof payload === "object" &&
+    payload !== null &&
+    "error" in payload &&
+    typeof payload.error === "object" &&
+    payload.error !== null &&
+    "message" in payload.error &&
+    typeof payload.error.message === "string"
+  ) {
+    return payload.error.message;
+  }
+  return `Passkey relayer failed with HTTP ${status}`;
+}
+
 async function connectLivePasskey(
   input: PasskeyConnectInput,
   config: PublicConfig,
@@ -64,41 +79,56 @@ async function connectLivePasskey(
     throw new Error("Passkey live mode requires passkey.wallet_wasm_hash in env.ini");
   }
   const { PasskeyKit } = await import("passkey-kit");
+  const { LocalStorageAdapter } = await import("passkey-kit/storage");
+  const storage = new LocalStorageAdapter();
   const kit = new PasskeyKit({
     rpcUrl: config.stellar.rpcUrl,
     networkPassphrase: config.stellar.networkPassphrase,
     walletWasmHash: config.passkey.walletWasmHash,
+    storage,
   });
-  let address: string | undefined;
-  try {
-    const created = await kit.createWallet(input.appName, input.userName);
-    const relayResponse = await fetch("/api/passkey/relay", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ signedTx: created.signedTx }),
-    });
-    const relayPayload: unknown = await relayResponse.json();
-    if (
-      relayResponse.ok &&
-      typeof relayPayload === "object" &&
-      relayPayload !== null &&
-      "success" in relayPayload &&
-      relayPayload.success === true &&
-      "hash" in relayPayload &&
-      typeof relayPayload.hash === "string"
-    ) {
-      await kit.confirmWalletCreation(created, relayPayload.hash);
-      const connected = await kit.connectWallet({ keyId: created.keyIdBase64 });
-      address = connected.contractId;
-    } else {
-      address = await connectLiveExisting(kit);
+
+  const storedPasskeys = await storage.getAll().catch(() => []);
+  if (storedPasskeys.length > 0) {
+    try {
+      const address = await connectLiveExisting(kit);
+      return {
+        address,
+        adapter: "passkey-kit",
+        label: "Passkey Smart Wallet",
+      };
+    } catch {
+      // No matching wallet for the selected passkey; continue with a fresh wallet.
     }
-  } catch {
-    address = await connectLiveExisting(kit);
   }
-  if (!address) throw new Error("Passkey wallet did not return a contract address");
+
+  const created = await kit.createWallet(input.appName, input.userName);
+  const relayResponse = await fetch("/api/passkey/relay", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ signedTx: created.signedTx }),
+  });
+  const relayPayload: unknown = await relayResponse.json().catch(() => null);
+  if (
+    !relayResponse.ok ||
+    typeof relayPayload !== "object" ||
+    relayPayload === null ||
+    !("success" in relayPayload) ||
+    relayPayload.success !== true ||
+    !("hash" in relayPayload) ||
+    typeof relayPayload.hash !== "string"
+  ) {
+    throw new Error(
+      relayErrorMessage(
+        relayPayload,
+        relayResponse.ok ? 500 : relayResponse.status,
+      ),
+    );
+  }
+  await kit.confirmWalletCreation(created, relayPayload.hash);
+  const connected = await kit.connectWallet({ keyId: created.keyIdBase64 });
   return {
-    address,
+    address: connected.contractId,
     adapter: "passkey-kit",
     label: "Passkey Smart Wallet",
   };
