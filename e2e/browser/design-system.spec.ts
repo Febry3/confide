@@ -32,6 +32,23 @@ test.describe("Design System Storybook", () => {
     expect(typography?.codeFont.toLowerCase()).not.toContain("mono");
     expect(typography?.eyebrowTransform).not.toBe("uppercase");
 
+    const trustTheme = await page.evaluate(() => {
+      const root = getComputedStyle(document.documentElement);
+      const text = document.querySelector(".ds")?.textContent ?? "";
+      return {
+        canvas: root.getPropertyValue("--color-ds-canvas").trim(),
+        blue: root.getPropertyValue("--color-ds-blue").trim(),
+        hasLegacyOrange: root.getPropertyValue("--color-ds-orange").trim() !== "",
+        hasEmDash: text.includes("\u2014"),
+        hasEnDash: text.includes("\u2013"),
+      };
+    });
+    expect(trustTheme.canvas).toBe("#f3f6fa");
+    expect(trustTheme.blue).toBe("#1d4ed8");
+    expect(trustTheme.hasLegacyOrange).toBe(false);
+    expect(trustTheme.hasEmDash).toBe(false);
+    expect(trustTheme.hasEnDash).toBe(false);
+
     const sidebarNav = page.getByRole("navigation", { name: "Sections" });
     const search = page.getByLabel("Filter sections");
     await search.fill("color");
@@ -74,12 +91,90 @@ test.describe("Design System Storybook", () => {
     const viewGroup = dashboard.getByRole("group", { name: "Dashboard preview view" });
     await viewGroup.getByRole("button", { name: "Batches" }).click();
     await expect(dashboard.getByRole("heading", { name: "Active batches" })).toBeVisible();
-    await expect(dashboard.getByRole("cell", { name: "Design retainer — Nov" })).toBeVisible();
+    await expect(dashboard.getByRole("cell", { name: "Design retainer (Nov)" })).toBeVisible();
     await viewGroup.getByRole("button", { name: "Claims" }).click();
     await expect(dashboard.getByRole("heading", { name: "Private claims" })).toBeVisible();
     await expect(dashboard.getByText("Maya Chen", { exact: true })).toBeVisible();
     await viewGroup.getByRole("button", { name: "Summary" }).click();
     await expect(dashboard.getByRole("heading", { name: "Your payroll overview" })).toBeVisible();
+  });
+
+  test("toggles the skeleton loader between loading and loaded states", async ({ page }) => {
+    await page.goto("/design-system");
+    const skeletons = page.locator("#skeletons");
+    await skeletons.scrollIntoViewIfNeeded();
+
+    const loadingRegion = skeletons.locator('[aria-busy="true"]');
+    await expect(loadingRegion).toBeVisible();
+    await expect(skeletons.locator(".ds-skeleton").first()).toBeVisible();
+    expect(await skeletons.locator("svg").count()).toBeGreaterThan(0);
+
+    await skeletons.getByRole("button", { name: "Preview loaded state" }).click();
+    await expect(skeletons.locator('[aria-busy="false"]')).toBeVisible();
+    await expect(skeletons.getByText("Protected volume")).toBeVisible();
+    await expect(skeletons.getByText(/\$48,250\.00/)).toBeVisible();
+    await expect(skeletons.getByRole("button", { name: "Replay skeleton" })).toBeVisible();
+
+    await skeletons.getByRole("button", { name: "Replay skeleton" }).click();
+    await expect(skeletons.locator('[aria-busy="true"]')).toBeVisible();
+    await expect(skeletons.locator(".ds-skeleton").first()).toBeVisible();
+  });
+
+  test("renders loading circles, traps modal focus, and fires Sonner toasts", async ({ page }) => {
+    await page.goto("/design-system");
+
+    const loading = page.locator("#loading");
+    await loading.scrollIntoViewIfNeeded();
+    await expect(loading.getByRole("status").first()).toBeVisible();
+    expect(await loading.locator(".animate-spin").count()).toBeGreaterThanOrEqual(6);
+    await expect(loading.getByText("Fetching escrow status from Stellar Testnet.")).toBeVisible();
+    await expect(loading.getByRole("button", { name: "Loading batches" })).toHaveAttribute("aria-busy", "true");
+
+    const modalSection = page.locator("#modal");
+    await modalSection.scrollIntoViewIfNeeded();
+    const trigger = modalSection.getByRole("button", { name: "Open modal" });
+    await trigger.click();
+
+    const dialog = page.getByRole("dialog", { name: "Lock batch escrow?" });
+    await expect(dialog).toBeVisible();
+    await expect(dialog.getByText("$36,435.00")).toBeVisible();
+
+    await page.keyboard.press("Tab");
+    const focusStaysInDialog = await page.evaluate(() =>
+      Boolean(document.activeElement?.closest('[role="dialog"]')),
+    );
+    expect(focusStaysInDialog).toBe(true);
+
+    await page.keyboard.press("Escape");
+    await expect(dialog).toHaveCount(0);
+    await expect(trigger).toBeFocused();
+
+    await trigger.click();
+    await page
+      .getByRole("dialog", { name: "Lock batch escrow?" })
+      .getByRole("button", { name: "Lock batch escrow" })
+      .click();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await expect(page.getByRole("status").filter({ hasText: "Escrow lock queued" })).toBeVisible();
+    await page.getByRole("button", { name: "Dismiss notification" }).click();
+
+    const sonner = page.locator("#sonner");
+    await sonner.scrollIntoViewIfNeeded();
+    const sonnerToasts = page.locator("[data-sonner-toast]");
+
+    await sonner.getByRole("button", { name: "Success toast" }).click();
+    await expect(sonnerToasts.filter({ hasText: "Batch approved" })).toBeVisible();
+    await expect(sonnerToasts.filter({ hasText: "3 rows cleared for Reflector FX pricing." })).toBeVisible();
+
+    await sonner.getByRole("button", { name: "Dismiss all" }).click();
+    await expect(sonnerToasts).toHaveCount(0);
+
+    await sonner.getByRole("button", { name: "Promise toast" }).click();
+    await expect(sonnerToasts.filter({ hasText: "Funding escrow on Stellar Testnet" })).toBeVisible();
+    await expect(sonnerToasts.filter({ hasText: "Escrow funded" })).toBeVisible({ timeout: 6000 });
+
+    await sonner.getByRole("button", { name: "Dismiss all" }).click();
+    await expect(sonnerToasts).toHaveCount(0);
   });
 
   test("supports mobile navigation without overflow and redirects /storybook", async ({ page }) => {

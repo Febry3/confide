@@ -2,11 +2,11 @@
 
 import { cn } from "./primitives";
 
-export type ChartTone = "blue" | "orange" | "green" | "red" | "ink";
+export type ChartTone = "blue" | "teal" | "green" | "red" | "ink";
 
 const dotTone: Record<ChartTone, string> = {
   blue: "bg-ds-blue",
-  orange: "bg-ds-orange",
+  teal: "bg-ds-teal",
   green: "bg-ds-green",
   red: "bg-ds-red",
   ink: "bg-ds-ink",
@@ -14,7 +14,7 @@ const dotTone: Record<ChartTone, string> = {
 
 const strokeTone: Record<ChartTone, string> = {
   blue: "var(--color-ds-blue)",
-  orange: "var(--color-ds-orange)",
+  teal: "var(--color-ds-teal)",
   green: "var(--color-ds-green)",
   red: "var(--color-ds-red)",
   ink: "var(--color-ds-ink)",
@@ -22,7 +22,7 @@ const strokeTone: Record<ChartTone, string> = {
 
 const barTone: Record<ChartTone | "muted", string> = {
   blue: "bg-ds-blue",
-  orange: "bg-ds-orange",
+  teal: "bg-ds-teal",
   green: "bg-ds-green",
   red: "bg-ds-red",
   ink: "bg-ds-ink",
@@ -32,7 +32,7 @@ const barTone: Record<ChartTone | "muted", string> = {
 export function DotMatrix({
   values,
   rows = 5,
-  tone = "orange",
+  tone = "teal",
   label,
   className,
 }: {
@@ -159,7 +159,7 @@ export function MiniBars({
       {values.map((value, index) => (
         <span
           key={index}
-          className={cn("min-w-[4px] flex-1 origin-bottom rounded-[3px]", barTone[tone], index === values.length - 1 && "opacity-100")}
+          className={cn("min-w-[4px] flex-1 origin-bottom rounded-[2px]", barTone[tone], index === values.length - 1 && "opacity-100")}
           style={{ height: `${Math.max(8, (value / max) * 100)}%`, opacity: index === values.length - 1 ? 1 : 0.25 }}
         />
       ))}

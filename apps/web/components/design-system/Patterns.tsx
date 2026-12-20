@@ -16,14 +16,14 @@ const previewViews: ReadonlyArray<{ id: PreviewView; label: string }> = [
 
 const previewBatches = [
   { name: "Q4 Contractor Payroll", ref: "#8f2a…c19e", amount: "$36,435.00", tone: "green" as const, status: "Settled" },
-  { name: "Design retainer — Nov", ref: "#a12c…9f04", amount: "$4,800.00", tone: "blue" as const, status: "In review" },
+  { name: "Design retainer (Nov)", ref: "#a12c…9f04", amount: "$4,800.00", tone: "blue" as const, status: "In review" },
   { name: "Translation vendor", ref: "#77de…1b62", amount: "$2,150.00", tone: "amber" as const, status: "Needs KYC" },
-  { name: "Audit milestone", ref: "#c4b0…8e11", amount: "$4,865.00", tone: "orange" as const, status: "Funding" },
+  { name: "Audit milestone", ref: "#c4b0…8e11", amount: "$4,865.00", tone: "teal" as const, status: "Funding" },
 ] as const;
 
 const previewClaims = [
   { name: "Maya Chen", invoice: "INV-CLP-001 · Q4 Payroll", amount: "$1,260.00", tone: "green" as const, status: "Settled", initials: "MC", tint: "bg-ds-blue-soft text-ds-blue" },
-  { name: "Emre Yilmaz", invoice: "INV-TRY-002 · Q4 Payroll", amount: "$2,400.00", tone: "orange" as const, status: "Claim ready", initials: "EY", tint: "bg-ds-orange-soft text-ds-orange-ink" },
+  { name: "Emre Yilmaz", invoice: "INV-TRY-002 · Q4 Payroll", amount: "$2,400.00", tone: "teal" as const, status: "Claim ready", initials: "EY", tint: "bg-ds-teal-soft text-ds-teal-ink" },
   { name: "Putri Santoso", invoice: "INV-IDR-003 · Q4 Payroll", amount: "$1,150.00", tone: "amber" as const, status: "Needs KYC", initials: "PS", tint: "bg-ds-violet-soft text-ds-violet" },
   { name: "Lucas Rojas", invoice: "INV-CLP-004 · Q4 Payroll", amount: "$1,380.00", tone: "blue" as const, status: "Proof pending", initials: "LR", tint: "bg-ds-green-soft text-ds-green" },
 ] as const;
@@ -34,7 +34,7 @@ const coverageDots = [
 
 const previewCapacity: ReadonlyArray<CapacitySegment & { pct: number; hours: number }> = [
   { label: "Intake", value: 50, tone: "blue", pct: 50, hours: 120 },
-  { label: "Validation", value: 30, tone: "orange", pct: 30, hours: 72 },
+  { label: "Validation", value: 30, tone: "teal", pct: 30, hours: 72 },
   { label: "Settlement", value: 20, tone: "muted", pct: 20, hours: 48 },
 ];
 
@@ -73,12 +73,12 @@ export function DashboardPattern({ pushToast }: { pushToast: PushToast }) {
   return (
     <SectionShell
       id="dashboard"
-      index="12"
+      index="16"
       eyebrow="Patterns"
       title="Dashboard shell"
       description="The reference Bento layout applied to Confide: an icon rail for global areas, a quiet sidebar for objects, and a canvas of single-purpose cards. Switch views from the sidebar or the tabs."
     >
-      <Card padded={false} className="overflow-hidden rounded-[28px] shadow-ds-raised" aria-label="Dashboard shell preview">
+      <Card padded={false} className="overflow-hidden rounded-[20px] shadow-ds-raised" aria-label="Dashboard shell preview">
         <div className="flex h-11 items-center gap-3 border-b border-ds-line bg-ds-surface-soft/70 px-4">
           <div className="flex gap-1.5" aria-hidden="true">
             <span className="h-2.5 w-2.5 rounded-full bg-ds-line-strong" />
@@ -98,7 +98,7 @@ export function DashboardPattern({ pushToast }: { pushToast: PushToast }) {
             className="hidden w-[58px] shrink-0 flex-col items-center gap-2.5 border-r border-ds-line bg-ds-surface-soft/60 py-4 md:flex"
           >
             <BrandMark size={30} />
-            <span className="mt-3 grid h-9 w-9 place-items-center rounded-[11px] bg-ds-blue-soft text-ds-blue">
+            <span className="mt-3 grid h-9 w-9 place-items-center rounded-[8px] bg-ds-blue-soft text-ds-blue">
               <Icon name="grid" size={17} />
             </span>
             {[
@@ -110,12 +110,12 @@ export function DashboardPattern({ pushToast }: { pushToast: PushToast }) {
               <span
                 key={item.label}
                 title={item.label}
-                className="grid h-9 w-9 place-items-center rounded-[11px] text-ds-faint"
+                className="grid h-9 w-9 place-items-center rounded-[8px] text-ds-faint"
               >
                 <Icon name={item.icon} size={17} />
               </span>
             ))}
-            <span className="mt-auto grid h-9 w-9 place-items-center rounded-[11px] text-ds-faint">
+            <span className="mt-auto grid h-9 w-9 place-items-center rounded-[8px] text-ds-faint">
               <Icon name="settings" size={17} />
             </span>
             <span className="grid h-7 w-7 place-items-center rounded-full bg-ds-ink text-[11px] font-semibold text-white">
@@ -153,7 +153,7 @@ export function DashboardPattern({ pushToast }: { pushToast: PushToast }) {
                     onClick={() => handleNav(item)}
                     aria-pressed={item.view ? active : undefined}
                     className={cn(
-                      "flex items-center gap-2.5 rounded-[10px] px-2.5 py-2 text-left text-[12.5px] transition-colors duration-150 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-ds-blue/20",
+                      "flex items-center gap-2.5 rounded-[8px] px-2.5 py-2 text-left text-[12.5px] transition-colors duration-150 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-ds-blue/20",
                       active
                         ? "bg-ds-surface-muted/80 font-medium text-ds-ink"
                         : "text-ds-muted hover:bg-ds-surface-soft hover:text-ds-ink",
@@ -175,19 +175,19 @@ export function DashboardPattern({ pushToast }: { pushToast: PushToast }) {
             <div className="mt-1.5 flex flex-col gap-0.5">
               {[
                 { label: "Q4 Payroll", dot: "bg-ds-blue" },
-                { label: "Vendor escrow", dot: "bg-ds-orange" },
+                { label: "Vendor escrow", dot: "bg-ds-teal" },
                 { label: "Compliance", dot: "bg-ds-violet" },
               ].map((project) => (
-                <div key={project.label} className="flex items-center gap-2.5 rounded-[10px] px-2.5 py-2 text-[12.5px] text-ds-muted">
+                <div key={project.label} className="flex items-center gap-2.5 rounded-[8px] px-2.5 py-2 text-[12.5px] text-ds-muted">
                   <span className={cn("h-1.5 w-1.5 rounded-full", project.dot)} aria-hidden="true" />
                   {project.label}
                 </div>
               ))}
             </div>
 
-            <div className="mt-auto rounded-[14px] border border-ds-line bg-ds-surface-soft p-3">
+            <div className="mt-auto rounded-[10px] border border-ds-line bg-ds-surface-soft p-3">
               <div className="flex items-center gap-1.5 text-[11.5px] font-medium text-ds-ink">
-                <span className="h-1.5 w-1.5 rounded-full bg-ds-green shadow-[0_0_0_3px_rgba(21,128,61,0.12)]" aria-hidden="true" />
+                <span className="h-1.5 w-1.5 rounded-full bg-ds-green shadow-[0_0_0_3px_rgba(4,120,87,0.14)]" aria-hidden="true" />
                 Stellar Testnet
               </div>
               <p className="mb-0 mt-1 text-[11px] leading-snug text-ds-muted">Fystack MPC · Trustless Work · ZK</p>
@@ -288,10 +288,10 @@ export function DashboardPattern({ pushToast }: { pushToast: PushToast }) {
                         value: "$48,250.00",
                         sub: "↗ 8.2% this week",
                         icon: "wallet" as const,
-                        iconClass: "bg-ds-orange-soft text-ds-orange-ink",
+                        iconClass: "bg-ds-teal-soft text-ds-teal-ink",
                       },
                     ].map((stat) => (
-                      <div key={stat.label} className="rounded-[18px] border border-ds-line bg-ds-surface p-4 shadow-[0_1px_2px_rgba(27,27,25,0.03)]">
+                      <div key={stat.label} className="rounded-[12px] border border-ds-line bg-ds-surface p-4 shadow-[0_1px_2px_rgba(15,28,46,0.03)]">
                         <div className="flex items-start justify-between gap-2">
                           <div className="min-w-0">
                             <p className="m-0 text-[12px] font-medium text-ds-muted">{stat.label}</p>
@@ -299,7 +299,7 @@ export function DashboardPattern({ pushToast }: { pushToast: PushToast }) {
                               {stat.value}
                             </p>
                           </div>
-                          <span className={cn("grid h-8 w-8 shrink-0 place-items-center rounded-[10px]", stat.iconClass)}>
+                          <span className={cn("grid h-8 w-8 shrink-0 place-items-center rounded-[8px]", stat.iconClass)}>
                             <Icon name={stat.icon} size={16} />
                           </span>
                         </div>
@@ -312,7 +312,7 @@ export function DashboardPattern({ pushToast }: { pushToast: PushToast }) {
                   </div>
 
                   <div className="grid gap-3 xl:grid-cols-[1.15fr_0.85fr]">
-                    <div className="rounded-[18px] border border-ds-line bg-ds-surface p-4 shadow-[0_1px_2px_rgba(27,27,25,0.03)]">
+                    <div className="rounded-[12px] border border-ds-line bg-ds-surface p-4 shadow-[0_1px_2px_rgba(15,28,46,0.03)]">
                       <div className="flex items-center justify-between gap-2">
                         <p className="m-0 text-[13px] font-[560] tracking-[-0.015em] text-ds-ink">Workload</p>
                         <Badge tone="green" dot>
@@ -321,13 +321,13 @@ export function DashboardPattern({ pushToast }: { pushToast: PushToast }) {
                       </div>
                       <div className="mt-3.5 space-y-2">
                         {[
-                          { label: "In review", count: "2", due: "Due 12 Nov", value: 0.3, tone: "orange" as const },
+                          { label: "In review", count: "2", due: "Due 12 Nov", value: 0.3, tone: "teal" as const },
                           { label: "Ready to claim", count: "1", due: "Due 14 Nov", value: 0.16, tone: "blue" as const },
                           { label: "Settled", count: "14", due: "This cycle", value: 0.82, tone: "green" as const },
                         ].map((item) => (
                           <div
                             key={item.label}
-                            className="flex items-center gap-2.5 rounded-[12px] border border-ds-line/80 bg-ds-surface-soft/60 px-2.5 py-2"
+                            className="flex items-center gap-2.5 rounded-[10px] border border-ds-line/80 bg-ds-surface-soft/60 px-2.5 py-2"
                           >
                             <RadialRing
                               value={item.value}
@@ -343,7 +343,7 @@ export function DashboardPattern({ pushToast }: { pushToast: PushToast }) {
                       </div>
                     </div>
 
-                    <div className="rounded-[18px] border border-ds-line bg-ds-surface p-4 shadow-[0_1px_2px_rgba(27,27,25,0.03)]">
+                    <div className="rounded-[12px] border border-ds-line bg-ds-surface p-4 shadow-[0_1px_2px_rgba(15,28,46,0.03)]">
                       <div className="flex items-center justify-between gap-2">
                         <p className="m-0 text-[13px] font-[560] tracking-[-0.015em] text-ds-ink">Validation coverage</p>
                         <Badge tone="green">↗ 1.3 pts</Badge>
@@ -363,7 +363,7 @@ export function DashboardPattern({ pushToast }: { pushToast: PushToast }) {
                     </div>
                   </div>
 
-                  <div className="rounded-[18px] border border-ds-line bg-ds-surface p-4 shadow-[0_1px_2px_rgba(27,27,25,0.03)]">
+                  <div className="rounded-[12px] border border-ds-line bg-ds-surface p-4 shadow-[0_1px_2px_rgba(15,28,46,0.03)]">
                     <div className="flex flex-wrap items-start justify-between gap-2">
                       <div>
                         <p className="m-0 text-[13px] font-[560] tracking-[-0.015em] text-ds-ink">Batch capacity</p>
@@ -400,7 +400,7 @@ export function DashboardPattern({ pushToast }: { pushToast: PushToast }) {
               ) : null}
 
               {view === "batches" ? (
-                <div className="overflow-hidden rounded-[18px] border border-ds-line bg-ds-surface shadow-[0_1px_2px_rgba(27,27,25,0.03)]">
+                <div className="overflow-hidden rounded-[12px] border border-ds-line bg-ds-surface shadow-[0_1px_2px_rgba(15,28,46,0.03)]">
                   <div className="ds-scrollbar-none overflow-x-auto">
                     <table className="w-full min-w-[560px] border-collapse text-left">
                       <thead>
@@ -439,7 +439,7 @@ export function DashboardPattern({ pushToast }: { pushToast: PushToast }) {
               ) : null}
 
               {view === "claims" ? (
-                <div className="divide-y divide-ds-line/70 overflow-hidden rounded-[18px] border border-ds-line bg-ds-surface shadow-[0_1px_2px_rgba(27,27,25,0.03)]">
+                <div className="divide-y divide-ds-line/70 overflow-hidden rounded-[12px] border border-ds-line bg-ds-surface shadow-[0_1px_2px_rgba(15,28,46,0.03)]">
                   {previewClaims.map((claim) => (
                     <div key={claim.invoice} className="flex flex-wrap items-center gap-3 px-4 py-3.5 transition-colors hover:bg-ds-surface-soft">
                       <span className={cn("grid h-9 w-9 shrink-0 place-items-center rounded-full text-[11px] font-semibold", claim.tint)}>
@@ -480,7 +480,7 @@ export function DashboardPattern({ pushToast }: { pushToast: PushToast }) {
             copy: "Below 1024px the rail and sidebar collapse; tabs and cards carry navigation. Tables scroll horizontally with hidden scrollbars.",
           },
         ].map((note) => (
-          <div key={note.index} className="rounded-[18px] border border-ds-line bg-ds-surface p-4">
+          <div key={note.index} className="rounded-[12px] border border-ds-line bg-ds-surface p-4">
             <span className="text-[11px] font-medium text-ds-blue">{note.index}</span>
             <h3 className="mb-0 mt-2 text-[13.5px] font-[560] tracking-[-0.015em] text-ds-ink">{note.title}</h3>
             <p className="mb-0 mt-1.5 text-[12.5px] leading-relaxed text-ds-muted">{note.copy}</p>

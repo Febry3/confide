@@ -28,7 +28,7 @@ function CheckRow({
         type="checkbox"
         checked={checked}
         onChange={(event) => onChange(event.target.checked)}
-        className="mt-0.5 h-4 w-4 shrink-0 cursor-pointer rounded-[5px] border-ds-line-strong"
+        className="mt-0.5 h-4 w-4 shrink-0 cursor-pointer rounded-[4px] border-ds-line-strong"
         style={{ accentColor: "var(--color-ds-blue)" }}
       />
       <span className="min-w-0">
@@ -122,10 +122,10 @@ function ControlsDemo({ pushToast }: { pushToast: PushToast }) {
                       value={currency}
                       onChange={(event) => setCurrency(event.target.value)}
                     >
-                      <option value="CLP">CLP — Chilean peso</option>
-                      <option value="TRY">TRY — Turkish lira</option>
-                      <option value="IDR">IDR — Indonesian rupiah</option>
-                      <option value="USD">USD — US dollar</option>
+                      <option value="CLP">CLP (Chilean peso)</option>
+                      <option value="TRY">TRY (Turkish lira)</option>
+                      <option value="IDR">IDR (Indonesian rupiah)</option>
+                      <option value="USD">USD (US dollar)</option>
                     </Select>
                     <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-ds-faint">
                       <Icon name="chevron-down" size={15} />
@@ -197,7 +197,7 @@ function ControlsDemo({ pushToast }: { pushToast: PushToast }) {
               </form>
 
               <div className="flex flex-col gap-4">
-                <Card className="rounded-[18px] bg-ds-surface p-4 shadow-none">
+                <Card className="rounded-[12px] bg-ds-surface p-4 shadow-none">
                   <div className="flex items-center justify-between gap-2">
                     <SmallLabel>Live state</SmallLabel>
                     <Badge tone={walletValid && !amountInvalid ? "green" : "red"} dot>
@@ -206,8 +206,8 @@ function ControlsDemo({ pushToast }: { pushToast: PushToast }) {
                   </div>
                   <dl className="mb-0 mt-3 space-y-2.5">
                     {[
-                      ["recipient", recipient || "—"],
-                      ["wallet", wallet ? `${wallet.slice(0, 8)}…${wallet.slice(-6)}` : "—"],
+                      ["recipient", recipient || "Not set"],
+                      ["wallet", wallet ? `${wallet.slice(0, 8)}…${wallet.slice(-6)}` : "Not set"],
                       ["local", `${currency} ${amount || "0"}`],
                       ["rail", speed],
                     ].map(([key, value]) => (
@@ -218,7 +218,7 @@ function ControlsDemo({ pushToast }: { pushToast: PushToast }) {
                     ))}
                   </dl>
                 </Card>
-                <Card className="rounded-[18px] bg-ds-surface p-4 shadow-none">
+                <Card className="rounded-[12px] bg-ds-surface p-4 shadow-none">
                   <SmallLabel>Payout options</SmallLabel>
                   <div className="mt-3 space-y-3.5">
                     <Toggle
@@ -357,7 +357,7 @@ function BadgesSection() {
             <Badge tone="amber" dot>
               Needs review
             </Badge>
-            <Badge tone="orange" dot>
+            <Badge tone="teal" dot>
               Funding
             </Badge>
             <Badge tone="red" dot>
@@ -382,13 +382,13 @@ function BadgesSection() {
         </StoryCard>
 
         <StoryCard title="Inline usage" description="Badges sit on the same baseline as the row title, never floating alone." meta="Composite">
-          <div className="overflow-hidden rounded-[16px] border border-ds-line bg-ds-surface">
+          <div className="overflow-hidden rounded-[12px] border border-ds-line bg-ds-surface">
             <div className="flex items-center justify-between gap-3 border-b border-ds-line/70 px-4 py-3">
               <div>
                 <p className="m-0 text-[13px] font-[560] text-ds-ink">Q4 Contractor Payroll</p>
                 <p className="m-0 mt-0.5 text-[11px] text-ds-faint">#8f2a…c19e · 3 rows</p>
               </div>
-              <Badge tone="orange" dot>
+              <Badge tone="teal" dot>
                 Funding
               </Badge>
             </div>
@@ -442,7 +442,7 @@ function SurfacesSection({ pushToast }: { pushToast: PushToast }) {
           <Card interactive className="flex flex-col">
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2">
-                <span className="grid h-8 w-8 place-items-center rounded-[10px] bg-ds-orange-soft text-ds-orange-ink">
+                <span className="grid h-8 w-8 place-items-center rounded-[8px] bg-ds-teal-soft text-ds-teal-ink">
                   <Icon name="wallet" size={16} />
                 </span>
                 <span className="text-[13px] font-medium text-ds-muted">Protected volume</span>
@@ -456,7 +456,7 @@ function SurfacesSection({ pushToast }: { pushToast: PushToast }) {
             <div className="mt-auto pt-6">
               <DotMatrix
                 values={matrixValues}
-                tone="orange"
+                tone="teal"
                 label="Protected volume trend over the last 24 days, peaking mid-period"
                 className="max-w-[260px]"
               />
@@ -492,7 +492,7 @@ function SurfacesSection({ pushToast }: { pushToast: PushToast }) {
               className="mt-4 w-full"
               trailingIcon={<Icon name="arrow-right" size={14} />}
               onClick={() =>
-                pushToast({ tone: "info", title: "Opening batch preview", message: "Pattern preview only — no funds move." })
+                pushToast({ tone: "info", title: "Opening batch preview", message: "Pattern preview only. No funds move." })
               }
             >
               View batch
@@ -502,7 +502,7 @@ function SurfacesSection({ pushToast }: { pushToast: PushToast }) {
           <Card interactive className="flex flex-col md:col-span-2 xl:col-span-1">
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2">
-                <span className="grid h-8 w-8 place-items-center rounded-[10px] bg-ds-violet-soft text-ds-violet">
+                <span className="grid h-8 w-8 place-items-center rounded-[8px] bg-ds-violet-soft text-ds-violet">
                   <Icon name="shield" size={16} />
                 </span>
                 <span className="text-[13px] font-medium text-ds-muted">ZK compliance</span>
@@ -571,7 +571,7 @@ function SurfacesSection({ pushToast }: { pushToast: PushToast }) {
                     rail: "Trustless Work · ZK",
                   },
                   {
-                    name: "Design retainer — Nov",
+                    name: "Design retainer (Nov)",
                     ref: "#a12c…9f04",
                     amount: "$4,800.00",
                     tone: "blue" as const,
@@ -590,7 +590,7 @@ function SurfacesSection({ pushToast }: { pushToast: PushToast }) {
                     name: "Audit milestone",
                     ref: "#c4b0…8e11",
                     amount: "$4,865.00",
-                    tone: "orange" as const,
+                    tone: "teal" as const,
                     status: "Funding",
                     rail: "Fystack → escrow",
                   },
@@ -626,7 +626,7 @@ function SurfacesSection({ pushToast }: { pushToast: PushToast }) {
         <div className="grid gap-4 lg:grid-cols-[1.15fr_0.85fr]">
           <StoryCard title="Alerts & anomalies" description="Inline notices pair an icon with a plain-language sentence." meta="Semantic tints">
             <div className="space-y-2.5">
-              <div className="flex items-start gap-3 rounded-[14px] border border-ds-red/20 bg-ds-red-soft px-3.5 py-3">
+              <div className="flex items-start gap-3 rounded-[10px] border border-ds-red/20 bg-ds-red-soft px-3.5 py-3">
                 <span className="mt-0.5 text-ds-red">
                   <Icon name="alert" size={16} />
                 </span>
@@ -646,24 +646,24 @@ function SurfacesSection({ pushToast }: { pushToast: PushToast }) {
                   Resolve
                 </Button>
               </div>
-              <div className="flex items-start gap-3 rounded-[14px] border border-ds-amber/20 bg-ds-amber-soft px-3.5 py-3">
+              <div className="flex items-start gap-3 rounded-[10px] border border-ds-amber/20 bg-ds-amber-soft px-3.5 py-3">
                 <span className="mt-0.5 text-ds-amber">
                   <Icon name="alert" size={16} />
                 </span>
                 <div className="min-w-0">
                   <p className="m-0 text-[12.5px] font-medium text-ds-amber">MATH_MISMATCH · INV-TRY-002</p>
-                  <p className="mb-0 mt-0.5 text-[12px] leading-relaxed text-[#7a5200]">
+                  <p className="mb-0 mt-0.5 text-[12px] leading-relaxed text-[#755000]">
                     Line items differ from the invoice total by 120 TRY. Review before FX pricing.
                   </p>
                 </div>
               </div>
-              <div className="flex items-start gap-3 rounded-[14px] border border-ds-green/20 bg-ds-green-soft px-3.5 py-3">
+              <div className="flex items-start gap-3 rounded-[10px] border border-ds-green/20 bg-ds-green-soft px-3.5 py-3">
                 <span className="mt-0.5 text-ds-green">
                   <Icon name="check-circle" size={16} />
                 </span>
                 <div className="min-w-0">
                   <p className="m-0 text-[12.5px] font-medium text-ds-green">Batch approved · ready for pricing</p>
-                  <p className="mb-0 mt-0.5 text-[12px] leading-relaxed text-[#116233]">
+                  <p className="mb-0 mt-0.5 text-[12px] leading-relaxed text-[#035f45]">
                     Reflector FX quotes can now be fetched for 3 recipients.
                   </p>
                 </div>
@@ -672,8 +672,8 @@ function SurfacesSection({ pushToast }: { pushToast: PushToast }) {
           </StoryCard>
 
           <StoryCard title="Empty state" description="Teach the next action instead of only announcing absence." meta="Zero rows">
-            <div className="flex h-full min-h-[210px] flex-col items-center justify-center rounded-[16px] border border-dashed border-ds-line-strong bg-ds-surface/60 px-5 py-8 text-center">
-              <span className="grid h-11 w-11 place-items-center rounded-[14px] border border-ds-line bg-ds-surface text-ds-muted shadow-ds-card">
+            <div className="flex h-full min-h-[210px] flex-col items-center justify-center rounded-[12px] border border-dashed border-ds-line-strong bg-ds-surface/60 px-5 py-8 text-center">
+              <span className="grid h-11 w-11 place-items-center rounded-[10px] border border-ds-line bg-ds-surface text-ds-muted shadow-ds-card">
                 <Icon name="file" size={19} />
               </span>
               <p className="mb-0 mt-3.5 text-[14px] font-[560] text-ds-ink">No audited rows yet</p>
@@ -712,7 +712,7 @@ export function ComponentsGallery({ pushToast }: { pushToast: PushToast }) {
         <div className="grid gap-4 xl:grid-cols-[1.3fr_0.7fr]">
           <StoryCard
             title="Variants, sizes & states"
-            description="Every button uses a 12px radius, 1px inset highlight and a gentle press scale."
+            description="Every button uses a 10px radius, 1px inset highlight and a gentle press scale."
             meta="Live"
           >
             <div className="space-y-6">
@@ -729,7 +729,7 @@ export function ComponentsGallery({ pushToast }: { pushToast: PushToast }) {
                   <Button
                     variant="accent"
                     leadingIcon={<Icon name="lock" size={16} />}
-                    onClick={() => pushToast({ tone: "info", title: "Ready to lock", message: "Preview action — no transaction was signed." })}
+                    onClick={() => pushToast({ tone: "info", title: "Ready to lock", message: "Preview action. No transaction was signed." })}
                   >
                     Lock batch escrow
                   </Button>
@@ -797,23 +797,23 @@ export function ComponentsGallery({ pushToast }: { pushToast: PushToast }) {
             meta="Spec"
             stage="plain"
           >
-            <div className="flex flex-col items-center justify-center rounded-[16px] border border-dashed border-ds-line-strong bg-ds-surface-soft px-4 py-7">
+            <div className="flex flex-col items-center justify-center rounded-[12px] border border-dashed border-ds-line-strong bg-ds-surface-soft px-4 py-7">
               <Button
                 variant="accent"
                 leadingIcon={<Icon name="lock" size={16} />}
                 trailingIcon={<Icon name="arrow-right" size={16} />}
-                onClick={() => pushToast({ tone: "info", title: "Escrow lock preview", message: "Anatomy sample — no transaction signed." })}
+                onClick={() => pushToast({ tone: "info", title: "Escrow lock preview", message: "Anatomy sample. No transaction signed." })}
               >
                 Lock batch escrow
               </Button>
               <div className="mt-5 grid w-full grid-cols-2 gap-2">
                 {[
                   ["Height", "40px"],
-                  ["Radius", "12px"],
+                  ["Radius", "10px"],
                   ["Icon gap", "8px"],
                   ["Press scale", "0.975"],
                 ].map(([key, value]) => (
-                  <div key={key} className="flex items-center justify-between rounded-[10px] border border-ds-line bg-ds-surface px-2.5 py-1.5">
+                  <div key={key} className="flex items-center justify-between rounded-[8px] border border-ds-line bg-ds-surface px-2.5 py-1.5">
                     <span className="text-[11px] text-ds-muted">{key}</span>
                     <span className="text-[11px] font-medium tabular-nums text-ds-ink">{value}</span>
                   </div>

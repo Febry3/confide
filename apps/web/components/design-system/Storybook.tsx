@@ -5,8 +5,13 @@ import Link from "next/link";
 import { ComponentsGallery } from "./ComponentsGallery";
 import { DataVizGallery } from "./DataVizGallery";
 import { Foundations } from "./Foundations";
+import { LoadingCirclesSection } from "./LoadingCirclesSection";
+import { ModalSection } from "./ModalSection";
 import { MotionSection } from "./MotionSection";
 import { DashboardPattern } from "./Patterns";
+import { SkeletonsSection } from "./SkeletonsSection";
+import { DesignSystemToaster } from "./sonner";
+import { SonnerSection } from "./SonnerSection";
 import { Badge, Card, buttonClassName, cn } from "./primitives";
 import { DotMatrix } from "./charts";
 import { Icon, BrandMark, type IconName } from "./icons";
@@ -23,7 +28,7 @@ const heroReferences: ReadonlyArray<{ name: string; href: string; kicker: string
     name: "Symmetry",
     href: "https://www.getsymmetry.com/",
     kicker: "Editorial calm",
-    copy: "Warm paper tones, confident display type and one vivid accent per view.",
+    copy: "Editorial calm, confident display type and one vivid accent per view.",
   },
   {
     name: "beUI",
@@ -42,7 +47,7 @@ const heroReferences: ReadonlyArray<{ name: string; href: string; kicker: string
 const principleStyles: Record<string, string> = {
   palette: "bg-ds-blue-soft text-ds-blue",
   grid: "bg-ds-violet-soft text-ds-violet",
-  activity: "bg-ds-orange-soft text-ds-orange-ink",
+  activity: "bg-ds-teal-soft text-ds-teal-ink",
   sparkles: "bg-ds-green-soft text-ds-green",
 };
 
@@ -64,10 +69,10 @@ function HeroPreview() {
     <div className="relative isolate">
       <div
         aria-hidden="true"
-        className="absolute -inset-3 -z-10 rounded-[36px] bg-[radial-gradient(420px_260px_at_72%_8%,rgba(37,99,235,0.11),transparent_70%),radial-gradient(340px_240px_at_8%_92%,rgba(240,120,24,0.10),transparent_70%)] sm:-inset-8 sm:rounded-[44px]"
+        className="absolute -inset-3 -z-10 rounded-[24px] bg-[radial-gradient(420px_260px_at_72%_8%,rgba(29,78,216,0.11),transparent_70%),radial-gradient(340px_240px_at_8%_92%,rgba(14,116,144,0.10),transparent_70%)] sm:-inset-8 sm:rounded-[28px]"
       />
-      <div className="ds-dot-grid rounded-[28px] border border-ds-line bg-ds-surface-soft/80 p-4 shadow-ds-card sm:p-5">
-        <div className="animate-ds-rise rounded-[22px] border border-ds-line bg-ds-surface p-5 shadow-ds-card">
+      <div className="ds-dot-grid rounded-[20px] border border-ds-line bg-ds-surface-soft/80 p-4 shadow-ds-card sm:p-5">
+        <div className="animate-ds-rise rounded-[16px] border border-ds-line bg-ds-surface p-5 shadow-ds-card">
           <div className="flex items-start justify-between gap-3">
             <div className="flex items-center gap-2.5">
               <BrandMark size={28} />
@@ -105,7 +110,7 @@ function HeroPreview() {
 
         <div className="mt-4 grid gap-4 sm:grid-cols-2">
           <div
-            className="animate-ds-rise rounded-[20px] border border-ds-line bg-ds-surface p-4 shadow-ds-card"
+            className="animate-ds-rise rounded-[14px] border border-ds-line bg-ds-surface p-4 shadow-ds-card"
             style={{ animationDelay: "80ms" }}
           >
             <div className="flex items-center justify-between gap-2">
@@ -114,28 +119,28 @@ function HeroPreview() {
             </div>
             <div className="mt-3 flex gap-1.5" aria-hidden="true">
               {[
-                ["Ink", "#1B1B19"],
-                ["Blue", "#2563EB"],
-                ["Orange", "#F07818"],
-                ["Green", "#15803D"],
-                ["Red", "#C93F3F"],
-                ["Canvas", "#F4F3F0"],
+                ["Ink", "#0F1C2E"],
+                ["Blue", "#1D4ED8"],
+                ["Teal", "#0E7490"],
+                ["Green", "#047857"],
+                ["Red", "#C53030"],
+                ["Canvas", "#F3F6FA"],
               ].map(([label, hex]) => (
                 <span
                   key={label}
                   title={label}
-                  className="h-10 flex-1 rounded-[9px] border border-black/[0.06]"
+                  className="h-10 flex-1 rounded-[7px] border border-black/[0.06]"
                   style={{ backgroundColor: hex }}
                 />
               ))}
             </div>
             <p className="m-0 mt-3 text-[11.5px] leading-snug text-ds-muted">
-              Warm neutrals first. Color is reserved for action and state.
+              Cool neutrals first. Color is reserved for action and state.
             </p>
           </div>
 
           <div
-            className="animate-ds-rise flex flex-col justify-between rounded-[20px] border border-ds-line bg-ds-surface p-4 shadow-ds-card"
+            className="animate-ds-rise flex flex-col justify-between rounded-[14px] border border-ds-line bg-ds-surface p-4 shadow-ds-card"
             style={{ animationDelay: "160ms" }}
           >
             <div className="flex items-center justify-between gap-2">
@@ -144,7 +149,7 @@ function HeroPreview() {
             </div>
             <div className="mt-3 flex flex-wrap gap-2">
               <a href="#buttons" className={buttonClassName({ variant: "accent", size: "sm" })}>
-                Components
+                Stories
               </a>
               <a href="#dataviz" className={buttonClassName({ variant: "secondary", size: "sm" })}>
                 Data viz
@@ -251,7 +256,7 @@ export default function Storybook() {
     <div className="ds min-h-screen overflow-x-clip bg-ds-canvas font-ds-sans text-ds-ink">
       <a
         href="#overview"
-        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[80] focus:rounded-[10px] focus:bg-ds-ink focus:px-3 focus:py-2 focus:text-[13px] focus:text-white"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[80] focus:rounded-[8px] focus:bg-ds-ink focus:px-3 focus:py-2 focus:text-[13px] focus:text-white"
       >
         Skip to content
       </a>
@@ -268,7 +273,7 @@ export default function Storybook() {
       <aside
         aria-label="Design system sections"
         className={cn(
-          "fixed inset-y-0 left-0 z-50 flex w-[276px] flex-col border-r border-ds-line bg-[#fbfaf8] transition-transform duration-300 ease-ds-out lg:translate-x-0",
+          "fixed inset-y-0 left-0 z-50 flex w-[276px] flex-col border-r border-ds-line bg-[#f8fafc] transition-transform duration-300 ease-ds-out lg:translate-x-0",
           navOpen ? "translate-x-0 shadow-ds-overlay" : "-translate-x-full",
         )}
       >
@@ -285,7 +290,7 @@ export default function Storybook() {
             type="button"
             aria-label="Close section navigation"
             onClick={() => setNavOpen(false)}
-            className="ml-auto grid h-8 w-8 place-items-center rounded-[9px] text-ds-muted transition-colors hover:bg-black/[0.05] hover:text-ds-ink focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-ds-blue/20 lg:hidden"
+            className="ml-auto grid h-8 w-8 place-items-center rounded-[7px] text-ds-muted transition-colors hover:bg-black/[0.05] hover:text-ds-ink focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-ds-blue/20 lg:hidden"
           >
             <Icon name="x" size={16} />
           </button>
@@ -305,9 +310,9 @@ export default function Storybook() {
               placeholder="Jump to section…"
               aria-label="Filter sections"
               autoComplete="off"
-              className="h-9 w-full rounded-[10px] border border-ds-line bg-ds-surface pl-8 pr-12 text-[12.5px] text-ds-ink placeholder:text-ds-faint transition-[border-color,box-shadow] focus:border-ds-blue focus:outline-none focus:ring-4 focus:ring-ds-blue/15"
+              className="h-9 w-full rounded-[8px] border border-ds-line bg-ds-surface pl-8 pr-12 text-[12.5px] text-ds-ink placeholder:text-ds-faint transition-[border-color,box-shadow] focus:border-ds-blue focus:outline-none focus:ring-4 focus:ring-ds-blue/15"
             />
-            <kbd className="pointer-events-none absolute right-2 top-1/2 hidden -translate-y-1/2 rounded-[6px] border border-ds-line bg-ds-surface-soft px-1.5 py-0.5 text-[11px] text-ds-faint sm:block">
+            <kbd className="pointer-events-none absolute right-2 top-1/2 hidden -translate-y-1/2 rounded-[5px] border border-ds-line bg-ds-surface-soft px-1.5 py-0.5 text-[11px] text-ds-faint sm:block">
               ⌘K
             </kbd>
           </div>
@@ -337,9 +342,9 @@ export default function Storybook() {
                           setNavOpen(false);
                         }}
                         className={cn(
-                          "group flex items-center gap-2.5 rounded-[10px] px-2.5 py-2 text-[13px] transition-colors duration-150 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-ds-blue/20",
+                          "group flex items-center gap-2.5 rounded-[8px] px-2.5 py-2 text-[13px] transition-colors duration-150 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-ds-blue/20",
                           active
-                            ? "bg-ds-surface font-medium text-ds-ink shadow-[0_1px_2px_rgba(27,27,25,0.06)] ring-1 ring-black/[0.04]"
+                            ? "bg-ds-surface font-medium text-ds-ink shadow-[0_1px_2px_rgba(15,28,46,0.06)] ring-1 ring-black/[0.04]"
                             : "text-ds-muted hover:bg-black/[0.035] hover:text-ds-ink",
                         )}
                       >
@@ -436,7 +441,7 @@ export default function Storybook() {
                 <div className="inline-flex items-center gap-2 rounded-full border border-ds-line bg-ds-surface px-3 py-1.5 text-[11.5px] font-medium text-ds-muted shadow-ds-card">
                   <span
                     aria-hidden="true"
-                    className="h-1.5 w-1.5 rounded-full bg-ds-green shadow-[0_0_0_3px_rgba(21,128,61,0.12)]"
+                    className="h-1.5 w-1.5 rounded-full bg-ds-green shadow-[0_0_0_3px_rgba(4,120,87,0.14)]"
                   />
                   Confide Design System · v0.1
                 </div>
@@ -453,7 +458,7 @@ export default function Storybook() {
                 <p className="mb-0 mt-5 max-w-[560px] text-[15.5px] leading-[1.65] text-ds-muted">
                   A living style guide and component inventory for Confide&apos;s confidential payroll and escrow
                   flows. It borrows Symmetry&apos;s editorial calm, beUI&apos;s purposeful motion and the bento
-                  clarity of modern finance dashboards — then tunes them for high-stakes B2B payments on Stellar
+                  clarity of modern finance dashboards, then tunes them for high-stakes B2B payments on Stellar
                   Testnet.
                 </p>
                 <div className="mt-7 flex flex-wrap items-center gap-2.5">
@@ -499,7 +504,7 @@ export default function Storybook() {
                   href={reference.href}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="group flex flex-col rounded-[18px] border border-ds-line bg-ds-surface p-4 shadow-ds-card transition-[transform,box-shadow,border-color] duration-200 ease-ds-out hover:-translate-y-0.5 hover:border-ds-line-strong hover:shadow-ds-raised focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-ds-blue/20 motion-reduce:transform-none"
+                  className="group flex flex-col rounded-[12px] border border-ds-line bg-ds-surface p-4 shadow-ds-card transition-[transform,box-shadow,border-color] duration-200 ease-ds-out hover:-translate-y-0.5 hover:border-ds-line-strong hover:shadow-ds-raised focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-ds-blue/20 motion-reduce:transform-none"
                 >
                   <div className="flex items-center justify-between gap-2">
                     <SmallLabel>{reference.kicker}</SmallLabel>
@@ -521,7 +526,7 @@ export default function Storybook() {
             index="01"
             eyebrow="Overview"
             title="Principles"
-            description="Four rules keep every screen calm, legible and trustworthy — from the marketing page to the claim portal."
+            description="Four rules keep every screen calm, legible and trustworthy, from the marketing page to the claim portal."
           >
             <div className="grid gap-4 md:grid-cols-2">
               {principles.map((principle) => (
@@ -529,7 +534,7 @@ export default function Storybook() {
                   <div className="flex items-center justify-between gap-3">
                     <span
                       className={cn(
-                        "grid h-9 w-9 place-items-center rounded-[11px]",
+                        "grid h-9 w-9 place-items-center rounded-[8px]",
                         principleStyles[principle.icon],
                       )}
                     >
@@ -564,6 +569,14 @@ export default function Storybook() {
 
           <ComponentsGallery pushToast={pushToast} />
 
+          <SkeletonsSection />
+
+          <LoadingCirclesSection />
+
+          <ModalSection pushToast={pushToast} />
+
+          <SonnerSection />
+
           <DataVizGallery />
 
           <MotionSection pushToast={pushToast} />
@@ -572,7 +585,7 @@ export default function Storybook() {
 
           <SectionShell
             id="references"
-            index="13"
+            index="17"
             eyebrow="Patterns"
             title="References & adoption"
             description="What we borrowed, what we deliberately left behind, and how this foundation rolls into the product."
@@ -660,7 +673,7 @@ export default function Storybook() {
                 <Link href="/" className={buttonClassName({ variant: "secondary", size: "sm" })}>
                   Back to landing page
                 </Link>
-                <code className="ml-auto hidden rounded-[9px] border border-ds-line bg-ds-surface-soft px-2.5 py-1.5 text-[11px] text-ds-muted sm:inline">
+                <code className="ml-auto hidden rounded-[7px] border border-ds-line bg-ds-surface-soft px-2.5 py-1.5 text-[11px] text-ds-muted sm:inline">
                   docs/design-system.md
                 </code>
               </div>
@@ -687,6 +700,8 @@ export default function Storybook() {
         </main>
       </div>
 
+      <DesignSystemToaster />
+
       <div
         aria-live="polite"
         aria-atomic="false"
@@ -698,9 +713,9 @@ export default function Storybook() {
             <div
               key={toast.id}
               role="status"
-              className="animate-ds-toast pointer-events-auto flex items-start gap-3 rounded-[16px] border border-ds-line bg-ds-surface p-3.5 shadow-ds-overlay"
+              className="animate-ds-toast pointer-events-auto flex items-start gap-3 rounded-[12px] border border-ds-line bg-ds-surface p-3.5 shadow-ds-overlay"
             >
-              <span className={cn("grid h-8 w-8 shrink-0 place-items-center rounded-[10px]", style.box)}>
+              <span className={cn("grid h-8 w-8 shrink-0 place-items-center rounded-[8px]", style.box)}>
                 <Icon name={style.icon} size={16} />
               </span>
               <div className="min-w-0 flex-1">
@@ -713,7 +728,7 @@ export default function Storybook() {
                 type="button"
                 aria-label="Dismiss notification"
                 onClick={() => dismissToast(toast.id)}
-                className="grid h-6 w-6 shrink-0 place-items-center rounded-[7px] text-ds-faint transition-colors hover:bg-black/[0.05] hover:text-ds-ink focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-ds-blue/20"
+                className="grid h-6 w-6 shrink-0 place-items-center rounded-[6px] text-ds-faint transition-colors hover:bg-black/[0.05] hover:text-ds-ink focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-ds-blue/20"
               >
                 <Icon name="x" size={14} />
               </button>

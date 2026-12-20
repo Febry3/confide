@@ -16,7 +16,7 @@ function ColorSwatch({ token }: { token: ColorToken }) {
   return (
     <div className="min-w-0 bg-ds-surface p-4">
       <div
-        className="h-16 w-full rounded-[13px] border border-black/[0.06] shadow-[inset_0_1px_0_rgba(255,255,255,0.35)]"
+        className="h-16 w-full rounded-[10px] border border-black/[0.06] shadow-[inset_0_1px_0_rgba(255,255,255,0.35)]"
         style={{ backgroundColor: token.hex }}
       />
       <div className="mt-3 flex items-baseline justify-between gap-2">
@@ -37,7 +37,7 @@ export function Foundations() {
         index="02"
         eyebrow="Foundations"
         title="Color"
-        description="A warm neutral base keeps dense financial screens calm. Saturation is scarce on purpose: blue means action, green means verified, amber asks for review and red blocks progress."
+        description="A cool mist canvas with deep navy ink feels institutional and calm, the visual language of custody and auditability. Cobalt marks action, teal highlights data, green confirms verification, amber asks for review and red blocks progress."
       >
         <div className="space-y-4">
           {colorGroups.map((group) => (
@@ -58,13 +58,14 @@ export function Foundations() {
               </div>
             </Card>
           ))}
-          <div className="flex items-start gap-2.5 rounded-[16px] border border-ds-line bg-ds-surface-soft px-4 py-3.5 text-[12.5px] leading-relaxed text-ds-muted">
+          <div className="flex items-start gap-2.5 rounded-[12px] border border-ds-line bg-ds-surface-soft px-4 py-3.5 text-[12.5px] leading-relaxed text-ds-muted">
             <span className="mt-0.5 grid h-6 w-6 shrink-0 place-items-center rounded-full bg-ds-blue-soft text-ds-blue">
               <Icon name="info" size={14} />
             </span>
             <p className="m-0">
-              <strong className="font-medium text-ds-ink">Contrast guardrail.</strong> Body copy stays in Ink or Muted
-              on Surface. Semantic labels always pair their ink token with the matching soft tint — never colored text
+              <strong className="font-medium text-ds-ink">Trust guardrail.</strong> Cool surfaces, navy ink and
+              restrained saturation keep financial data calm and authoritative. Body copy stays in Ink or Muted on
+              Surface. Semantic labels always pair their ink token with the matching soft tint, never colored text
               directly on Canvas.
             </p>
           </div>
@@ -76,7 +77,7 @@ export function Foundations() {
         index="03"
         eyebrow="Foundations"
         title="Typography"
-        description="Saans — the variable typeface from Mobbin — carries the entire system from editorial display lines to dense payroll tables. One family for every role, no monospace, and no all-caps transforms."
+        description="Saans, the variable typeface from Mobbin, carries the entire system from editorial display lines to dense payroll tables. One family for every role, no monospace, and no all-caps transforms."
       >
         <div className="space-y-4">
           <StoryCard
@@ -110,11 +111,11 @@ export function Foundations() {
                   Saans
                 </p>
                 <p className="mb-0 mt-1 text-[12.5px] leading-relaxed text-ds-muted">
-                  One variable family (weights 100–900) for display, headings, body, labels, amounts and snippets.
+                  One variable family (weights 100-900) for display, headings, body, labels, amounts and snippets.
                   Sourced from Mobbin&apos;s own interface.
                 </p>
               </div>
-              <code className="block rounded-[12px] border border-ds-line bg-ds-surface-soft px-3 py-2.5 text-[11px] leading-relaxed text-ds-muted">
+              <code className="block rounded-[10px] border border-ds-line bg-ds-surface-soft px-3 py-2.5 text-[11px] leading-relaxed text-ds-muted">
                 --font-ds-sans: &quot;Saans&quot;, ui-sans-serif, system-ui;
               </code>
             </Card>
@@ -126,10 +127,10 @@ export function Foundations() {
                 </p>
                 <p className="mb-0 mt-1 text-[12.5px] leading-relaxed text-ds-muted">
                   Amounts, references and proof hashes stay in Saans with tabular numerals so columns align and
-                  figures never jitter. Normal sentence case everywhere — never forced uppercase.
+                  figures never jitter. Normal sentence case everywhere, never forced uppercase.
                 </p>
               </div>
-              <code className="block rounded-[12px] border border-ds-line bg-ds-surface-soft px-3 py-2.5 text-[11px] leading-relaxed text-ds-muted">
+              <code className="block rounded-[10px] border border-ds-line bg-ds-surface-soft px-3 py-2.5 text-[11px] leading-relaxed text-ds-muted">
                 font-variant-numeric: tabular-nums;
               </code>
             </Card>
@@ -142,12 +143,12 @@ export function Foundations() {
         index="04"
         eyebrow="Foundations"
         title="Spacing & radius"
-        description="A 4px base grid keeps rhythm predictable. Radii step up with surface size: tighter controls, softer cards and 28px hero frames."
+        description="A 4px base grid keeps rhythm predictable. Radii stay restrained as surfaces scale up: 10px controls, 12px nested panels, 16px cards and 20px app frames."
       >
         <div className="grid gap-4 lg:grid-cols-2">
           <StoryCard
             title="Spacing scale"
-            description="Card padding sits at 24px; stacks use 16–24px; page sections breathe at 48–64px."
+            description="Card padding sits at 24px; stacks use 16-24px; page sections breathe at 48-64px."
             meta="4px base"
             stage="plain"
             stageClassName="px-5 py-5 sm:px-6"
@@ -200,22 +201,22 @@ export function Foundations() {
         index="05"
         eyebrow="Foundations"
         title="Elevation"
-        description="Surfaces separate first with hairline borders and tonal steps, then with warm neutral shadow. Never colored glow."
+        description="Surfaces separate first with hairline borders and tonal steps, then with a soft blue-slate shadow. Never a colored glow."
       >
         <div className="grid gap-5 pb-2 md:grid-cols-3">
           {elevationScale.map((item) => (
             <div
               key={item.token}
-              className={`rounded-[22px] border border-ds-line bg-ds-surface p-5 ${item.className}`}
+              className={`rounded-[16px] border border-ds-line bg-ds-surface p-5 ${item.className}`}
             >
               <div className="flex items-center justify-between gap-3">
                 <span className="text-[14px] font-[560] tracking-[-0.015em] text-ds-ink">{item.label}</span>
-                <span className="grid h-7 w-7 place-items-center rounded-[9px] bg-ds-surface-soft text-ds-muted">
+                <span className="grid h-7 w-7 place-items-center rounded-[7px] bg-ds-surface-soft text-ds-muted">
                   <Icon name="layers" size={14} />
                 </span>
               </div>
               <p className="mb-0 mt-2 text-[12.5px] leading-relaxed text-ds-muted">{item.note}</p>
-              <code className="mt-4 block rounded-[10px] border border-ds-line bg-ds-surface-soft px-2.5 py-1.5 text-[11px] text-ds-faint">
+              <code className="mt-4 block rounded-[8px] border border-ds-line bg-ds-surface-soft px-2.5 py-1.5 text-[11px] text-ds-faint">
                 {item.token}
               </code>
             </div>

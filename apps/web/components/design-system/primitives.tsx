@@ -1,5 +1,7 @@
 "use client";
 
+import { HugeiconsIcon } from "@hugeicons/react";
+import { Loading03Icon } from "@hugeicons/core-free-icons";
 import type {
   ButtonHTMLAttributes,
   HTMLAttributes,
@@ -17,25 +19,25 @@ export type ButtonVariant = "primary" | "accent" | "secondary" | "ghost" | "soft
 export type ButtonSize = "sm" | "md" | "lg";
 
 const buttonBase =
-  "inline-flex select-none items-center justify-center gap-2 whitespace-nowrap rounded-[12px] font-medium leading-none transition-[transform,background-color,border-color,box-shadow,color,opacity] duration-200 ease-ds-out active:scale-[0.975] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-ds-blue/20 focus-visible:ring-offset-2 focus-visible:ring-offset-ds-surface disabled:pointer-events-none disabled:opacity-45";
+  "inline-flex select-none items-center justify-center gap-2 whitespace-nowrap rounded-[10px] font-medium leading-none transition-[transform,background-color,border-color,box-shadow,color,opacity] duration-200 ease-ds-out active:scale-[0.975] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-ds-blue/20 focus-visible:ring-offset-2 focus-visible:ring-offset-ds-surface disabled:pointer-events-none disabled:opacity-45";
 
 const buttonVariants: Record<ButtonVariant, string> = {
   primary:
-    "bg-ds-ink text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.16),0_1px_2px_rgba(27,27,25,0.18)] hover:bg-ds-ink-soft",
+    "bg-ds-ink text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.16),0_1px_2px_rgba(15,28,46,0.18)] hover:bg-ds-ink-soft",
   accent:
-    "bg-ds-blue text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.2),0_8px_18px_-10px_rgba(37,99,235,0.9)] hover:bg-ds-blue-hover",
+    "bg-ds-blue text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.2),0_8px_18px_-10px_rgba(29,78,216,0.9)] hover:bg-ds-blue-hover",
   secondary:
-    "border border-ds-line-strong/80 bg-ds-surface text-ds-ink shadow-[0_1px_2px_rgba(27,27,25,0.05)] hover:border-ds-line-strong hover:bg-ds-surface-soft",
+    "border border-ds-line-strong/80 bg-ds-surface text-ds-ink shadow-[0_1px_2px_rgba(15,28,46,0.05)] hover:border-ds-line-strong hover:bg-ds-surface-soft",
   ghost: "text-ds-muted hover:bg-black/[0.045] hover:text-ds-ink",
-  soft: "bg-ds-surface-muted text-ds-ink hover:bg-[#e7e4dd]",
+  soft: "bg-ds-surface-muted text-ds-ink hover:bg-[#dce6f1]",
   danger:
-    "bg-ds-red text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.18),0_6px_14px_-8px_rgba(201,63,63,0.8)] hover:bg-[#b53636]",
+    "bg-ds-red text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.18),0_6px_14px_-8px_rgba(197,48,48,0.8)] hover:bg-[#a82525]",
 };
 
 const buttonSizes: Record<ButtonSize, string> = {
-  sm: "h-8 rounded-[10px] px-3 text-[12.5px]",
+  sm: "h-8 rounded-[8px] px-3 text-[12.5px]",
   md: "h-10 px-4 text-[13.5px]",
-  lg: "h-11 rounded-[13px] px-5 text-sm",
+  lg: "h-11 rounded-[10px] px-5 text-sm",
 };
 
 const iconOnlySizes: Record<ButtonSize, string> = {
@@ -89,10 +91,14 @@ export function Button({
       {...rest}
     >
       {loading ? (
-        <svg aria-hidden="true" viewBox="0 0 24 24" className="h-4 w-4 animate-spin" fill="none">
-          <circle cx="12" cy="12" r="9" stroke="currentColor" strokeOpacity="0.25" strokeWidth="2.5" />
-          <path d="M21 12a9 9 0 0 0-9-9" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" />
-        </svg>
+        <HugeiconsIcon
+          icon={Loading03Icon}
+          size={16}
+          color="currentColor"
+          strokeWidth={2.2}
+          className="animate-spin"
+          aria-hidden="true"
+        />
       ) : leadingIcon ? (
         <span className="-ml-0.5 inline-flex shrink-0">{leadingIcon}</span>
       ) : null}
@@ -100,6 +106,59 @@ export function Button({
       {trailingIcon && !loading ? <span className="-mr-0.5 inline-flex shrink-0">{trailingIcon}</span> : null}
     </button>
   );
+}
+
+export type SpinnerSize = "xs" | "sm" | "md" | "lg" | "xl";
+export type SpinnerTone = "ink" | "blue" | "teal" | "muted" | "white";
+
+const spinnerSizes: Record<SpinnerSize, number> = {
+  xs: 14,
+  sm: 16,
+  md: 20,
+  lg: 28,
+  xl: 36,
+};
+
+const spinnerTones: Record<SpinnerTone, string> = {
+  ink: "text-ds-ink",
+  blue: "text-ds-blue",
+  teal: "text-ds-teal",
+  muted: "text-ds-muted",
+  white: "text-white",
+};
+
+export function Spinner({
+  size = "md",
+  tone = "ink",
+  label = "Loading",
+  className,
+}: {
+  size?: SpinnerSize;
+  tone?: SpinnerTone;
+  label?: string;
+  className?: string;
+}) {
+  return (
+    <span
+      role="status"
+      aria-live="polite"
+      className={cn("inline-flex items-center justify-center", spinnerTones[tone], className)}
+    >
+      <HugeiconsIcon
+        icon={Loading03Icon}
+        size={spinnerSizes[size]}
+        color="currentColor"
+        strokeWidth={2}
+        className="animate-spin"
+        aria-hidden="true"
+      />
+      <span className="sr-only">{label}</span>
+    </span>
+  );
+}
+
+export function Skeleton({ className }: { className?: string }) {
+  return <span aria-hidden="true" className={cn("ds-skeleton block rounded-[8px]", className)} />;
 }
 
 export function Card({
@@ -111,7 +170,7 @@ export function Card({
   return (
     <div
       className={cn(
-        "rounded-[22px] border border-ds-line bg-ds-surface shadow-ds-card",
+        "rounded-[16px] border border-ds-line bg-ds-surface shadow-ds-card",
         padded && "p-5 sm:p-6",
         interactive &&
           "transition-[transform,box-shadow,border-color] duration-200 ease-ds-out hover:-translate-y-0.5 hover:border-ds-line-strong hover:shadow-ds-raised motion-reduce:transform-none motion-reduce:transition-none",
@@ -122,14 +181,14 @@ export function Card({
   );
 }
 
-export type BadgeTone = "neutral" | "blue" | "green" | "amber" | "orange" | "red" | "violet";
+export type BadgeTone = "neutral" | "blue" | "green" | "amber" | "teal" | "red" | "violet";
 
 const badgeTones: Record<BadgeTone, string> = {
   neutral: "border-ds-line bg-ds-surface-soft text-ds-muted",
   blue: "border-ds-blue/15 bg-ds-blue-soft text-ds-blue",
   green: "border-ds-green/15 bg-ds-green-soft text-ds-green",
   amber: "border-ds-amber/15 bg-ds-amber-soft text-ds-amber",
-  orange: "border-ds-orange/20 bg-ds-orange-soft text-ds-orange-ink",
+  teal: "border-ds-teal/20 bg-ds-teal-soft text-ds-teal-ink",
   red: "border-ds-red/15 bg-ds-red-soft text-ds-red",
   violet: "border-ds-violet/15 bg-ds-violet-soft text-ds-violet",
 };
@@ -139,7 +198,7 @@ const badgeDots: Record<BadgeTone, string> = {
   blue: "bg-ds-blue",
   green: "bg-ds-green",
   amber: "bg-ds-amber",
-  orange: "bg-ds-orange",
+  teal: "bg-ds-teal",
   red: "bg-ds-red",
   violet: "bg-ds-violet",
 };
@@ -170,7 +229,7 @@ export function Badge({
 }
 
 export const fieldBase =
-  "w-full rounded-[12px] border border-ds-line-strong/75 bg-ds-surface px-3 text-[13.5px] text-ds-ink shadow-[inset_0_1px_2px_rgba(27,27,25,0.035)] placeholder:text-ds-faint transition-[border-color,box-shadow,background-color] duration-150 ease-ds-out hover:border-ds-line-strong focus:border-ds-blue focus:outline-none focus:ring-4 focus:ring-ds-blue/15 disabled:cursor-not-allowed disabled:bg-ds-surface-soft disabled:text-ds-faint";
+  "w-full rounded-[10px] border border-ds-line-strong/75 bg-ds-surface px-3 text-[13.5px] text-ds-ink shadow-[inset_0_1px_2px_rgba(15,28,46,0.035)] placeholder:text-ds-faint transition-[border-color,box-shadow,background-color] duration-150 ease-ds-out hover:border-ds-line-strong focus:border-ds-blue focus:outline-none focus:ring-4 focus:ring-ds-blue/15 disabled:cursor-not-allowed disabled:bg-ds-surface-soft disabled:text-ds-faint";
 
 export const fieldInvalid = "border-ds-red/60 focus:border-ds-red focus:ring-ds-red/15";
 
@@ -253,7 +312,7 @@ export function Toggle({
         <span
           aria-hidden="true"
           className={cn(
-            "inline-block h-4 w-4 rounded-full bg-white shadow-[0_1px_3px_rgba(27,27,25,0.25)] transition-transform duration-200 ease-ds-out",
+            "inline-block h-4 w-4 rounded-full bg-white shadow-[0_1px_3px_rgba(15,28,46,0.25)] transition-transform duration-200 ease-ds-out",
             checked ? "translate-x-[17px]" : "translate-x-[2px]",
           )}
         />
@@ -293,7 +352,7 @@ export function SegmentedControl<T extends string>({
     >
       <span
         aria-hidden="true"
-        className="absolute bottom-1 left-1 top-1 rounded-full bg-ds-surface shadow-[0_1px_2px_rgba(27,27,25,0.08),0_4px_10px_-6px_rgba(27,27,25,0.22)] ring-1 ring-black/[0.04] transition-transform duration-300 ease-ds-out"
+        className="absolute bottom-1 left-1 top-1 rounded-full bg-ds-surface shadow-[0_1px_2px_rgba(15,28,46,0.08),0_4px_10px_-6px_rgba(15,28,46,0.22)] ring-1 ring-black/[0.04] transition-transform duration-300 ease-ds-out"
         style={{
           width: `calc((100% - 8px) / ${options.length})`,
           transform: `translateX(${activeIndex * 100}%)`,

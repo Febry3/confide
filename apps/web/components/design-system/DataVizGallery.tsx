@@ -18,7 +18,7 @@ const rangeOptions: ReadonlyArray<{ value: RangeKey; label: string }> = [
 const sourceOptions: ReadonlyArray<{ value: SourceKey; label: string; icon: IconName; colorClass: string }> = [
   { value: "all", label: "All sources", icon: "layers", colorClass: "text-ds-muted" },
   { value: "csv", label: "CSV", icon: "file", colorClass: "text-ds-green" },
-  { value: "invoice", label: "Invoice", icon: "file", colorClass: "text-ds-orange-ink" },
+  { value: "invoice", label: "Invoice", icon: "file", colorClass: "text-ds-teal-ink" },
   { value: "api", label: "API", icon: "code", colorClass: "text-ds-violet" },
 ];
 
@@ -42,7 +42,7 @@ const volumeDots = [
 
 const capacitySegments: ReadonlyArray<CapacitySegment & { pct: number; hours: number }> = [
   { label: "Intake", value: 50, tone: "blue", pct: 50, hours: 120 },
-  { label: "Validation", value: 30, tone: "orange", pct: 30, hours: 72 },
+  { label: "Validation", value: 30, tone: "teal", pct: 30, hours: 72 },
   { label: "Settlement", value: 20, tone: "muted", pct: 20, hours: 48 },
 ];
 
@@ -81,7 +81,7 @@ function RoutingFlow() {
     <Card padded={false} className="overflow-hidden">
       <div className="flex flex-wrap items-center justify-between gap-3 px-5 pt-5 sm:px-7 sm:pt-6">
         <div className="flex items-center gap-2.5">
-          <span className="grid h-7 w-7 place-items-center rounded-[9px] bg-ds-blue-soft text-ds-blue">
+          <span className="grid h-7 w-7 place-items-center rounded-[7px] bg-ds-blue-soft text-ds-blue">
             <Icon name="sparkles" size={15} />
           </span>
           <h3 className="m-0 text-[14px] font-[560] tracking-[-0.015em] text-ds-ink">Intake routing</h3>
@@ -115,7 +115,7 @@ function RoutingFlow() {
             >
               <defs>
                 <pattern id="ds-routing-dots" width="14" height="14" patternUnits="userSpaceOnUse">
-                  <circle cx="2" cy="2" r="1" fill="rgba(27,27,25,0.10)" />
+                  <circle cx="2" cy="2" r="1" fill="rgba(15,28,46,0.10)" />
                 </pattern>
               </defs>
               <rect width="900" height="330" fill="url(#ds-routing-dots)" />
@@ -179,42 +179,42 @@ function RoutingFlow() {
             <div aria-hidden="true">
               {[
                 { label: "CSV", icon: "file" as const, top: "24%", color: "bg-ds-green-soft text-ds-green" },
-                { label: "Invoice", icon: "file" as const, top: "50%", color: "bg-ds-orange-soft text-ds-orange-ink" },
+                { label: "Invoice", icon: "file" as const, top: "50%", color: "bg-ds-teal-soft text-ds-teal-ink" },
                 { label: "API", icon: "code" as const, top: "76%", color: "bg-ds-violet-soft text-ds-violet" },
               ].map((item) => (
                 <span
                   key={item.label}
-                  className="absolute left-[2%] flex -translate-y-1/2 items-center gap-1.5 rounded-[10px] border border-ds-line bg-ds-surface px-2.5 py-1.5 text-[11px] font-medium text-ds-ink shadow-ds-card"
+                  className="absolute left-[2%] flex -translate-y-1/2 items-center gap-1.5 rounded-[8px] border border-ds-line bg-ds-surface px-2.5 py-1.5 text-[11px] font-medium text-ds-ink shadow-ds-card"
                   style={{ top: item.top }}
                 >
-                  <span className={cn("grid h-[18px] w-[18px] place-items-center rounded-[5px]", item.color)}>
+                  <span className={cn("grid h-[18px] w-[18px] place-items-center rounded-[4px]", item.color)}>
                     <Icon name={item.icon} size={11} />
                   </span>
                   {item.label}
                 </span>
               ))}
 
-              <span className="absolute left-[28.3%] top-[6%] flex -translate-x-1/2 items-center gap-1.5 rounded-[10px] border border-ds-line bg-ds-surface px-2.5 py-1.5 text-[11px] font-medium text-ds-ink shadow-ds-card">
+              <span className="absolute left-[28.3%] top-[6%] flex -translate-x-1/2 items-center gap-1.5 rounded-[8px] border border-ds-line bg-ds-surface px-2.5 py-1.5 text-[11px] font-medium text-ds-ink shadow-ds-card">
                 <Icon name="check-circle" size={13} className="text-ds-blue" />
                 Schema valid
               </span>
-              <span className="absolute left-[50.6%] top-[42%] flex -translate-x-1/2 items-center gap-1.5 rounded-[10px] border border-ds-line bg-ds-surface px-2.5 py-1.5 text-[11px] font-medium text-ds-ink shadow-ds-card">
+              <span className="absolute left-[50.6%] top-[42%] flex -translate-x-1/2 items-center gap-1.5 rounded-[8px] border border-ds-line bg-ds-surface px-2.5 py-1.5 text-[11px] font-medium text-ds-ink shadow-ds-card">
                 <Icon name="search" size={13} className="text-ds-muted" />
                 AI extract
               </span>
-              <span className="absolute left-[68.9%] top-[9%] flex -translate-x-1/2 items-center gap-1.5 rounded-[10px] border border-ds-line bg-ds-surface px-2.5 py-1.5 text-[11px] font-medium text-ds-ink shadow-ds-card">
+              <span className="absolute left-[68.9%] top-[9%] flex -translate-x-1/2 items-center gap-1.5 rounded-[8px] border border-ds-line bg-ds-surface px-2.5 py-1.5 text-[11px] font-medium text-ds-ink shadow-ds-card">
                 <Icon name="shield" size={13} className="text-ds-blue" />
                 Deterministic
               </span>
-              <span className="absolute left-[68.9%] top-[78%] flex -translate-x-1/2 items-center gap-1.5 rounded-[10px] border border-ds-line bg-ds-surface px-2.5 py-1.5 text-[11px] font-medium text-ds-ink shadow-ds-card">
+              <span className="absolute left-[68.9%] top-[78%] flex -translate-x-1/2 items-center gap-1.5 rounded-[8px] border border-ds-line bg-ds-surface px-2.5 py-1.5 text-[11px] font-medium text-ds-ink shadow-ds-card">
                 <Icon name="sparkles" size={13} className="text-ds-muted" />
                 AI audit
               </span>
-              <span className="absolute right-[0.5%] top-[36%] flex -translate-y-1/2 items-center gap-1.5 rounded-[10px] border border-ds-green/20 bg-ds-green-soft px-2.5 py-1.5 text-[11px] font-medium text-ds-green shadow-ds-card">
+              <span className="absolute right-[0.5%] top-[36%] flex -translate-y-1/2 items-center gap-1.5 rounded-[8px] border border-ds-green/20 bg-ds-green-soft px-2.5 py-1.5 text-[11px] font-medium text-ds-green shadow-ds-card">
                 <Icon name="check-circle" size={13} />
                 Approved
               </span>
-              <span className="absolute right-[0.5%] top-[86%] flex -translate-y-1/2 items-center gap-1.5 rounded-[10px] border border-ds-red/20 bg-ds-red-soft px-2.5 py-1.5 text-[11px] font-medium text-ds-red shadow-ds-card">
+              <span className="absolute right-[0.5%] top-[86%] flex -translate-y-1/2 items-center gap-1.5 rounded-[8px] border border-ds-red/20 bg-ds-red-soft px-2.5 py-1.5 text-[11px] font-medium text-ds-red shadow-ds-card">
                 <Icon name="alert" size={13} />
                 Flagged
               </span>
@@ -232,9 +232,9 @@ function RoutingFlow() {
                 aria-pressed={active}
                 onClick={() => setSource(option.value)}
                 className={cn(
-                  "inline-flex h-8 items-center gap-1.5 rounded-[10px] border px-3 text-[12px] font-medium transition-all duration-200 ease-ds-out focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-ds-blue/20",
+                  "inline-flex h-8 items-center gap-1.5 rounded-[8px] border px-3 text-[12px] font-medium transition-all duration-200 ease-ds-out focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-ds-blue/20",
                   active
-                    ? "border-ds-blue/20 bg-ds-blue-soft text-ds-blue shadow-[inset_0_0_0_1px_rgba(37,99,235,0.06)]"
+                    ? "border-ds-blue/20 bg-ds-blue-soft text-ds-blue shadow-[inset_0_0_0_1px_rgba(29,78,216,0.06)]"
                     : "border-transparent bg-ds-surface-muted/70 text-ds-muted hover:bg-ds-surface-muted hover:text-ds-ink",
                 )}
               >
@@ -254,7 +254,7 @@ function RoutingFlow() {
             { label: "To AI audit", value: formatRate(routed, whole), unit: "/s" },
             { label: "Flagged", value: `${flagged.toFixed(2)}%`, unit: "" },
           ].map((stat) => (
-            <div key={stat.label} className="rounded-[16px] border border-ds-line bg-ds-surface-soft/60 px-4 py-3.5">
+            <div key={stat.label} className="rounded-[12px] border border-ds-line bg-ds-surface-soft/60 px-4 py-3.5">
               <SmallLabel>{stat.label}</SmallLabel>
               <div className="mt-1.5 flex items-baseline gap-1.5">
                 <span className="text-[23px] font-[560] leading-none tracking-[-0.04em] tabular-nums text-ds-ink">
@@ -274,7 +274,7 @@ export function DataVizGallery() {
   return (
     <SectionShell
       id="dataviz"
-      index="10"
+      index="14"
       eyebrow="Data & motion"
       title="Data visualization"
       description="Charts use the same restrained palette as the rest of the system: dotted matrices for texture and trend, rings for workload, segmented bars for composition, and one highlighted path for flow."
@@ -284,14 +284,14 @@ export function DataVizGallery() {
 
         <div className="grid gap-4 lg:grid-cols-2">
           <StoryCard
-            title="Dot matrix — volume trend"
-            description="A 5-row matrix reads like a quiet sparkline. Highlight the active window in orange; keep the rest neutral."
+            title="Dot matrix: volume trend"
+            description="A 5-row matrix reads like a quiet sparkline. Highlight the active window in teal; keep the rest neutral."
             meta="Metric card"
           >
             <Card className="bg-ds-surface">
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
-                  <span className="grid h-8 w-8 place-items-center rounded-[10px] bg-ds-orange-soft text-ds-orange-ink">
+                  <span className="grid h-8 w-8 place-items-center rounded-[8px] bg-ds-teal-soft text-ds-teal-ink">
                     <Icon name="wallet" size={16} />
                   </span>
                   <span className="text-[13px] font-medium text-ds-muted">Validated volume</span>
@@ -305,7 +305,7 @@ export function DataVizGallery() {
               <div className="mt-6">
                 <DotMatrix
                   values={volumeDots}
-                  tone="orange"
+                  tone="teal"
                   label="Validated volume over the last 32 days, with the highest concentration in the middle of the period"
                 />
               </div>
@@ -324,13 +324,13 @@ export function DataVizGallery() {
           </StoryCard>
 
           <StoryCard
-            title="Rings — workload"
+            title="Rings: workload"
             description="Concentric arcs show share of work in each queue. Numeric labels stay inside the ring for instant scanning."
             meta="Segmented list"
           >
-            <div className="divide-y divide-ds-line/70 overflow-hidden rounded-[18px] border border-ds-line bg-ds-surface">
+            <div className="divide-y divide-ds-line/70 overflow-hidden rounded-[12px] border border-ds-line bg-ds-surface">
               {[
-                { label: "In review", value: 0.3, count: "2", due: "Due 12 Nov", tone: "orange" as const, people: ["M", "J"] },
+                { label: "In review", value: 0.3, count: "2", due: "Due 12 Nov", tone: "teal" as const, people: ["M", "J"] },
                 { label: "Ready to claim", value: 0.16, count: "1", due: "Due 14 Nov", tone: "blue" as const, people: ["A"] },
                 { label: "Settled", value: 0.82, count: "14", due: "This cycle", tone: "green" as const, people: ["L", "K"] },
               ].map((item) => (
@@ -364,11 +364,11 @@ export function DataVizGallery() {
         </div>
 
         <StoryCard
-          title="Capacity bar — composition"
+          title="Capacity bar: composition"
           description="Three segments, one measure. Labels carry both the share and the absolute unit so the bar never has to be decoded alone."
           meta="Stacked bar"
         >
-          <div className="rounded-[18px] border border-ds-line bg-ds-surface p-5">
+          <div className="rounded-[12px] border border-ds-line bg-ds-surface p-5">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
                 <p className="m-0 text-[13.5px] font-[560] tracking-[-0.015em] text-ds-ink">Batch capacity</p>

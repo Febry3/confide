@@ -1,6 +1,6 @@
 @import "tailwindcss";
 
-/* Saans variable — the single typeface used by the Confide design system (source: mobbin.com/mcp) */
+/* Saans variable: the single typeface used by the Confide design system (source: mobbin.com/mcp) */
 @font-face {
   font-family: "Saans";
   src: url("/fonts/saans-variable.woff2") format("woff2");
@@ -24,39 +24,39 @@
   --color-emerald-glow: #39e6a2;
   --color-red-glow: #ff6b7a;
 
-  /* Design system (light, editorial, bento) — scoped with `ds-` prefix */
-  --color-ds-canvas: #f4f3f0;
+  /* Design system (cool trust theme: mist canvas, navy ink, cobalt action, teal data) - scoped with `ds-` prefix */
+  --color-ds-canvas: #f3f6fa;
   --color-ds-surface: #ffffff;
-  --color-ds-surface-soft: #faf9f7;
-  --color-ds-surface-muted: #efede8;
-  --color-ds-ink: #1b1b19;
-  --color-ds-ink-soft: #35342f;
-  --color-ds-muted: #69675f;
-  --color-ds-faint: #99968d;
-  --color-ds-line: #e8e5df;
-  --color-ds-line-strong: #d4d0c7;
-  --color-ds-blue: #2563eb;
-  --color-ds-blue-hover: #1d4ed8;
-  --color-ds-blue-soft: #eaf1ff;
-  --color-ds-orange: #f07818;
-  --color-ds-orange-ink: #b45309;
-  --color-ds-orange-soft: #fff0e3;
-  --color-ds-green: #15803d;
-  --color-ds-green-soft: #e7f6ee;
+  --color-ds-surface-soft: #f8fafc;
+  --color-ds-surface-muted: #e9eff6;
+  --color-ds-ink: #0f1c2e;
+  --color-ds-ink-soft: #22344a;
+  --color-ds-muted: #586a80;
+  --color-ds-faint: #8998ab;
+  --color-ds-line: #e1e8f0;
+  --color-ds-line-strong: #c8d3e1;
+  --color-ds-blue: #1d4ed8;
+  --color-ds-blue-hover: #1e40af;
+  --color-ds-blue-soft: #e8f0fe;
+  --color-ds-teal: #0e7490;
+  --color-ds-teal-ink: #0b5f75;
+  --color-ds-teal-soft: #e6f6f9;
+  --color-ds-green: #047857;
+  --color-ds-green-soft: #e7f7f0;
   --color-ds-amber: #946200;
   --color-ds-amber-soft: #fff5d9;
-  --color-ds-red: #c93f3f;
+  --color-ds-red: #c53030;
   --color-ds-red-soft: #fdecec;
-  --color-ds-violet: #6d4fe8;
-  --color-ds-violet-soft: #eeeafe;
+  --color-ds-violet: #5b46d9;
+  --color-ds-violet-soft: #eef0ff;
 
   --font-sans: "Inter", "Geist", ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   --font-mono: "Geist Mono", "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   --font-ds-sans: "Saans", ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
 
-  --shadow-ds-card: 0 1px 2px rgba(27, 27, 25, 0.03), 0 10px 30px -18px rgba(27, 27, 25, 0.14);
-  --shadow-ds-raised: 0 2px 4px rgba(27, 27, 25, 0.04), 0 24px 60px -28px rgba(27, 27, 25, 0.22);
-  --shadow-ds-overlay: 0 24px 70px -20px rgba(27, 27, 25, 0.28), 0 2px 6px rgba(27, 27, 25, 0.06);
+  --shadow-ds-card: 0 1px 2px rgba(15, 28, 46, 0.04), 0 10px 30px -18px rgba(15, 28, 46, 0.16);
+  --shadow-ds-raised: 0 2px 4px rgba(15, 28, 46, 0.05), 0 24px 60px -28px rgba(15, 28, 46, 0.24);
+  --shadow-ds-overlay: 0 24px 70px -20px rgba(15, 28, 46, 0.3), 0 2px 6px rgba(15, 28, 46, 0.07);
 
   --ease-ds-out: cubic-bezier(0.22, 1, 0.36, 1);
 
@@ -110,6 +110,12 @@
   }
   to {
     transform: scaleX(1);
+  }
+}
+
+@keyframes ds-shimmer {
+  100% {
+    transform: translateX(100%);
   }
 }
 
@@ -185,7 +191,7 @@
     color: #ffffff;
   }
 
-  /* Single-family rule: code, pre and kbd stay in Saans — never monospace. */
+  /* Single-family rule: code, pre and kbd stay in Saans, never monospace. */
   .ds code,
   .ds kbd,
   .ds pre,
@@ -194,7 +200,7 @@
   }
 
   .ds-dot-grid {
-    background-image: radial-gradient(rgba(27, 27, 25, 0.11) 1px, transparent 1px);
+    background-image: radial-gradient(rgba(15, 28, 46, 0.10) 1px, transparent 1px);
     background-size: 14px 14px;
   }
 
@@ -204,6 +210,21 @@
 
   .ds-scrollbar-none::-webkit-scrollbar {
     display: none;
+  }
+
+  .ds-skeleton {
+    position: relative;
+    overflow: hidden;
+    background-color: var(--color-ds-surface-muted);
+  }
+
+  .ds-skeleton::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    transform: translateX(-100%);
+    background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.72), transparent);
+    animation: ds-shimmer 1.6s ease-in-out infinite;
   }
 }
 
@@ -226,6 +247,142 @@
   .no-print {
     display: none !important;
   }
+}
+
+/* Sonner unstyled toast skin, mapped to the trust palette. */
+.ds-sonner-toast {
+  display: flex !important;
+  align-items: flex-start !important;
+  gap: 12px !important;
+  width: 100% !important;
+  padding: 14px 16px !important;
+  border: 1px solid var(--color-ds-line) !important;
+  border-radius: 14px !important;
+  background: var(--color-ds-surface) !important;
+  color: var(--color-ds-ink) !important;
+  box-shadow: var(--shadow-ds-overlay) !important;
+  font-family: var(--font-ds-sans) !important;
+}
+
+.ds-sonner-toast [data-content] {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.ds-sonner-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 32px;
+  height: 32px;
+  margin-top: 1px;
+  border-radius: 9px;
+  background: var(--color-ds-surface-muted);
+  color: var(--color-ds-blue);
+}
+
+.ds-sonner-toast[data-type="success"] .ds-sonner-icon {
+  background: var(--color-ds-green-soft);
+  color: var(--color-ds-green);
+}
+
+.ds-sonner-toast[data-type="info"] .ds-sonner-icon,
+.ds-sonner-toast[data-type="loading"] .ds-sonner-icon {
+  background: var(--color-ds-blue-soft);
+  color: var(--color-ds-blue);
+}
+
+.ds-sonner-toast[data-type="warning"] .ds-sonner-icon {
+  background: var(--color-ds-amber-soft);
+  color: var(--color-ds-amber);
+}
+
+.ds-sonner-toast[data-type="error"] .ds-sonner-icon {
+  background: var(--color-ds-red-soft);
+  color: var(--color-ds-red);
+}
+
+.ds-sonner-title {
+  font-size: 13px;
+  font-weight: 560;
+  line-height: 1.35;
+  letter-spacing: -0.01em;
+  color: var(--color-ds-ink);
+}
+
+.ds-sonner-description {
+  margin-top: 3px;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--color-ds-muted);
+}
+
+.ds-sonner-action,
+.ds-sonner-cancel {
+  flex-shrink: 0;
+  align-self: center;
+  border-radius: 10px;
+  padding: 7px 12px;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1;
+  cursor: pointer;
+  transition:
+    background-color 150ms ease,
+    border-color 150ms ease;
+}
+
+.ds-sonner-action {
+  border: 1px solid transparent;
+  background: var(--color-ds-ink);
+  color: #ffffff;
+}
+
+.ds-sonner-action:hover {
+  background: var(--color-ds-ink-soft);
+}
+
+.ds-sonner-cancel {
+  border: 1px solid var(--color-ds-line-strong);
+  background: var(--color-ds-surface);
+  color: var(--color-ds-ink);
+}
+
+.ds-sonner-cancel:hover {
+  background: var(--color-ds-surface-soft);
+}
+
+.ds-sonner-close {
+  position: absolute;
+  top: -8px;
+  right: -8px;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 1px solid var(--color-ds-line);
+  border-radius: 999px;
+  background: var(--color-ds-surface);
+  color: var(--color-ds-muted);
+  box-shadow: var(--shadow-ds-card);
+  cursor: pointer;
+}
+
+.ds-sonner-close:hover {
+  color: var(--color-ds-ink);
+}
+
+.ds-sonner-close:focus-visible,
+.ds-sonner-action:focus-visible,
+.ds-sonner-cancel:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 4px rgba(29, 78, 216, 0.2);
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -27,7 +27,7 @@ const accordionItems = [
 function Accordion() {
   const [openIndex, setOpenIndex] = useState<number | null>(0);
   return (
-    <div className="divide-y divide-ds-line overflow-hidden rounded-[16px] border border-ds-line bg-ds-surface">
+    <div className="divide-y divide-ds-line overflow-hidden rounded-[12px] border border-ds-line bg-ds-surface">
       {accordionItems.map((item, index) => {
         const open = openIndex === index;
         return (
@@ -74,7 +74,7 @@ export function MotionSection({ pushToast }: { pushToast: PushToast }) {
   return (
     <SectionShell
       id="motion"
-      index="11"
+      index="15"
       eyebrow="Data & motion"
       title="Motion & feedback"
       description="Motion borrowed from beUI, dialled down for finance: sliding indicators, a 2px hover lift and crisp state changes. If an animation does not explain what changed, it does not ship."
@@ -115,9 +115,9 @@ export function MotionSection({ pushToast }: { pushToast: PushToast }) {
               <button
                 type="button"
                 onClick={() => pushToast({ tone: "success", title: "Card lifted", message: "2px translate, 200ms base curve." })}
-                className="group rounded-[16px] border border-ds-line bg-ds-surface p-4 text-left shadow-ds-card transition-[transform,box-shadow,border-color] duration-200 ease-ds-out hover:-translate-y-0.5 hover:border-ds-line-strong hover:shadow-ds-raised focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-ds-blue/20 active:scale-[0.985] motion-reduce:transform-none"
+                className="group rounded-[12px] border border-ds-line bg-ds-surface p-4 text-left shadow-ds-card transition-[transform,box-shadow,border-color] duration-200 ease-ds-out hover:-translate-y-0.5 hover:border-ds-line-strong hover:shadow-ds-raised focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-ds-blue/20 active:scale-[0.985] motion-reduce:transform-none"
               >
-                <span className="grid h-8 w-8 place-items-center rounded-[10px] bg-ds-blue-soft text-ds-blue transition-transform duration-200 group-hover:-translate-y-0.5 motion-reduce:transform-none">
+                <span className="grid h-8 w-8 place-items-center rounded-[8px] bg-ds-blue-soft text-ds-blue transition-transform duration-200 group-hover:-translate-y-0.5 motion-reduce:transform-none">
                   <Icon name="arrow-up-right" size={16} />
                 </span>
                 <p className="m-0 mt-4 text-[13px] font-[560] text-ds-ink">Hover lift</p>
@@ -129,9 +129,9 @@ export function MotionSection({ pushToast }: { pushToast: PushToast }) {
               <button
                 type="button"
                 onClick={() => pushToast({ tone: "info", title: "Pressed", message: "Scale 0.975 on pointer down." })}
-                className="group rounded-[16px] border border-ds-line bg-ds-surface p-4 text-left shadow-ds-card transition-[transform,box-shadow,border-color] duration-200 ease-ds-out hover:-translate-y-0.5 hover:border-ds-line-strong hover:shadow-ds-raised focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-ds-blue/20 active:scale-[0.975] motion-reduce:transform-none"
+                className="group rounded-[12px] border border-ds-line bg-ds-surface p-4 text-left shadow-ds-card transition-[transform,box-shadow,border-color] duration-200 ease-ds-out hover:-translate-y-0.5 hover:border-ds-line-strong hover:shadow-ds-raised focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-ds-blue/20 active:scale-[0.975] motion-reduce:transform-none"
               >
-                <span className="grid h-8 w-8 place-items-center rounded-[10px] bg-ds-violet-soft text-ds-violet">
+                <span className="grid h-8 w-8 place-items-center rounded-[8px] bg-ds-violet-soft text-ds-violet">
                   <Icon name="play" size={16} />
                 </span>
                 <p className="m-0 mt-4 text-[13px] font-[560] text-ds-ink">Press scale</p>
@@ -140,7 +140,7 @@ export function MotionSection({ pushToast }: { pushToast: PushToast }) {
                 </p>
               </button>
 
-              <div className="rounded-[16px] border border-ds-line bg-ds-surface p-4 sm:col-span-2">
+              <div className="rounded-[12px] border border-ds-line bg-ds-surface p-4 sm:col-span-2">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div>
                     <SmallLabel>Focus ring</SmallLabel>
@@ -164,7 +164,7 @@ export function MotionSection({ pushToast }: { pushToast: PushToast }) {
 
         <div className="grid gap-4 lg:grid-cols-2">
           <StoryCard
-            title="Accordion — progressive disclosure"
+            title="Accordion: progressive disclosure"
             description="Height and chevron share one cubic-bezier curve. Collapsed panels are removed from view, not just faded."
             meta="Interactive"
           >
@@ -172,7 +172,7 @@ export function MotionSection({ pushToast }: { pushToast: PushToast }) {
           </StoryCard>
 
           <StoryCard
-            title="Toasts — action feedback"
+            title="Toasts: action feedback"
             description="Trigger each tone. Toasts stack up to three, dismiss themselves after 3.6s and never take focus."
             meta="Live"
           >
@@ -218,7 +218,7 @@ export function MotionSection({ pushToast }: { pushToast: PushToast }) {
                 Error
               </Button>
             </div>
-            <div className="mt-4 grid gap-2 rounded-[16px] border border-ds-line bg-ds-surface p-4 text-[12px] leading-relaxed text-ds-muted">
+            <div className="mt-4 grid gap-2 rounded-[12px] border border-ds-line bg-ds-surface p-4 text-[12px] leading-relaxed text-ds-muted">
               <p className="m-0 flex items-start gap-2">
                 <span className="mt-0.5 text-ds-green">
                   <Icon name="check" size={14} />
@@ -249,7 +249,7 @@ export function MotionSection({ pushToast }: { pushToast: PushToast }) {
                 The same media query that protects vestibular comfort also keeps this Storybook deterministic for
                 visual regression tests.
               </p>
-              <pre className="mb-0 mt-4 overflow-x-auto rounded-[14px] border border-ds-line bg-ds-surface-soft p-4 text-xs leading-[1.7] text-ds-ink-soft">
+              <pre className="mb-0 mt-4 overflow-x-auto rounded-[10px] border border-ds-line bg-ds-surface-soft p-4 text-xs leading-[1.7] text-ds-ink-soft">
                 <code>{`@media (prefers-reduced-motion: reduce) {
   .ds *, .ds *::before, .ds *::after {
     animation-duration: 0.01ms !important;
@@ -261,7 +261,7 @@ export function MotionSection({ pushToast }: { pushToast: PushToast }) {
             </div>
             <div className="flex flex-col justify-center gap-3.5 p-5 sm:p-6">
               {[
-                ["Easing", "cubic-bezier(0.22, 1, 0.36, 1) — quick departure, soft landing."],
+                ["Easing", "cubic-bezier(0.22, 1, 0.36, 1), quick departure with a soft landing."],
                 ["Distance", "10px rise on page enter; 2px lift on hover; never more than 12px."],
                 ["Stagger", "Max three steps at 40ms so lists feel alive without delaying reading."],
                 ["Loops", "Only dotted flow paths may loop, and they stop under reduced motion."],
