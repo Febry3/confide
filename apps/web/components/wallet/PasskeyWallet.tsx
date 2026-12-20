@@ -250,16 +250,23 @@ export default function PasskeyWallet() {
         </div>
         <form onSubmit={(event) => void handleSend(event)} className="grid gap-3 sm:grid-cols-[minmax(0,1.4fr)_minmax(0,0.7fr)_auto] sm:items-end">
           <div className="grid gap-1.5">
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-[12px] font-medium text-ds-muted">Freighter address (G...)</span>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="text-[12px] font-medium text-ds-muted">Recipient Freighter address (G...)</span>
               <button
                 type="button"
                 onClick={() => void handleConnectFreighter()}
                 disabled={freighterLoading || sending}
                 data-testid="wallet-connect-freighter"
-                className="text-[11px] font-medium text-ds-blue hover:underline disabled:opacity-50"
+                className="inline-flex items-center gap-2 rounded-[9px] border border-[#533ABB]/25 bg-[#533ABB]/5 px-2.5 py-1.5 text-[11.5px] font-semibold text-[#432f9c] transition-colors hover:bg-[#533ABB]/10 disabled:opacity-50"
               >
-                {freighterLoading ? "Connecting…" : "Connect Freighter"}
+                <img
+                  src="/freighter-logo.svg"
+                  alt=""
+                  width={18}
+                  height={18}
+                  className="h-[18px] w-[18px] rounded-[4px]"
+                />
+                {freighterLoading ? "Connecting Freighter…" : "Connect Freighter"}
               </button>
             </div>
             <input

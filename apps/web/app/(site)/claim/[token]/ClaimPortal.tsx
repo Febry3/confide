@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { ShieldCheck } from "lucide-react";
+import { CheckCircle2, ShieldCheck, Wallet } from "lucide-react";
 import { ClaimCredentialError, parseClaimCredential } from "@payroll/zk-compliance/claim";
 import type { ClaimCredential } from "@payroll/zk-compliance/claim";
 import { computeNullifierHash } from "@payroll/zk-compliance/merkle";
@@ -492,60 +492,124 @@ export default function ClaimPortal({ token }: { token: string }) {
               <span className={ui.stepIndex}>02</span>
               <div>
                 <h2 id="passkey-heading" className={ui.stepTitle}>
-                  Passkey Smart Wallet or Freighter
+                  Choose Claim Destination
                 </h2>
                 <p className={ui.stepDesc}>
-                  Claim into a fresh Passkey Smart Wallet with device biometrics, or connect a Freighter
-                  Testnet wallet that already has a USDC trustline.
+                  Pick one wallet option. Your payout will be sent directly to the connected wallet.
                 </p>
               </div>
             </div>
           </div>
-          <div className="flex flex-wrap items-center justify-between gap-3.5 rounded-[11px] border border-white/[0.08] bg-white/5 p-[15px]">
-            <div>
-              <div className="flex flex-wrap items-center gap-2.5">
-                <button
-                  className={ui.btn}
-                  onClick={handlePasskey}
-                  disabled={passkeyLoading || freighterLoading || Boolean(wallet) || alreadySpent}
-                >
-                  {passkeyLoading
-                    ? "Authenticating with Passkey…"
-                    : wallet
-                      ? "Claim Destination Connected"
-                      : "Sign in with Passkey"}
-                </button>
-                <button
-                  type="button"
-                  className={ui.btnSecondary}
-                  onClick={() => void handleFreighter()}
-                  disabled={freighterLoading || passkeyLoading || Boolean(wallet) || alreadySpent}
-                  data-testid="connect-freighter"
-                >
-                  {freighterLoading ? "Connecting Freighter…" : "Connect Freighter"}
-                </button>
-                {wallet ? (
-                  <span className={ui.badgeOk} role="status">
-                    {wallet.label} provisioned
+
+          <div className="grid gap-3 md:grid-cols-2">
+            <div
+              className={`rounded-[12px] border p-4 transition-colors ${
+                wallet && wallet.adapter !== "freighter"
+                  ? "border-ds-blue/40 bg-ds-blue-soft/40 ring-2 ring-ds-blue/10"
+                  : "border-ds-line bg-ds-surface-soft"
+              }`}
+            >
+              <div className="flex items-start justify-between gap-3">
+                <div className="flex items-start gap-2.5">
+                  <span className="grid h-9 w-9 shrink-0 place-items-center rounded-[10px] border border-ds-line bg-ds-surface text-ds-ink">
+                    <Wallet size={17} />
                   </span>
-                ) : (
-                  <span className={ui.badge}>WebAuthn · no seed phrase</span>
-                )}
+                  <div>
+                    <h3 className="m-0 text-[13.5px] font-semibold text-ds-ink">Passkey Smart Wallet</h3>
+                    <p className="m-0 mt-0.5 text-[11.5px] leading-relaxed text-ds-muted">
+                      Face ID / Touch ID · new smart account · no extension or seed phrase.
+                    </p>
+                  </div>
+                </div>
+                {wallet && wallet.adapter !== "freighter" ? (
+                  <span className={`${ui.badgeOk} shrink-0`} role="status">
+                    Selected
+                  </span>
+                ) : null}
               </div>
-              {wallet ? (
-                <p className="mb-0 mt-2.5 break-all rounded-lg border border-indigo-glow/[0.22] bg-indigo-glow/[0.08] px-2.5 py-2.5 font-mono text-[11px] text-[#c9cdf6]">
-                  {wallet.adapter === "freighter"
-                    ? "Freighter Testnet Wallet: "
-                    : "Fresh Passkey Smart Wallet: "}
-                  <span data-testid="passkey-wallet-address">{wallet.address}</span>
-                </p>
-              ) : (
-                <p className={`${ui.muted} mb-0 mt-2.5`}>
-                  Face ID / Touch ID / Windows Hello — no browser extension or seed backup.
-                </p>
-              )}
+              <button
+                type="button"
+                className={`${ui.btn} mt-4 w-full justify-center`}
+                onClick={handlePasskey}
+                disabled={passkeyLoading || freighterLoading || Boolean(wallet) || alreadySpent}
+              >
+                <Wallet size={14} />{" "}
+                {passkeyLoading ? "Authenticating with Passkey…" : "Sign in with Passkey"}
+              </button>
+            </div>
+
+            <div
+              className={`rounded-[12px] border p-4 transition-colors ${
+                wallet?.adapter === "freighter"
+                  ? "border-[#533ABB]/40 bg-[#533ABB]/5 ring-2 ring-[#533ABB]/10"
+                  : "border-ds-line bg-ds-surface-soft"
+              }`}
+            >
+              <div className="flex items-start justify-between gap-3">
+                <div className="flex items-start gap-2.5">
+                  <img
+                    src="/freighter-logo.svg"
+                    alt="Freighter logo"
+                    width={36}
+                    height={36}
+                    className="h-9 w-9 shrink-0 rounded-[10px]"
+                  />
+                  <div>
+                    <h3 className="m-0 text-[13.5px] font-semibold text-ds-ink">Freighter Wallet</h3>
+                    <p className="m-0 mt-0.5 text-[11.5px] leading-relaxed text-ds-muted">
+                      Browser extension · Stellar Testnet · USDC trustline required.
+                    </p>
+                  </div>
+                </div>
+                {wallet?.adapter === "freighter" ? (
+                  <span className={`${ui.badgeOk} shrink-0`} role="status">
+                    Selected
+                  </span>
+                ) : null}
+              </div>
+              <button
+                type="button"
+                className="mt-4 inline-flex w-full items-center justify-center gap-2 rounded-[10px] border border-transparent bg-[#533ABB] px-3.5 py-2.5 text-[13px] font-semibold text-white transition-colors hover:bg-[#432f9c] disabled:cursor-not-allowed disabled:opacity-45"
+                onClick={() => void handleFreighter()}
+                disabled={freighterLoading || passkeyLoading || Boolean(wallet) || alreadySpent}
+                data-testid="connect-freighter"
+              >
+                <img
+                  src="/freighter-logo.svg"
+                  alt=""
+                  width={18}
+                  height={18}
+                  className="h-[18px] w-[18px] rounded-[4px]"
+                />
+                {freighterLoading ? "Connecting Freighter…" : "Connect Freighter"}
+              </button>
             </div>
           </div>
+
+          {wallet ? (
+            <div
+              className="mt-3 flex flex-wrap items-start gap-2.5 rounded-[12px] border border-ds-green/20 bg-ds-green-soft px-3.5 py-3 text-[12px] text-ds-green"
+              role="status"
+            >
+              <CheckCircle2 size={16} className="mt-0.5 shrink-0" />
+              <div className="min-w-0">
+                <div className="font-semibold">
+                  {wallet.adapter === "freighter"
+                    ? "Claim destination: Freighter Testnet Wallet"
+                    : "Claim destination: Passkey Smart Wallet"}
+                </div>
+                <div className="mt-0.5 break-all tabular-nums" data-testid="passkey-wallet-address">
+                  {wallet.address}
+                </div>
+              </div>
+            </div>
+          ) : (
+            <p className={`${ui.muted} mb-0 mt-3`}>
+              Connect either option above before generating your proof. Only one destination can be
+              selected per claim.
+            </p>
+          )}
+
           {passkeyError ? (
             <p className={`${ui.alertBase} ${ui.alertError} mt-3`} role="alert">
               {passkeyError}
