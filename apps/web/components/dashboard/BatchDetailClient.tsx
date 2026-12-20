@@ -20,6 +20,7 @@ import {
   formatUsdcHeadline,
   stellarExpertContractUrl,
 } from "@/lib/design-system/format";
+import { ui } from "@/lib/ui";
 
 export default function BatchDetailClient({ batchId }: { batchId: string }) {
   const [detail, setDetail] = useState<ManagedBatchDetail | null>(null);
@@ -33,6 +34,10 @@ export default function BatchDetailClient({ batchId }: { batchId: string }) {
   const [emailFeedback, setEmailFeedback] = useState<string | null>(null);
   const [reminderBusy, setReminderBusy] = useState<string | null>(null);
   const [reminderFeedback, setReminderFeedback] = useState<string | null>(null);
+  const [expiryInput, setExpiryInput] = useState("");
+  const [expiryBusy, setExpiryBusy] = useState(false);
+  const [cancelBusy, setCancelBusy] = useState(false);
+  const [lifecycleFeedback, setLifecycleFeedback] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -347,6 +352,105 @@ export default function BatchDetailClient({ batchId }: { batchId: string }) {
     }
   }
 
+  async function handleSaveExpiry(clear: boolean) {
+    if (!detail) return;
+    let expiresAt: string | null = null;
+    if (!clear) {
+      if (expiryInput.trim() === "") {
+        setError("Choose an expiry date and time first");
+        return;
+      }
+      const parsedDate = new Date(expiryInput);
+      if (Number.isNaN(parsedDate.getTime())) {
+        setError("Expiry date is invalid");
+        return;
+      }
+      expiresAt = parsedDate.toISOString();
+    }
+    setExpiryBusy(true);
+    setError(null);
+    setLifecycleFeedback(null);
+    try {
+      const response = await fetch(
+        `/api/batches/${encodeURIComponent(detail.batchId)}/expiry`,
+        {
+          method: "PATCH",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ expiresAt }),
+        },
+      );
+      const payload: unknown = await response.json();
+      if (!response.ok) {
+        const message =
+          typeof payload === "object" &&
+            payload !== null &&
+            "error" in payload &&
+            typeof payload.error === "object" &&
+            payload.error !== null &&
+            "message" in payload.error &&
+            typeof payload.error.message === "string"
+            ? payload.error.message
+            : `Expiry update failed with HTTP ${response.status}`;
+        setError(message);
+        return;
+      }
+      const parsed = ManagedBatchDetailSchema.safeParse(payload);
+      if (!parsed.success) {
+        setError("Batch expiry response failed schema validation");
+        return;
+      }
+      setDetail(parsed.data);
+      setLifecycleFeedback(expiresAt ? `Batch expiry set to ${expiresAt}` : "Batch expiry cleared");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Network error updating batch expiry");
+    } finally {
+      setExpiryBusy(false);
+    }
+  }
+
+  async function handleCancelExpiredBatch() {
+    if (!detail) return;
+    setCancelBusy(true);
+    setError(null);
+    setLifecycleFeedback(null);
+    try {
+      const response = await fetch(
+        `/api/batches/${encodeURIComponent(detail.batchId)}/cancel`,
+        { method: "POST" },
+      );
+      const payload: unknown = await response.json();
+      if (!response.ok) {
+        const message =
+          typeof payload === "object" &&
+            payload !== null &&
+            "error" in payload &&
+            typeof payload.error === "object" &&
+            payload.error !== null &&
+            "message" in payload.error &&
+            typeof payload.error.message === "string"
+            ? payload.error.message
+            : `Batch cancellation failed with HTTP ${response.status}`;
+        setError(message);
+        await load();
+        return;
+      }
+      const parsed = ManagedBatchDetailSchema.safeParse(payload);
+      if (!parsed.success) {
+        setError("Batch cancellation response failed schema validation");
+        return;
+      }
+      setDetail(parsed.data);
+      setLifecycleFeedback(
+        `Batch ${detail.batchId} cancelled on-chain; unclaimed escrow refund status: ${parsed.data.refundStatus}`,
+      );
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Network error cancelling expired batch");
+    } finally {
+      setCancelBusy(false);
+    }
+  }
+
   async function handleDispatchAllClaimEmails() {
     if (!detail) return;
     const contacts = detail.claims.map((claim) => ({
@@ -424,6 +528,9 @@ export default function BatchDetailClient({ batchId }: { batchId: string }) {
   }
 
   const pending = detail.status === "pending";
+  const cancelled = detail.status === "cancelled";
+  const expired = detail.status === "expired";
+  const hasUnclaimed = detail.progress.claimedCount < detail.progress.totalClaims;
   const funding = detail.fystack;
   const transferPending =
     funding !== null &&
@@ -449,18 +556,32 @@ export default function BatchDetailClient({ batchId }: { batchId: string }) {
           </h1>
           <div className="flex flex-wrap items-center gap-2">
             <span
+              data-testid="batch-lifecycle-status"
               className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 font-mono text-[10px] uppercase ${
-                pending
-                  ? "border-amber-glow/25 bg-amber-glow/[0.08] text-amber-100"
-                  : "border-emerald-glow/25 bg-emerald-glow/[0.08] text-emerald-200"
+                cancelled || expired
+                  ? "border-red-glow/25 bg-red-glow/[0.08] text-red-200"
+                  : pending
+                    ? "border-amber-glow/25 bg-amber-glow/[0.08] text-amber-100"
+                    : "border-emerald-glow/25 bg-emerald-glow/[0.08] text-emerald-200"
               }`}
             >
-              {pending ? <Clock size={12} /> : <CheckCircle2 size={12} />}
-              {pending ? "Pending MPC approval" : "Escrow funded & root committed"}
+              {pending || cancelled || expired ? <Clock size={12} /> : <CheckCircle2 size={12} />}
+              {cancelled
+                ? "Cancelled · refund tracked"
+                : expired
+                  ? "Expired · unclaimed leaves remain"
+                  : pending
+                    ? "Pending MPC approval"
+                    : "Escrow funded & root committed"}
             </span>
             <span className="font-mono text-[10.5px] text-dim">
               Created {formatTimestamp(detail.createdAt)}
             </span>
+            {detail.expiresAt ? (
+              <span className="font-mono text-[10.5px] text-dim">
+                Expires {formatTimestamp(detail.expiresAt)}
+              </span>
+            ) : null}
           </div>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -504,6 +625,15 @@ export default function BatchDetailClient({ batchId }: { batchId: string }) {
           className="mb-4 rounded-[11px] border border-emerald-glow/25 bg-emerald-glow/[0.08] px-4 py-3 text-[12.5px] text-emerald-200"
         >
           {reminderFeedback}
+        </p>
+      ) : null}
+      {lifecycleFeedback ? (
+        <p
+          role="status"
+          data-testid="lifecycle-feedback"
+          className="mb-4 rounded-[11px] border border-emerald-glow/25 bg-emerald-glow/[0.08] px-4 py-3 text-[12.5px] text-emerald-200"
+        >
+          {lifecycleFeedback}
         </p>
       ) : null}
 
@@ -826,6 +956,131 @@ export default function BatchDetailClient({ batchId }: { batchId: string }) {
           </div>
         )}
       </section>
+
+      {!pending ? (
+        <section
+          className="mt-4 rounded-[15px] border border-white/[0.08] bg-[linear-gradient(180deg,rgba(255,255,255,0.02),transparent_42%),#0e1014] p-4 sm:p-5"
+          aria-labelledby="batch-lifecycle-heading"
+        >
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <p className="m-0 font-mono text-[9.5px] uppercase tracking-[0.1em] text-dim">
+                Expiry, cancellation &amp; unclaimed escrow refund
+              </p>
+              <h2 id="batch-lifecycle-heading" className="mb-1 mt-1 text-[17px] font-semibold tracking-[-0.03em]">
+                Batch Expiry &amp; Escrow Refund
+              </h2>
+              <p className="m-0 text-[12px] text-muted">
+                Expired batches with unclaimed leaves can be cancelled on-chain by an MPC Approver;
+                the unclaimed Trustless Work escrow refund is requested only after cancellation
+                succeeds.
+              </p>
+            </div>
+            {expired && hasUnclaimed ? (
+              <button
+                type="button"
+                onClick={() => void handleCancelExpiredBatch()}
+                disabled={cancelBusy}
+                data-testid="cancel-expired-batch"
+                className="inline-flex items-center gap-2 rounded-[9px] bg-red-glow/90 px-3.5 py-2 text-[12.5px] font-semibold text-black disabled:opacity-50"
+              >
+                {cancelBusy ? "Cancelling batch…" : "Cancel Expired Batch & Refund Unclaimed Escrow"}
+              </button>
+            ) : null}
+            {cancelled && detail.refundStatus !== "refunded" ? (
+              <button
+                type="button"
+                onClick={() => void handleCancelExpiredBatch()}
+                disabled={cancelBusy}
+                data-testid="retry-escrow-refund"
+                className="inline-flex items-center gap-2 rounded-[9px] bg-acid px-3.5 py-2 text-[12.5px] font-semibold text-black disabled:opacity-50"
+              >
+                {cancelBusy ? "Retrying refund…" : "Retry Escrow Refund"}
+              </button>
+            ) : null}
+          </div>
+          {!cancelled ? (
+            <div className="mt-3 flex flex-wrap items-end gap-2">
+              <label className="grid gap-1 text-[11px] text-muted">
+                Batch expiry (ISO/local time)
+                <input
+                  type="datetime-local"
+                  aria-label="Batch expiry"
+                  value={expiryInput}
+                  onChange={(event) => setExpiryInput(event.target.value)}
+                  className="rounded-lg border border-white/15 bg-elevated px-2.5 py-1.5 font-mono text-[11px] text-ink"
+                />
+              </label>
+              <button
+                type="button"
+                onClick={() => void handleSaveExpiry(false)}
+                disabled={expiryBusy}
+                data-testid="set-batch-expiry"
+                className="rounded-lg border border-white/15 bg-white/[0.055] px-3 py-1.5 text-[11.5px] font-semibold text-ink hover:bg-white/[0.09] disabled:opacity-50"
+              >
+                {expiryBusy ? "Saving expiry…" : "Set expiry"}
+              </button>
+              {detail.expiresAt ? (
+                <button
+                  type="button"
+                  onClick={() => void handleSaveExpiry(true)}
+                  disabled={expiryBusy}
+                  className="rounded-lg border border-white/15 bg-white/[0.03] px-3 py-1.5 text-[11.5px] font-semibold text-muted hover:text-ink disabled:opacity-50"
+                >
+                  Clear expiry
+                </button>
+              ) : null}
+            </div>
+          ) : null}
+          {cancelled ? (
+            <div
+              data-testid="batch-cancellation-details"
+              className="mt-3 grid gap-2 rounded-[11px] border border-red-glow/25 bg-red-glow/[0.06] p-3 text-[11.5px] text-red-100"
+            >
+              <div>
+                Cancelled {detail.cancelledAt ? formatTimestamp(detail.cancelledAt) : "—"} · refund
+                status: <span className="font-mono" data-testid="refund-status">{detail.refundStatus}</span>
+                {detail.refundAmountStroops ? (
+                  <>
+                    {" "}· unclaimed escrow {formatUsdcHeadline(detail.refundAmountStroops)} (
+                    <span className="font-mono">{detail.refundAmountStroops} stroops</span>)
+                  </>
+                ) : null}
+              </div>
+              {detail.refundFailureReason ? (
+                <div className="text-amber-100">
+                  Refund failure (retryable): {detail.refundFailureReason}
+                </div>
+              ) : null}
+              <div className="flex flex-wrap gap-3">
+                {detail.cancelExplorerUrl ? (
+                  <a
+                    href={detail.cancelExplorerUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className={`${ui.explorerLink} inline-flex items-center gap-1`}
+                  >
+                    On-chain cancellation tx <ExternalLink size={11} />
+                  </a>
+                ) : null}
+                {detail.refundExplorerUrl ? (
+                  <a
+                    href={detail.refundExplorerUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className={`${ui.explorerLink} inline-flex items-center gap-1`}
+                  >
+                    Escrow refund tx <ExternalLink size={11} />
+                  </a>
+                ) : null}
+                <Link href={`/dashboard/privacy?batchId=${encodeURIComponent(detail.batchId)}`} className={ui.explorerLink}>
+                  View in Privacy Explorer →
+                </Link>
+              </div>
+            </div>
+          ) : null}
+        </section>
+      ) : null}
 
       {!pending ? (
         <section className="mt-4 rounded-[15px] border border-white/[0.08] bg-white/[0.02] p-4" aria-label="Compliance attestation">

@@ -174,6 +174,15 @@ async function finalizePendingBatch(
     claims: claimLinks,
     fystackFunding: pending.fystackFunding,
     currencyBreakdown: pending.currencyBreakdown ?? [],
+    expiresAt: pending.expiresAt ?? null,
+    cancelledAt: null,
+    cancelTxHash: null,
+    cancelExplorerUrl: null,
+    refundTxHash: null,
+    refundExplorerUrl: null,
+    refundAmountStroops: null,
+    refundStatus: "none",
+    refundFailureReason: null,
   };
   const finalized = await finalizePendingBatchToCommitted(pending, storedBatch);
   if (!finalized.committed && finalized.existing) {
@@ -450,6 +459,7 @@ export async function lockBatch(
       localAmount: numberToDecimalString(quote.localAmount),
       amountUsdcStroops: quote.amountUsdcStroops,
     })),
+    expiresAt: request.expiresAt ? new Date(request.expiresAt).toISOString() : null,
   });
 
   if (!isTerminalTransferStatus(transfer.status)) {

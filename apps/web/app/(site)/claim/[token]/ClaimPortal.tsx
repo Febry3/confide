@@ -240,12 +240,14 @@ export default function ClaimPortal({ token }: { token: string }) {
   }
 
   const busy = stage === "proving" || stage === "submitting";
+  const batchCancelled = Boolean(batch?.cancelledAt || batch?.status === "cancelled");
   const canClaim =
     Boolean(credential) &&
     Boolean(batch) &&
     Boolean(wallet) &&
     !busy &&
     !alreadySpent &&
+    !batchCancelled &&
     stage !== "claimed";
 
   const stepSummaryClass = tokenError
@@ -308,7 +310,25 @@ export default function ClaimPortal({ token }: { token: string }) {
         </section>
       ) : null}
 
-      {credential && batch ? (
+      {credential && batch && batchCancelled ? (
+        <section
+          role="alert"
+          data-testid="claim-cancelled-message"
+          className={`${ui.card} !border-red-glow/30 bg-[linear-gradient(180deg,rgba(255,107,122,0.08),transparent_55%),#0e1014]`}
+        >
+          <p className={`${ui.eyebrow} !text-red-glow`}>Batch cancelled</p>
+          <h2 className="mb-2 mt-2 text-[22px] font-semibold tracking-[-0.03em]">
+            This batch was cancelled by the employer
+          </h2>
+          <p className="m-0 text-[13px] text-red-200">
+            This Private Claim Link is no longer valid for claims. Unclaimed escrow for batch{" "}
+            <span className="font-mono">{batch.batchId}</span> has been returned to the employer;
+            already-completed payouts remain final.
+          </p>
+        </section>
+      ) : null}
+
+      {credential && batch && !batchCancelled ? (
         <section
           className="mb-4 rounded-[15px] border border-emerald-glow/25 bg-[linear-gradient(135deg,rgba(57,230,162,0.1),rgba(255,255,255,0.02)_58%)] p-4 sm:p-5"
           aria-label="Escrow trust banner"
@@ -367,7 +387,11 @@ export default function ClaimPortal({ token }: { token: string }) {
               </div>
             </div>
             <div>
-              {alreadySpent ? (
+              {batchCancelled ? (
+                <span className={ui.badgeError} role="alert">
+                  Batch cancelled
+                </span>
+              ) : alreadySpent ? (
                 <span className={ui.badgeError} role="status">
                   Already claimed
                 </span>

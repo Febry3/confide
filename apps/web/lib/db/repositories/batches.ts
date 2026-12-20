@@ -68,6 +68,18 @@ function mapStoredBatchRow(
     claims,
     ...(transfer ? { fystackFunding: transfer } : {}),
     currencyBreakdown: row.currencyBreakdown ?? [],
+    expiresAt: row.expiresAt ? row.expiresAt.toISOString() : null,
+    cancelledAt: row.cancelledAt ? row.cancelledAt.toISOString() : null,
+    cancelTxHash: row.cancelTxHash ?? null,
+    cancelExplorerUrl: row.cancelExplorerUrl ?? null,
+    refundTxHash: row.refundTxHash ?? null,
+    refundExplorerUrl: row.refundExplorerUrl ?? null,
+    refundAmountStroops: row.refundAmountStroops ?? null,
+    refundStatus: (() => {
+      const parsed = StoredBatchSchema.shape.refundStatus.safeParse(row.refundStatus);
+      return parsed.success ? parsed.data : "none";
+    })(),
+    refundFailureReason: row.refundFailureReason ?? null,
   });
 }
 
@@ -145,6 +157,7 @@ async function hydratePendingBatches(
         escrow: row.escrow,
         fystackFunding: transfer,
         currencyBreakdown: row.currencyBreakdown ?? [],
+        expiresAt: row.expiresAt ? row.expiresAt.toISOString() : null,
       }),
     );
   }
@@ -219,6 +232,7 @@ export async function insertPendingBatchRow(
     escrow: pending.escrow,
     fystackTransferId: pending.fystackFunding.transferId,
     currencyBreakdown: pending.currencyBreakdown ?? [],
+    expiresAt: pending.expiresAt ? new Date(pending.expiresAt) : null,
     createdAt: new Date(pending.createdAt),
   });
 }
@@ -266,6 +280,7 @@ export async function finalizePendingBatchToCommitted(
         commitExplorerUrl: storedBatch.commitExplorerUrl,
         fystackTransferId: storedBatch.fystackFunding?.transferId ?? null,
         currencyBreakdown: storedBatch.currencyBreakdown ?? [],
+        expiresAt: storedBatch.expiresAt ? new Date(storedBatch.expiresAt) : null,
         createdAt: new Date(storedBatch.createdAt),
       })
       .onConflictDoNothing()
@@ -400,6 +415,58 @@ export async function getBatchClaimNullifierHashes(
   const hashes = getBatchClaimNullifiers(batch);
   const spent = await findSpentNullifiers(db, hashes);
   return hashes.filter((hash) => spent.has(hash));
+}
+
+export async function updateBatchExpiry(
+  db: AppDbClient,
+  orgId: string,
+  batchId: string,
+  expiresAt: string | null,
+): Promise<boolean> {
+  const [row] = await db
+    .update(batches)
+    .set({ expiresAt: expiresAt ? new Date(expiresAt) : null })
+    .where(and(eq(batches.organizationId, orgId), eq(batches.batchId, batchId)))
+    .returning({ batchId: batches.batchId });
+  return Boolean(row);
+}
+
+export async function updateBatchCancellation(
+  db: AppDbClient,
+  orgId: string,
+  batchId: string,
+  patch: Partial<{
+    cancelledAt: string | null;
+    cancelTxHash: string | null;
+    cancelExplorerUrl: string | null;
+    refundTxHash: string | null;
+    refundExplorerUrl: string | null;
+    refundAmountStroops: string | null;
+    refundStatus: "none" | "pending" | "refunded" | "failed";
+    refundFailureReason: string | null;
+  }>,
+): Promise<boolean> {
+  const values: Partial<typeof batches.$inferInsert> = {};
+  if (patch.cancelledAt !== undefined) {
+    values.cancelledAt = patch.cancelledAt ? new Date(patch.cancelledAt) : null;
+  }
+  if (patch.cancelTxHash !== undefined) values.cancelTxHash = patch.cancelTxHash;
+  if (patch.cancelExplorerUrl !== undefined) values.cancelExplorerUrl = patch.cancelExplorerUrl;
+  if (patch.refundTxHash !== undefined) values.refundTxHash = patch.refundTxHash;
+  if (patch.refundExplorerUrl !== undefined) values.refundExplorerUrl = patch.refundExplorerUrl;
+  if (patch.refundAmountStroops !== undefined) {
+    values.refundAmountStroops = patch.refundAmountStroops;
+  }
+  if (patch.refundStatus !== undefined) values.refundStatus = patch.refundStatus;
+  if (patch.refundFailureReason !== undefined) {
+    values.refundFailureReason = patch.refundFailureReason;
+  }
+  const [row] = await db
+    .update(batches)
+    .set(values)
+    .where(and(eq(batches.organizationId, orgId), eq(batches.batchId, batchId)))
+    .returning({ batchId: batches.batchId });
+  return Boolean(row);
 }
 
 export async function updateBatchClaimRecipientEmail(

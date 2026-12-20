@@ -9,6 +9,7 @@ import {
   getBatchById,
 } from "@/lib/db/repositories/batches";
 import {
+  computeBatchLifecycleStatus,
   computeClaimProgress,
   getBatchClaimNullifiers,
 } from "@/lib/dashboard/service";
@@ -33,6 +34,11 @@ export async function GET(
   const nullifiers = getBatchClaimNullifiers(batch);
   const spent = await findSpentNullifiers(db, nullifiers);
   const progress = computeClaimProgress(batch, spent);
+  const status = computeBatchLifecycleStatus(
+    batch,
+    progress.claimedCount,
+    progress.totalClaims,
+  );
   const detail = BatchDetailResponseSchema.parse({
     batchId: batch.batchId,
     createdAt: batch.createdAt,
@@ -48,6 +54,12 @@ export async function GET(
     totalClaims: progress.totalClaims,
     claimedCount: progress.claimedCount,
     fystack: batch.fystackFunding,
+    status,
+    expiresAt: batch.expiresAt ?? null,
+    cancelledAt: batch.cancelledAt ?? null,
+    cancelExplorerUrl: batch.cancelExplorerUrl ?? null,
+    refundExplorerUrl: batch.refundExplorerUrl ?? null,
+    refundStatus: batch.refundStatus ?? "none",
   });
   return NextResponse.json(detail, { status: 200 });
 }

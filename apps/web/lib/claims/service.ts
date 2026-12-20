@@ -32,6 +32,8 @@ function mapVerifierError(code: string | undefined): { code: string; status: num
   switch (code) {
     case "NULLIFIER_ALREADY_USED":
       return { code: "ALREADY_CLAIMED", status: 409 };
+    case "BATCH_CANCELLED":
+      return { code: "BATCH_CANCELLED", status: 409 };
     case "RECIPIENT_BINDING_MISMATCH":
       return { code: "RECIPIENT_BINDING_MISMATCH", status: 400 };
     case "ROOT_NOT_COMMITTED":
@@ -59,6 +61,13 @@ export async function submitClaim(
   const batch = await getBatchById(db, request.batchId);
   if (!batch) {
     throw new ClaimDomainError("BATCH_NOT_FOUND", `Batch ${request.batchId} was not found`, 404);
+  }
+  if (batch.cancelledAt) {
+    throw new ClaimDomainError(
+      "BATCH_CANCELLED",
+      "This batch was cancelled by the employer — claims against a cancelled batch are no longer accepted",
+      409,
+    );
   }
   const committedRootDecimal = BigInt(`0x${batch.merkleRootHex}`).toString();
   if (request.publicSignals[0] !== committedRootDecimal) {

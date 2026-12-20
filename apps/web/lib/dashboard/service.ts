@@ -84,14 +84,37 @@ export function computeClaimProgress(
   });
 }
 
+export function computeBatchLifecycleStatus(
+  batch: Pick<StoredBatch, "cancelledAt" | "expiresAt">,
+  claimedCount: number,
+  totalClaims: number,
+  now = new Date(),
+): "locked" | "expired" | "cancelled" {
+  if (batch.cancelledAt) return "cancelled";
+  if (
+    batch.expiresAt &&
+    Date.parse(batch.expiresAt) <= now.getTime() &&
+    claimedCount < totalClaims
+  ) {
+    return "expired";
+  }
+  return "locked";
+}
+
 function toBatchSummary(
   batch: StoredBatch,
   spentNullifiers: ReadonlySet<string>,
 ): BatchSummary {
+  const progress = computeClaimProgress(batch, spentNullifiers);
+  const status = computeBatchLifecycleStatus(
+    batch,
+    progress.claimedCount,
+    progress.totalClaims,
+  );
   return BatchSummarySchema.parse({
     batchId: batch.batchId,
     orgId: batchOrgId(batch),
-    status: "locked",
+    status,
     createdAt: batch.createdAt,
     merkleRootHex: batch.merkleRootHex,
     totalUsdc: batch.totalUsdc,
@@ -100,8 +123,11 @@ function toBatchSummary(
     verifierContractId: batch.verifierContractId,
     escrowExplorerUrl: batch.escrowExplorerUrl,
     commitExplorerUrl: batch.commitExplorerUrl,
-    progress: computeClaimProgress(batch, spentNullifiers),
+    progress,
     fystack: batch.fystackFunding ?? null,
+    expiresAt: batch.expiresAt ?? null,
+    cancelledAt: batch.cancelledAt ?? null,
+    refundStatus: batch.refundStatus ?? "none",
   });
 }
 
@@ -173,10 +199,16 @@ export async function getManagedBatchDetail(
         lastRemindedAt: claim.lastRemindedAt ?? null,
       };
     });
+    const progress = computeClaimProgress(committed, spent);
+    const status = computeBatchLifecycleStatus(
+      committed,
+      progress.claimedCount,
+      progress.totalClaims,
+    );
     return ManagedBatchDetailSchema.parse({
       batchId: committed.batchId,
       orgId: batchOrgId(committed),
-      status: "locked",
+      status,
       createdAt: committed.createdAt,
       merkleRootHex: committed.merkleRootHex,
       totalUsdc: committed.totalUsdc,
@@ -188,9 +220,18 @@ export async function getManagedBatchDetail(
       escrowDeployTxHash: committed.escrowDeployTxHash,
       escrowFundTxHash: committed.escrowFundTxHash,
       commitTxHash: committed.commitTxHash,
-      progress: computeClaimProgress(committed, spent),
+      progress,
       claims,
       fystack: committed.fystackFunding ?? null,
+      expiresAt: committed.expiresAt ?? null,
+      cancelledAt: committed.cancelledAt ?? null,
+      cancelTxHash: committed.cancelTxHash ?? null,
+      cancelExplorerUrl: committed.cancelExplorerUrl ?? null,
+      refundTxHash: committed.refundTxHash ?? null,
+      refundExplorerUrl: committed.refundExplorerUrl ?? null,
+      refundAmountStroops: committed.refundAmountStroops ?? null,
+      refundStatus: committed.refundStatus ?? "none",
+      refundFailureReason: committed.refundFailureReason ?? null,
     });
   }
   const pending = await getPendingBatchById(db, batchId);
@@ -217,6 +258,15 @@ export async function getManagedBatchDetail(
       }),
       claims: [],
       fystack: pending.fystackFunding,
+      expiresAt: pending.expiresAt ?? null,
+      cancelledAt: null,
+      cancelTxHash: null,
+      cancelExplorerUrl: null,
+      refundTxHash: null,
+      refundExplorerUrl: null,
+      refundAmountStroops: null,
+      refundStatus: "none",
+      refundFailureReason: null,
     });
   }
   throw new DashboardDomainError("BATCH_NOT_FOUND", `Batch ${batchId} was not found`, 404);

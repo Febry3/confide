@@ -312,7 +312,7 @@ The Testnet Fiat FX contract quotes USD base with supported fiat symbols `EUR`, 
 
 | Contract | Testnet Contract ID | Deployment / Verification Evidence |
 | --- | --- | --- |
-| **ZK Payroll Verifier** | `CDXJPJ2YHBQYMZ4XTMJOYVSCYQ47B6ZIJRM3C3WUG7U2C5CMDXB5DR6S` | WASM upload tx [`d5f0d833…f2743`](https://stellar.expert/explorer/testnet/tx/d5f0d8334b6c2f9b59c79d1cf14810058d24ca184e488d8d68559a7c7b2f2743), deploy tx [`db462519…5cb692`](https://stellar.expert/explorer/testnet/tx/db4625198573c5c0bd66a479db428432ddacdb2f06fa6a8a624f0dcd8f5cb692) |
+| **ZK Payroll Verifier** | `CATQYMVPTDVYT6YRPTB543O52KQYWM2AV2DVO5ZTEMMHDL2HITE5VUG6` | Cancellation-enabled redeploy: WASM upload tx [`39b20cd2…f4d94`](https://stellar.expert/explorer/testnet/tx/39b20cd28c2584a54077c915355d7fd1c7dc5e3a074c61749b4910544c9f4d94), deploy tx [`4e1a97a9…37a51`](https://stellar.expert/explorer/testnet/tx/4e1a97a9f66bf7638a0d761534f728467f24dcfba7d4096cdd9e12cbc9377a51). Previous pre-cancellation contract ID: `CDXJPJ2YHBQYMZ4XTMJOYVSCYQ47B6ZIJRM3C3WUG7U2C5CMDXB5DR6S`. |
 | **Escrow Release Hook** (Testnet demo receiver behind verifier release hook) | `CBLSUXIJHAKXNOPI6ZS6O7A6UG6PTHBZMZZSB7FEX43Z56NZDB4B5WUK` | deploy tx [`ac180f82…5de9`](https://stellar.expert/explorer/testnet/tx/ac180f82e97cbe9ca5fe0171fdcf71123a2642d83cfe68bdfc40ec73a5d45de9) |
 
 Live end-to-end verifier transactions (real Groth16 proof verified on-chain, nullifier recorded, escrow release hook invoked):

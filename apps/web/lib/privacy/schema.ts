@@ -26,6 +26,11 @@ export const PublicPaneSchema = z.object({
   spentNullifierCount: z.number().int().nonnegative(),
   leakedSalaryBytes: z.literal(0),
   kycEnforced: z.literal(true),
+  cancelledAt: z.string().nullable().default(null),
+  cancelExplorerUrl: z.string().url().nullable().default(null),
+  refundExplorerUrl: z.string().url().nullable().default(null),
+  refundAmountStroops: StroopsIntegerSchema.nullable().default(null),
+  refundStatus: z.enum(["none", "pending", "refunded", "failed"]).default("none"),
 });
 export type PublicPane = z.infer<typeof PublicPaneSchema>;
 

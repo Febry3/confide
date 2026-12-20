@@ -29,6 +29,8 @@ pub enum PayrollError {
     RootNotCommitted = 8,
     RecipientBindingMismatch = 9,
     InvalidAmount = 10,
+    BatchCancelled = 11,
+    Unauthorized = 12,
 }
 
 #[contracttype]
@@ -47,6 +49,8 @@ pub struct BatchInfo {
     pub escrow_contract: Address,
     pub total_amount: i128,
     pub active: bool,
+    pub employer: Address,
+    pub cancelled: bool,
 }
 
 #[soroban_sdk::contractclient(name = "EscrowReleaseClient")]
@@ -98,6 +102,8 @@ impl ZkPayrollVerifier {
             escrow_contract,
             total_amount,
             active: true,
+            employer,
+            cancelled: false,
         };
         env.storage().persistent().set(&key, &info);
         env.events()
@@ -124,6 +130,9 @@ impl ZkPayrollVerifier {
             .persistent()
             .get(&DataKey::Batch(batch_id.clone()))
             .ok_or(PayrollError::BatchNotFound)?;
+        if info.cancelled {
+            return Err(PayrollError::BatchCancelled);
+        }
         if !info.active {
             return Err(PayrollError::BatchNotFound);
         }
@@ -175,6 +184,35 @@ impl ZkPayrollVerifier {
             (nullifier, recipient, amount),
         );
         Ok(true)
+    }
+
+    /// Employer-authorized cancellation of a committed batch. Marks the batch cancelled so
+    /// subsequent claims fail with `BatchCancelled`; already-spent nullifiers and escrow
+    /// releases remain untouched so completed payouts are never reversed.
+    pub fn cancel_batch(
+        env: Env,
+        employer: Address,
+        batch_id: SorobanString,
+    ) -> Result<(), PayrollError> {
+        let key = DataKey::Batch(batch_id.clone());
+        let mut info: BatchInfo = env
+            .storage()
+            .persistent()
+            .get(&key)
+            .ok_or(PayrollError::BatchNotFound)?;
+        if info.cancelled {
+            return Err(PayrollError::BatchCancelled);
+        }
+        if employer != info.employer {
+            return Err(PayrollError::Unauthorized);
+        }
+        info.employer.require_auth();
+        info.cancelled = true;
+        info.active = false;
+        env.storage().persistent().set(&key, &info);
+        env.events()
+            .publish((symbol_short!("cancel"), batch_id), (employer,));
+        Ok(())
     }
 
     pub fn is_nullifier_used(env: Env, nullifier: BytesN<32>) -> bool {

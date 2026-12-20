@@ -139,10 +139,18 @@ export default function BatchesLedger() {
                       className={`rounded-full border px-2 py-0.5 font-mono text-[9.5px] uppercase ${
                         batch.status === "locked"
                           ? "border-emerald-glow/25 bg-emerald-glow/[0.08] text-emerald-200"
-                          : "border-amber-glow/25 bg-amber-glow/[0.08] text-amber-100"
+                          : batch.status === "expired" || batch.status === "cancelled"
+                            ? "border-red-glow/25 bg-red-glow/[0.08] text-red-200"
+                            : "border-amber-glow/25 bg-amber-glow/[0.08] text-amber-100"
                       }`}
                     >
-                      {batch.status === "locked" ? "Locked" : "Pending approval"}
+                      {batch.status === "locked"
+                        ? "Locked"
+                        : batch.status === "expired"
+                          ? "Expired"
+                          : batch.status === "cancelled"
+                            ? "Cancelled"
+                            : "Pending approval"}
                     </span>
                   </td>
                   <td className="border-b border-white/[0.08] px-4 py-3 align-top">

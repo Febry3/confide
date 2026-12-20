@@ -286,6 +286,28 @@ export default function PrivacyExplorer({ initialBatchId }: { initialBatchId?: s
                 >
                   View Merkle root commitment on Stellar Explorer ↗
                 </a>
+                {publicPane.cancelExplorerUrl ? (
+                  <a
+                    href={publicPane.cancelExplorerUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="text-red-200 hover:underline"
+                    data-testid="privacy-cancel-link"
+                  >
+                    View on-chain batch cancellation on Stellar Explorer ↗
+                  </a>
+                ) : null}
+                {publicPane.refundExplorerUrl ? (
+                  <a
+                    href={publicPane.refundExplorerUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="text-emerald-200 hover:underline"
+                    data-testid="privacy-refund-link"
+                  >
+                    View unclaimed escrow refund on Stellar Explorer ↗
+                  </a>
+                ) : null}
                 {contractLinks?.verifierContractId ? (
                   <a
                     href={

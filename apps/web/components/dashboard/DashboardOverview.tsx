@@ -32,6 +32,10 @@ function statusLabel(status: string): string {
       return "Locked";
     case "pending":
       return "Pending";
+    case "expired":
+      return "Expired";
+    case "cancelled":
+      return "Cancelled";
     default:
       return status;
   }

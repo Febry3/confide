@@ -10,7 +10,14 @@ export const BatchLockRequestSchema = z.object({
   items: z.array(ExtractedPayoutItemSchema).min(1).max(200),
   fundingTotalStroops: StroopsIntegerSchema,
   batchId: BatchIdSchema.optional(),
+  expiresAt: z.string().datetime().optional(),
 });
+
+export const RefundStatusSchema = z.enum(["none", "pending", "refunded", "failed"]);
+export type RefundStatus = z.infer<typeof RefundStatusSchema>;
+
+export const BatchLifecycleStatusSchema = z.enum(["locked", "expired", "cancelled"]);
+export type BatchLifecycleStatus = z.infer<typeof BatchLifecycleStatusSchema>;
 
 export const StoredClaimSchema = z.object({
   invoiceId: z.string(),
@@ -61,6 +68,15 @@ export const StoredBatchSchema = z.object({
   claims: z.array(StoredClaimSchema),
   fystackFunding: FystackTransferRecordSchema.optional(),
   currencyBreakdown: z.array(CurrencyBreakdownEntrySchema).default([]),
+  expiresAt: z.string().nullable().default(null),
+  cancelledAt: z.string().nullable().default(null),
+  cancelTxHash: z.string().nullable().default(null),
+  cancelExplorerUrl: z.string().url().nullable().default(null),
+  refundTxHash: z.string().nullable().default(null),
+  refundExplorerUrl: z.string().url().nullable().default(null),
+  refundAmountStroops: StroopsIntegerSchema.nullable().default(null),
+  refundStatus: RefundStatusSchema.default("none"),
+  refundFailureReason: z.string().nullable().default(null),
 });
 
 export const PendingBatchLeafSchema = z.object({
@@ -91,6 +107,7 @@ export const PendingBatchSchema = z.object({
   escrow: StoredEscrowSchema,
   fystackFunding: FystackTransferRecordSchema,
   currencyBreakdown: z.array(CurrencyBreakdownEntrySchema).default([]),
+  expiresAt: z.string().nullable().default(null),
 });
 export type PendingBatch = z.infer<typeof PendingBatchSchema>;
 
@@ -159,6 +176,12 @@ export const BatchDetailResponseSchema = z.object({
   totalClaims: z.number().int().nonnegative().optional(),
   claimedCount: z.number().int().nonnegative().optional(),
   fystack: FystackTransferRecordSchema.optional(),
+  status: BatchLifecycleStatusSchema.default("locked"),
+  expiresAt: z.string().nullable().default(null),
+  cancelledAt: z.string().nullable().default(null),
+  cancelExplorerUrl: z.string().url().nullable().default(null),
+  refundExplorerUrl: z.string().url().nullable().default(null),
+  refundStatus: RefundStatusSchema.default("none"),
 });
 
 export function batchOrgId(batch: { orgId?: string }): string {

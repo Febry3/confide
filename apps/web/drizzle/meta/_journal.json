@@ -57,6 +57,13 @@
       "when": 1797755052326,
       "tag": "0007_stormy_maginty",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1797755686493,
+      "tag": "0008_orange_susan_delgado",
+      "breakpoints": true
     }
   ]
 }

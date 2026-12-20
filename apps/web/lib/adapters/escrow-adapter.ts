@@ -31,10 +31,23 @@ export type EscrowReleaseResult = {
   explorerUrl: string;
 };
 
+export type EscrowRefundInput = {
+  escrowContractId: string;
+  batchId: string;
+  amountStroops: string;
+  employerAddress?: string;
+};
+
+export type EscrowRefundResult = {
+  txHash: string;
+  explorerUrl: string;
+};
+
 export type EscrowAdapter = {
   name: string;
   deployAndFund(input: EscrowDeployInput): Promise<EscrowDeployResult>;
   releaseClaim(input: EscrowReleaseInput): Promise<EscrowReleaseResult>;
+  refundEscrow(input: EscrowRefundInput): Promise<EscrowRefundResult>;
 };
 
 function randomTxHash(): string {
@@ -63,6 +76,12 @@ export const stubEscrowAdapter: EscrowAdapter = {
     };
   },
   async releaseClaim(input) {
+    void input;
+    const txHash = randomTxHash();
+    const explorerUrl = testnetExplorerTxUrl(txHash);
+    return { txHash, explorerUrl };
+  },
+  async refundEscrow(input) {
     void input;
     const txHash = randomTxHash();
     const explorerUrl = testnetExplorerTxUrl(txHash);
@@ -235,6 +254,37 @@ export function createLiveTrustlessWorkAdapter(options: {
       }
       const explorerUrl = testnetExplorerTxUrl(txHash);
       return { txHash, explorerUrl };
+    },
+    async refundEscrow(input) {
+      requireConfig();
+      const response = await trustlessWorkPost(
+        "/escrow/single-release/cancel-escrow",
+        {
+          contractId: input.escrowContractId,
+          signer: options.employerAddress,
+        },
+        options.apiUrl,
+        options.apiKey,
+      );
+      let txHash = response.txHash ?? response.hash ?? "";
+      if (response.unsignedTransaction) {
+        const signed = signAndSubmitUnsignedXdr(
+          response.unsignedTransaction,
+          options.employerSecret,
+          options.networkPassphrase,
+        );
+        const sent = await trustlessWorkPost(
+          "/helper/send-transaction",
+          { signedXdr: signed },
+          options.apiUrl,
+          options.apiKey,
+        );
+        txHash = sent.txHash ?? sent.hash ?? txHash;
+      }
+      if (!txHash) {
+        throw new Error("Trustless Work refund response did not include a transaction hash");
+      }
+      return { txHash, explorerUrl: testnetExplorerTxUrl(txHash) };
     },
   };
 }

@@ -211,6 +211,15 @@ export const batches = pgTable(
       .$type<CurrencyBreakdownEntry[]>()
       .notNull()
       .default(sql`'[]'::jsonb`),
+    expiresAt: timestamp("expires_at", { withTimezone: true, mode: "date" }),
+    cancelledAt: timestamp("cancelled_at", { withTimezone: true, mode: "date" }),
+    cancelTxHash: text("cancel_tx_hash"),
+    cancelExplorerUrl: text("cancel_explorer_url"),
+    refundTxHash: text("refund_tx_hash"),
+    refundExplorerUrl: text("refund_explorer_url"),
+    refundAmountStroops: text("refund_amount_stroops"),
+    refundStatus: text("refund_status").notNull().default("none"),
+    refundFailureReason: text("refund_failure_reason"),
     createdAt: createdAtColumn("created_at"),
   },
   (table) => [
@@ -240,6 +249,7 @@ export const pendingBatches = pgTable(
       .$type<CurrencyBreakdownEntry[]>()
       .notNull()
       .default(sql`'[]'::jsonb`),
+    expiresAt: timestamp("expires_at", { withTimezone: true, mode: "date" }),
     createdAt: createdAtColumn("created_at"),
   },
   (table) => [

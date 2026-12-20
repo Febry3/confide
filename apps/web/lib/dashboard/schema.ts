@@ -13,7 +13,7 @@ export type ClaimProgress = z.infer<typeof ClaimProgressSchema>;
 export const BatchSummarySchema = z.object({
   batchId: z.string(),
   orgId: z.string(),
-  status: z.enum(["locked", "pending"]),
+  status: z.enum(["locked", "pending", "expired", "cancelled"]),
   createdAt: z.string(),
   merkleRootHex: z.string(),
   totalUsdc: z.string(),
@@ -24,6 +24,9 @@ export const BatchSummarySchema = z.object({
   commitExplorerUrl: z.string().url().nullable(),
   progress: ClaimProgressSchema,
   fystack: FystackTransferRecordSchema.nullable(),
+  expiresAt: z.string().nullable().default(null),
+  cancelledAt: z.string().nullable().default(null),
+  refundStatus: z.enum(["none", "pending", "refunded", "failed"]).default("none"),
 });
 export type BatchSummary = z.infer<typeof BatchSummarySchema>;
 
@@ -43,7 +46,7 @@ export type ManagedClaim = z.infer<typeof ManagedClaimSchema>;
 export const ManagedBatchDetailSchema = z.object({
   batchId: z.string(),
   orgId: z.string(),
-  status: z.enum(["locked", "pending"]),
+  status: z.enum(["locked", "pending", "expired", "cancelled"]),
   createdAt: z.string(),
   merkleRootHex: z.string(),
   totalUsdc: z.string(),
@@ -58,6 +61,15 @@ export const ManagedBatchDetailSchema = z.object({
   progress: ClaimProgressSchema,
   claims: z.array(ManagedClaimSchema),
   fystack: FystackTransferRecordSchema.nullable(),
+  expiresAt: z.string().nullable().default(null),
+  cancelledAt: z.string().nullable().default(null),
+  cancelTxHash: z.string().nullable().default(null),
+  cancelExplorerUrl: z.string().url().nullable().default(null),
+  refundTxHash: z.string().nullable().default(null),
+  refundExplorerUrl: z.string().url().nullable().default(null),
+  refundAmountStroops: StroopsIntegerSchema.nullable().default(null),
+  refundStatus: z.enum(["none", "pending", "refunded", "failed"]).default("none"),
+  refundFailureReason: z.string().nullable().default(null),
 });
 export type ManagedBatchDetail = z.infer<typeof ManagedBatchDetailSchema>;
 

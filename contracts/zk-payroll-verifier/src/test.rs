@@ -171,6 +171,16 @@ impl Harness {
             )
         })
     }
+
+    fn cancel(&self, batch_id: &SorobanString, employer: &Address) -> Result<(), PayrollError> {
+        self.env.as_contract(&self.verifier_id, || {
+            ZkPayrollVerifier::cancel_batch(
+                self.env.clone(),
+                employer.clone(),
+                batch_id.clone(),
+            )
+        })
+    }
 }
 
 #[test]
@@ -286,6 +296,93 @@ fn uncommitted_merkle_root_is_rejected() {
     assert_eq!(
         harness.verify(&unknown_batch, &valid_proof, &valid_inputs, &harness.recipient),
         Err(PayrollError::BatchNotFound)
+    );
+}
+
+#[test]
+fn employer_cancels_batch_successfully() {
+    let harness = setup();
+    assert_eq!(harness.cancel(&harness.batch_id, &harness.employer), Ok(()));
+    harness.env.as_contract(&harness.verifier_id, || {
+        let info = ZkPayrollVerifier::get_batch_info(
+            harness.env.clone(),
+            harness.batch_id.clone(),
+        )
+        .expect("batch info");
+        assert!(info.cancelled);
+        assert!(!info.active);
+    });
+    assert_eq!(
+        harness.cancel(&harness.batch_id, &harness.employer),
+        Err(PayrollError::BatchCancelled)
+    );
+}
+
+#[test]
+fn non_employer_cancel_is_rejected() {
+    let harness = setup();
+    let attacker = Address::generate(&harness.env);
+    assert_eq!(
+        harness.cancel(&harness.batch_id, &attacker),
+        Err(PayrollError::Unauthorized)
+    );
+    harness.env.as_contract(&harness.verifier_id, || {
+        let info = ZkPayrollVerifier::get_batch_info(
+            harness.env.clone(),
+            harness.batch_id.clone(),
+        )
+        .expect("batch info");
+        assert!(!info.cancelled);
+        assert!(info.active);
+    });
+}
+
+#[test]
+fn claim_after_cancellation_is_rejected_with_distinct_error() {
+    let harness = setup();
+    assert_eq!(harness.cancel(&harness.batch_id, &harness.employer), Ok(()));
+    let proof = harness.fixture.valid.proof_hex.clone();
+    let inputs = harness.fixture.valid.public_inputs_hex.clone();
+    assert_eq!(
+        harness.verify(&harness.batch_id, &proof, &inputs, &harness.recipient),
+        Err(PayrollError::BatchCancelled)
+    );
+    let escrow = MockEscrowClient::new(&harness.env, &harness.escrow_id);
+    assert_eq!(escrow.releases().len(), 0);
+}
+
+#[test]
+fn claim_before_cancellation_remains_valid_and_not_reversed() {
+    let harness = setup();
+    let proof = harness.fixture.valid.proof_hex.clone();
+    let inputs = harness.fixture.valid.public_inputs_hex.clone();
+    assert_eq!(
+        harness.verify(&harness.batch_id, &proof, &inputs, &harness.recipient),
+        Ok(true)
+    );
+    let nullifier_hex = harness
+        .fixture
+        .valid
+        .nullifier_hex
+        .clone()
+        .expect("nullifier hex");
+    let nullifier = bytesn32(&harness.env, &nullifier_hex);
+    assert_eq!(harness.cancel(&harness.batch_id, &harness.employer), Ok(()));
+    let escrow = MockEscrowClient::new(&harness.env, &harness.escrow_id);
+    assert_eq!(escrow.releases().len(), 1);
+    harness.env.as_contract(&harness.verifier_id, || {
+        assert!(ZkPayrollVerifier::is_nullifier_used(
+            harness.env.clone(),
+            nullifier.clone()
+        ));
+        assert_eq!(
+            ZkPayrollVerifier::verify_count(harness.env.clone()),
+            1
+        );
+    });
+    assert_eq!(
+        harness.verify(&harness.batch_id, &proof, &inputs, &harness.recipient),
+        Err(PayrollError::BatchCancelled)
     );
 }
 

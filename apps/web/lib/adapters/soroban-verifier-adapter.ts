@@ -59,11 +59,25 @@ export type VerifyClaimResult = {
   explorerUrl?: string;
 };
 
+export type CancelBatchInput = {
+  batchId: string;
+  employerAddress: string;
+};
+
+export type CancelBatchResult = {
+  accepted: boolean;
+  code?: string;
+  message?: string;
+  txHash?: string;
+  explorerUrl?: string;
+};
+
 export type SorobanVerifierAdapter = {
   name: string;
   contractId: string;
   commitRoot(input: CommitRootInput): Promise<CommitRootResult>;
   verifyClaim(input: VerifyClaimInput): Promise<VerifyClaimResult>;
+  cancelBatch(input: CancelBatchInput): Promise<CancelBatchResult>;
   isNullifierUsed(nullifierHex: string): Promise<boolean>;
 };
 
@@ -109,6 +123,9 @@ export const stubSorobanVerifierAdapter: SorobanVerifierAdapter = {
     if (!batch) {
       return { accepted: false, code: "BATCH_NOT_FOUND", message: "Batch not found" };
     }
+    if (batch.cancelledAt) {
+      return { accepted: false, code: "BATCH_CANCELLED", message: "Batch has been cancelled" };
+    }
     if (batch.merkleRootHex !== input.merkleRootHex) {
       return { accepted: false, code: "ROOT_NOT_COMMITTED", message: "Merkle root is not committed" };
     }
@@ -142,6 +159,29 @@ export const stubSorobanVerifierAdapter: SorobanVerifierAdapter = {
   async isNullifierUsed(nullifierHex) {
     const db = await getDb();
     return isNullifierSpent(db, nullifierHex);
+  },
+  async cancelBatch(input) {
+    const db = await getDb();
+    const batch = await getBatchById(db, input.batchId);
+    if (!batch) {
+      return { accepted: false, code: "BATCH_NOT_FOUND", message: "Batch not found" };
+    }
+    if (batch.cancelledAt) {
+      return { accepted: false, code: "BATCH_CANCELLED", message: "Batch is already cancelled" };
+    }
+    if (input.employerAddress.trim() === "") {
+      return {
+        accepted: false,
+        code: "UNAUTHORIZED",
+        message: "Employer authorization is required to cancel a batch",
+      };
+    }
+    const txHash = randomTxHash();
+    return {
+      accepted: true,
+      txHash,
+      explorerUrl: testnetExplorerTxUrl(txHash),
+    };
   },
 };
 
@@ -314,6 +354,26 @@ export function createLiveSorobanVerifierAdapter(
     async isNullifierUsed(nullifierHex) {
       const result = await simulateRead("is_nullifier_used", [buildBytes32ScVal(nullifierHex)]);
       return result === true;
+    },
+    async cancelBatch(input) {
+      const args = [
+        new Address(input.employerAddress).toScVal(),
+        nativeToScVal(input.batchId, { type: "string" }),
+      ];
+      try {
+        const txHash = await submitInvocation("cancel_batch", args, true);
+        return {
+          accepted: true,
+          txHash,
+          explorerUrl: testnetExplorerTxUrl(txHash),
+        };
+      } catch (error) {
+        return {
+          accepted: false,
+          code: "CONTRACT_REJECTED",
+          message: error instanceof Error ? error.message : "Contract rejected cancel",
+        };
+      }
     },
   };
 }

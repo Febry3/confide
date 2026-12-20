@@ -100,6 +100,11 @@ function buildPublicPane(batch: StoredBatch, spentNullifiers: ReadonlySet<string
     spentNullifierCount: new Set(nullifiers).size,
     leakedSalaryBytes: 0,
     kycEnforced: true,
+    cancelledAt: batch.cancelledAt ?? null,
+    cancelExplorerUrl: batch.cancelExplorerUrl ?? null,
+    refundExplorerUrl: batch.refundExplorerUrl ?? null,
+    refundAmountStroops: batch.refundAmountStroops ?? null,
+    refundStatus: batch.refundStatus ?? "none",
   });
 }
 
