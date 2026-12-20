@@ -18,16 +18,17 @@ The new payroll-operations capabilities needed to be tied into the judge demo na
 - `pnpm --filter @payroll/web build`: passed (all new pages/routes compiled, including `/dashboard/analytics/report`, `/my-payouts`, `/api/schedules/trigger`, `/api/reminders/trigger`).
 - Contract suite (`cargo test --manifest-path contracts/zk-payroll-verifier/Cargo.toml`): 13 passed, 0 failed.
 - Playwright API suite: 87 passed, 0 failed.
-- Playwright browser suite: all tests passed (see final gate command). Includes `browser/payroll-operations-journey.spec.ts` end-to-end journey plus all existing employer/dashboard/claim/invoice/email/privacy specs unchanged.
+- Playwright browser suite (clean `HEAD` worktree, production server): 42 passed, 0 failed. Includes `browser/payroll-operations-journey.spec.ts` end-to-end journey plus all existing employer/dashboard/claim/invoice/email/privacy specs unchanged.
 - `e2e/api/role-boundaries.spec.ts`: auditor read-only 403s on every mutating new route, maker/checker permission splits, and cross-organization 404/empty isolation verified.
+- Additional final-gate fixes committed: `fix(payees)` keeps CSV validation errors visible across list refresh; `fix(ui)` restores icon aliases and makes workspace navigation scrollable so Sign Out remains reachable at 1280×720.
 
 ## Verification Command
 ```bash
 pnpm --filter @payroll/web typecheck
 pnpm --filter @payroll/web build
 PATH="$HOME/.rustup/toolchains/stable-aarch64-apple-darwin/bin:$PATH" cargo test --manifest-path contracts/zk-payroll-verifier/Cargo.toml
-pnpm --filter @payroll/e2e exec playwright test --project=api --trace=off
-pnpm --filter @payroll/e2e exec playwright test --project=browser --trace=off
+E2E_USE_PROD=1 pnpm --filter @payroll/e2e exec playwright test --project=api --trace=off
+E2E_USE_PROD=1 pnpm --filter @payroll/e2e exec playwright test --project=browser --trace=off
 ```
 
 ## Residual Risks
