@@ -142,6 +142,22 @@
     background-color: #07080a;
   }
 
+  html:has(.landing-root) {
+    color-scheme: light;
+  }
+
+  body:has(.landing-root) {
+    background-color: var(--color-ds-canvas);
+  }
+
+  .site-shell:has(.landing-root) {
+    background-color: var(--color-ds-canvas);
+  }
+
+  .site-shell:has(.landing-root) .site-shell-backdrop {
+    display: none;
+  }
+
   .site-shell,
   .app-shell,
   .login-shell {
@@ -225,6 +241,191 @@
     transform: translateX(-100%);
     background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.72), transparent);
     animation: ds-shimmer 1.6s ease-in-out infinite;
+  }
+}
+
+/* Landing page — cool light editorial skin built on the ds-* trust palette. */
+@layer components {
+  .landing-root {
+    color-scheme: light;
+    font-family: var(--font-ds-sans);
+    background-color: var(--color-ds-canvas);
+    color: var(--color-ds-ink);
+  }
+
+  .landing-root ::selection {
+    background: var(--color-ds-blue);
+    color: #ffffff;
+  }
+
+  .landing-dot-grid {
+    background-image: radial-gradient(rgba(15, 28, 46, 0.1) 1px, transparent 1px);
+    background-size: 16px 16px;
+  }
+
+  .landing-scene {
+    --p: 0;
+    --mx: 0;
+    --my: 0;
+  }
+
+  .parallax-layer {
+    transform: translate3d(
+        calc(var(--mx) * var(--depth, 0) * 1px),
+        calc(var(--my) * var(--depth, 0) * 1px),
+        0
+      )
+      rotate(var(--rotate, 0deg));
+  }
+
+  .depth-1 {
+    --depth: 2;
+  }
+  .depth-2 {
+    --depth: 4;
+  }
+  .depth-3 {
+    --depth: 7;
+  }
+  .depth-4 {
+    --depth: 10;
+  }
+  .depth-5 {
+    --depth: 13;
+  }
+
+  .chapter-parallax {
+    transform: translate3d(
+        calc(var(--mx) * var(--depth, 0) * 1px),
+        calc((var(--p) - 0.5) * var(--drift, 0) * 1px),
+        0
+      )
+      rotate(var(--rotate, 0deg));
+  }
+
+  .chapter-float-a {
+    --depth: 5;
+    --drift: 24;
+  }
+  .chapter-float-b {
+    --depth: 9;
+    --drift: -34;
+  }
+  .chapter-float-c {
+    --depth: 12;
+    --drift: 16;
+  }
+
+  /* Hero dossier scrub: salary rows redact, fold into a tree, then resolve to one root card. */
+  .dossier-redact {
+    transform: scaleX(clamp(0, calc((var(--p) - var(--redact-start, 0.1)) / 0.13), 1));
+    transform-origin: left center;
+  }
+  .dossier-redact-1 {
+    --redact-start: 0.06;
+  }
+  .dossier-redact-2 {
+    --redact-start: 0.17;
+  }
+  .dossier-redact-3 {
+    --redact-start: 0.28;
+  }
+
+  .hero-stage-private {
+    opacity: clamp(0, calc((0.8 - var(--p)) / 0.16), 1);
+    transform: translate3d(0, calc(var(--p) * -26px), 0) scale(calc(1 - var(--p) * 0.05));
+    will-change: transform, opacity;
+  }
+
+  .hero-stage-tree {
+    opacity: clamp(0, calc(min((var(--p) - 0.4) * 7, (0.86 - var(--p)) * 8)), 1);
+    transform: scale(calc(0.86 + var(--p) * 0.2));
+    will-change: transform, opacity;
+  }
+
+  .hero-stage-root {
+    opacity: clamp(0, calc((var(--p) - 0.74) / 0.14), 1);
+    transform: translate3d(0, calc((1 - clamp(0, calc((var(--p) - 0.74) / 0.2), 1)) * 26px), 0);
+    will-change: transform, opacity;
+  }
+
+  /* Sticky ledger scene: private sheet drifts behind the shield while the public ledger stays crisp. */
+  .ledger-back {
+    transform: translate3d(0, calc((0.5 - var(--p)) * 140px), 0);
+  }
+
+  .ledger-private-dim {
+    opacity: clamp(0.12, calc(1 - (var(--p) - 0.45) * 2.4), 1);
+  }
+
+  .ledger-shield {
+    opacity: clamp(0, calc((var(--p) - 0.52) / 0.14), 1);
+  }
+
+  .ledger-front {
+    transform: translate3d(0, calc((0.5 - var(--p)) * -36px), 0);
+  }
+
+  .landing-idle-float {
+    animation: landing-drift 7s ease-in-out infinite;
+  }
+
+  .landing-idle-float-slow {
+    animation: landing-drift 9s ease-in-out 1.2s infinite;
+  }
+}
+
+.site-shell:has(.landing-root) {
+  background-color: var(--color-ds-canvas) !important;
+  color: var(--color-ds-ink) !important;
+}
+
+@media (max-width: 1023px) {
+  .hero-stage-root {
+    top: 50%;
+    bottom: auto;
+    translate: 0 -50%;
+  }
+
+  .ledger-back,
+  .ledger-front {
+    transform: none !important;
+  }
+
+  .ledger-private-dim {
+    opacity: 1 !important;
+  }
+}
+
+@keyframes landing-drift {
+  0%,
+  100% {
+    translate: 0 0;
+  }
+  50% {
+    translate: 0 -6px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .landing-scene {
+    --p: 1 !important;
+    --mx: 0 !important;
+    --my: 0 !important;
+  }
+
+  .landing-root *,
+  .landing-root *::before,
+  .landing-root *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+  }
+
+  .landing-idle-float,
+  .landing-idle-float-slow {
+    animation: none !important;
   }
 }
 

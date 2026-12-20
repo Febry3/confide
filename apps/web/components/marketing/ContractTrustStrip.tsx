@@ -65,80 +65,89 @@ export default function ContractTrustStrip() {
     <section
       aria-label="On-Chain Contract Trust Strip"
       data-testid="contract-trust-strip"
-      className="rounded-[16px] border border-white/[0.1] bg-[linear-gradient(135deg,rgba(200,241,105,0.07),rgba(255,255,255,0.015)_48%)] p-4 sm:p-5"
+      className="rounded-[24px] border border-ds-line bg-white p-5 shadow-ds-card sm:p-6"
     >
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-2.5">
-          <span className="grid h-8 w-8 place-items-center rounded-[9px] border border-acid/25 bg-acid/[0.08] text-acid">
-            <ShieldCheck size={16} aria-hidden="true" />
+        <div className="flex items-center gap-3">
+          <span className="grid h-9 w-9 place-items-center rounded-xl bg-ds-blue-soft text-ds-blue">
+            <ShieldCheck size={17} aria-hidden="true" />
           </span>
           <div>
-            <div className="font-mono text-[9.5px] uppercase tracking-[0.1em] text-acid">
-              Live On-Chain Contract Trust Strip
-            </div>
-            <div className="text-[12px] text-muted">
-              Runtime configuration · click either contract to verify on Stellar Expert Testnet.
-            </div>
+            <p className="m-0 text-[13.5px] font-[600] tracking-[-0.02em] text-ds-ink">
+              Live on-chain contracts
+            </p>
+            <p className="m-0 mt-0.5 text-[12px] text-ds-muted">
+              Runtime configuration. Inspect either contract on Stellar Expert Testnet.
+            </p>
           </div>
         </div>
-        <div className="flex flex-wrap items-center gap-2 font-mono text-[9.5px] uppercase tracking-[0.05em]">
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-glow/25 bg-emerald-glow/[0.08] px-2.5 py-1 text-emerald-200">
-            <span className="h-1.5 w-1.5 rounded-full bg-emerald-glow" aria-hidden="true" />
+        <div className="flex flex-wrap items-center gap-2 text-[11px] font-medium">
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-ds-green-soft px-2.5 py-1 text-ds-green">
+            <span className="h-1.5 w-1.5 rounded-full bg-ds-green" aria-hidden="true" />
             {config?.stellar.network === "testnet" ? "Stellar Testnet" : "Testnet only"}
           </span>
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-indigo-glow/25 bg-indigo-glow/[0.08] px-2.5 py-1 text-indigo-200">
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-ds-blue-soft px-2.5 py-1 text-ds-blue">
             <Landmark size={11} aria-hidden="true" /> Fystack Sandbox
           </span>
         </div>
       </div>
 
-      <div className="mt-4 grid gap-3 sm:grid-cols-2">
-        <div className="rounded-[12px] border border-white/[0.08] bg-[#07080a]/50 p-3.5">
-          <div className="font-mono text-[9px] uppercase tracking-[0.08em] text-dim">
+      <div className="mt-5 grid gap-3 sm:grid-cols-2">
+        <div className="rounded-2xl border border-ds-line bg-ds-surface-soft p-4">
+          <p className="m-0 text-[11px] font-medium text-ds-muted">
             ZK Payroll Verifier Contract · Soroban
-          </div>
+          </p>
           {verifierId ? (
             <>
-              <div className="mt-1 break-all font-mono text-[10.5px] text-ink" data-testid="trust-verifier-id">
+              <p
+                className="m-0 mt-1.5 break-all text-[11.5px] font-medium tabular-nums text-ds-ink"
+                data-testid="trust-verifier-id"
+              >
                 {verifierId}
-              </div>
+              </p>
               <a
                 href={contractUrl(verifierId)}
                 target="_blank"
                 rel="noreferrer"
-                className="mt-2 inline-flex items-center gap-1 text-[11.5px] text-acid hover:underline"
+                className="mt-2.5 inline-flex items-center gap-1.5 text-[12px] font-semibold text-ds-blue transition-colors hover:text-ds-blue-hover"
               >
-                Verify ZK Payroll Verifier Contract on Stellar Expert <ExternalLink size={11} />
+                Verify ZK Payroll Verifier Contract on Stellar Expert
+                <ExternalLink size={12} aria-hidden="true" />
               </a>
             </>
           ) : (
-            <div className="mt-1 font-mono text-[10.5px] text-dim">
+            <p className="m-0 mt-1.5 text-[11.5px] text-ds-faint">
               {error || config ? "Not configured in runtime config" : "Loading runtime configuration…"}
-            </div>
+            </p>
           )}
         </div>
-        <div className="rounded-[12px] border border-white/[0.08] bg-[#07080a]/50 p-3.5">
-          <div className="font-mono text-[9px] uppercase tracking-[0.08em] text-dim">
+
+        <div className="rounded-2xl border border-ds-line bg-ds-surface-soft p-4">
+          <p className="m-0 text-[11px] font-medium text-ds-muted">
             Trustless Work Escrow Contract · Soroban
-          </div>
+          </p>
           {escrowId ? (
             <>
-              <div className="mt-1 break-all font-mono text-[10.5px] text-ink" data-testid="trust-escrow-id">
+              <p
+                className="m-0 mt-1.5 break-all text-[11.5px] font-medium tabular-nums text-ds-ink"
+                data-testid="trust-escrow-id"
+              >
                 {shorten(escrowId)}
-              </div>
+              </p>
               <a
                 href={contractUrl(escrowId)}
                 target="_blank"
                 rel="noreferrer"
-                className="mt-2 inline-flex items-center gap-1 text-[11.5px] text-acid hover:underline"
+                className="mt-2.5 inline-flex items-center gap-1.5 text-[12px] font-semibold text-ds-blue transition-colors hover:text-ds-blue-hover"
               >
-                Verify Trustless Work Escrow Contract on Stellar Expert <ExternalLink size={11} />
+                Verify Trustless Work Escrow Contract on Stellar Expert
+                <ExternalLink size={12} aria-hidden="true" />
               </a>
             </>
           ) : (
-            <div className="mt-1 font-mono text-[10.5px] text-dim">
+            <p className="m-0 mt-1.5 text-[11.5px] text-ds-faint">
               {error || config ? "Not configured in runtime config" : "Loading runtime configuration…"}
-            </div>
+            </p>
           )}
         </div>
       </div>

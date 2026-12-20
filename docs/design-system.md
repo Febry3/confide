@@ -173,6 +173,15 @@ Located in `apps/web/components/design-system/`.
 - [x] Tokens and primitives in `globals.css` + `components/design-system/`
 - [x] Living Storybook at `/design-system` with interactive stories
 - [x] Charts: `DotMatrix`, `RadialRing`, `CapacityBar`
-- [ ] Migrate landing page to the light system
+- [x] Migrate landing page to the light system (cool editorial skin + parallax scenes, see below)
 - [ ] Reskin Employer Dashboard and Claim Portal
 - [ ] Add visual regression snapshots per story
+
+## Landing page skin
+
+The marketing landing page lives inside `.landing-root` and reuses the cool trust palette (`--color-ds-*`) plus Saans, with no new palette tokens.
+
+- **Sections:** light nav, sticky hero with scroll-scrubbed payroll dossier (redacted sheet -> Merkle tree -> public ledger root), sticky "public chain sees a root" ledger scene, editorial problem band, three tinted product chapters, sticky protocol rail, custody map and live contract strip, deep navy builder band, final CTA, minimal footer.
+- **Parallax:** `.landing-scene` carries `--p`, `--mx`, `--my`, driven by `components/marketing/useSceneProgress.ts` (IntersectionObserver + rAF, pointer parallax on fine pointers only). Layer transforms stay in `globals.css` (`.parallax-layer`, `.hero-stage-*`, `.ledger-*`, `.chapter-parallax`). Only `transform` and `opacity` animate; no scroll-jacking.
+- **Reduced motion:** `prefers-reduced-motion: reduce` forces `.landing-scene` to `--p: 1`, disables pointer/scroll parallax and idle floats, and renders the final composed state.
+- **Constraints:** no monospace, no forced uppercase, sentence-case labels, tabular numbers, no gradients/glows beyond soft cool radial washes, and shared header/footer keep the dark shell for claim and my-payouts routes.
