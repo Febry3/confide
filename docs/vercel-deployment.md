@@ -69,8 +69,8 @@ The route `/api/zk/artifacts/[wasm|zkey|vk]` redirects to `${ZK_ARTIFACTS_BASE_U
 
 ## 4. Crons and function duration
 
-- `apps/web/vercel.json` schedules `/api/schedules/trigger` hourly and `/api/reminders/trigger` hourly at minute 15 (GET, authenticated with `Authorization: Bearer $CRON_SECRET`).
-- Vercel Cron frequency depends on your plan (Hobby plans restrict cron jobs compared with Pro). If hourly crons are not available on your plan, use an external scheduler (for example Supabase `pg_cron` + `pg_net`) to call the same endpoints with `X-Scheduler-Secret`/`Authorization: Bearer`.
+- `apps/web/vercel.json` defines one daily Cron for `/api/schedules/trigger` (`0 12 * * *`) and one daily Cron for `/api/reminders/trigger` (`0 13 * * *`), authenticated with `Authorization: Bearer $CRON_SECRET`. This fits the Vercel Hobby plan limit of daily Cron jobs; triggers are idempotent and process any schedules/reminders already due.
+- For finer-grained scheduling (for example hourly), use an external scheduler such as Supabase `pg_cron` + `pg_net` to call the same endpoints with `X-Scheduler-Secret` or `Authorization: Bearer`. Vercel Pro also allows more frequent Cron expressions.
 - Network-heavy routes (Soroban transactions, Fystack/Reflector calls, AI calls, scheduler/reminder triggers, bulk emails) declare `export const maxDuration = 60;`. Confirm your Vercel plan allows the 60-second duration; lower it or keep live Soroban flows on a plan with sufficient limits.
 
 ## 5. Post-deploy checks

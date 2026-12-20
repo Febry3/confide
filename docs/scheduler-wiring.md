@@ -16,14 +16,14 @@ X-Scheduler-Secret: <scheduler.secret from .env or SCHEDULER_SECRET>
 
 ## Option A: Vercel Cron
 
-The committed `apps/web/vercel.json` already includes hourly Cron entries for both triggers. Add or adjust a cron entry in `apps/web/vercel.json` (every 15 minutes is usually sufficient; schedules are anchored to a local 09:00 run time):
+The committed `apps/web/vercel.json` includes daily Cron entries for both triggers (compatible with the Vercel Hobby plan). Vercel Cron expressions more frequent than daily require a Pro plan; on Hobby, add an external hourly scheduler if you need faster triggering. Adjust a cron entry in `apps/web/vercel.json`:
 
 ```json
 {
   "crons": [
     {
       "path": "/api/schedules/trigger",
-      "schedule": "0 * * * *"
+      "schedule": "0 12 * * *"
     }
   ]
 }
