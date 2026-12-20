@@ -44,28 +44,19 @@ export default function LedgerScene() {
       ref={ref}
       id="ledger"
       aria-labelledby="ledger-heading"
-      className="relative bg-white lg:h-[230vh]"
+      className="relative bg-white lg:h-[210vh]"
     >
       <div className="lg:sticky lg:top-[68px] lg:flex lg:h-[calc(100vh-68px)] lg:items-center">
         <div className="mx-auto grid w-full max-w-[1320px] items-center gap-12 px-6 py-20 sm:px-10 lg:grid-cols-[minmax(0,0.86fr)_minmax(0,1.14fr)] lg:gap-12 lg:py-8 xl:px-14">
           <div className="max-w-[480px]">
-            <span className="inline-flex items-center gap-2 rounded-full border border-ds-line bg-white px-3 py-1.5 text-[12px] font-medium text-ds-muted shadow-ds-card">
-              <ShieldCheck size={13} className="text-ds-blue" aria-hidden="true" />
+            <p className="m-0 text-[12px] font-semibold tracking-[0.01em] text-ds-blue">
               Privacy by construction
-            </span>
+            </p>
             <h2
               id="ledger-heading"
-              className="m-0 mt-5 text-[clamp(34px,4.4vw,56px)] font-[600] leading-[1.02] tracking-[-0.05em] text-ds-ink"
+              className="m-0 mt-3 text-balance text-[clamp(30px,3.8vw,48px)] font-[600] leading-[1.04] tracking-[-0.045em] text-ds-ink"
             >
-              The public chain sees a root.
-              <br />
-              <span className="relative isolate inline-block">
-                <span
-                  aria-hidden="true"
-                  className="absolute inset-x-[-0.04em] bottom-[0.06em] -z-10 h-[0.28em] rounded-[5px] bg-[#C9EDF3]"
-                />
-                Nothing else.
-              </span>
+              The public chain sees a root. Nothing else.
             </h2>
             <p className="m-0 mt-5 text-[16px] leading-[1.6] text-ds-muted">
               Each payout is a private Merkle leaf. Only the root reaches Soroban.

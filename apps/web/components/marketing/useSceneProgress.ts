@@ -2,7 +2,7 @@
 
 import { useEffect, useRef } from "react";
 
-export type SceneMode = "sticky" | "enter";
+export type SceneMode = "sticky" | "enter" | "hero";
 
 interface SceneOptions {
   readonly mode: SceneMode;
@@ -53,6 +53,9 @@ export function useSceneProgress<T extends HTMLElement>({ mode, pointer = true }
       if (mode === "sticky" && desktopQuery.matches) {
         const travel = Math.max(1, rect.height - viewport);
         targetP = clamp(-rect.top / travel, 0, 1);
+      } else if (mode === "hero") {
+        const travel = Math.max(1, viewport * 0.55);
+        targetP = clamp((viewport * 0.2 - rect.top) / travel, 0, 1);
       } else {
         const travel = Math.max(1, viewport * 0.85);
         targetP = clamp((viewport * 0.82 - rect.top) / travel, 0, 1);

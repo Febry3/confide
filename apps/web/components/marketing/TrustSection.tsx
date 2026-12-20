@@ -101,19 +101,17 @@ export default function TrustSection() {
       className="scroll-mt-16 border-y border-ds-line bg-white"
     >
       <div className="mx-auto max-w-[1320px] px-6 py-20 sm:px-10 lg:py-28 xl:px-14">
-        <div className="grid gap-6 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] lg:items-end">
-          <div>
-            <p className="m-0 text-[12px] font-semibold tracking-[0.01em] text-ds-blue">
-              Security &amp; custody
-            </p>
-            <h2
-              id="security-heading"
-              className="m-0 mt-3 max-w-[520px] text-[clamp(30px,3.8vw,48px)] font-[600] leading-[1.04] tracking-[-0.045em] text-ds-ink"
-            >
-              Built so the money can&apos;t lie.
-            </h2>
-          </div>
-          <p className="m-0 max-w-[420px] text-[15.5px] leading-[1.6] text-ds-muted lg:justify-self-end">
+        <div className="mx-auto max-w-[640px] text-center">
+          <p className="m-0 text-[12px] font-semibold tracking-[0.01em] text-ds-blue">
+            Security &amp; custody
+          </p>
+          <h2
+            id="security-heading"
+            className="m-0 mt-3 text-balance text-[clamp(30px,3.8vw,48px)] font-[600] leading-[1.04] tracking-[-0.045em] text-ds-ink"
+          >
+            Built so the money can&apos;t lie.
+          </h2>
+          <p className="m-0 mt-4 text-[15.5px] leading-[1.6] text-ds-muted">
             Six layers. No single service sees both the roster and the funds.
           </p>
         </div>
@@ -175,7 +173,7 @@ export default function TrustSection() {
         </div>
 
         <div className="mt-14">
-          <h2 className="m-0 text-[clamp(24px,2.8vw,34px)] font-[600] leading-[1.08] tracking-[-0.04em] text-ds-ink">
+          <h2 className="m-0 text-center text-[clamp(24px,2.8vw,34px)] font-[600] leading-[1.08] tracking-[-0.04em] text-ds-ink">
             Custody &amp; Zero-Leak Guarantee
           </h2>
           <div className="mt-5 grid gap-3 md:grid-cols-3">
@@ -199,7 +197,7 @@ export default function TrustSection() {
           </div>
         </div>
 
-        <div className="mt-12 flex flex-wrap items-center gap-2.5 border-t border-ds-line pt-8">
+        <div className="mt-12 flex flex-wrap items-center justify-center gap-2.5 border-t border-ds-line pt-8">
           <span className="mr-1 text-[12px] font-medium text-ds-muted">Built with</span>
           {stack.map((name) => (
             <span

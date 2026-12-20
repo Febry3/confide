@@ -9,7 +9,6 @@ import {
   ShieldCheck,
   Waypoints,
 } from "lucide-react";
-import ChapterStage from "./ChapterStage";
 import ProductFrame from "./ProductFrame";
 
 interface AuditRow {
@@ -329,45 +328,7 @@ export default function ProofChapters() {
                 </Link>
               </div>
 
-              <ChapterStage className={isReversed ? "lg:order-1" : ""}>
-                {index === 0 ? (
-                  <>
-                    <div className="chapter-parallax chapter-float-a absolute -top-4 right-6 z-20 hidden items-center gap-1.5 rounded-full border border-ds-line bg-white px-3 py-2 text-[11px] font-medium text-ds-ink shadow-ds-raised sm:flex">
-                      <CircleAlert size={13} className="text-ds-amber" aria-hidden="true" />
-                      Duplicate invoice caught
-                    </div>
-                    <div className="chapter-parallax chapter-float-b absolute -bottom-4 -left-3 z-20 hidden items-center gap-1.5 rounded-full border border-ds-line bg-white px-3 py-2 text-[11px] font-medium text-ds-ink shadow-ds-raised sm:flex">
-                      <Waypoints size={13} className="text-ds-teal" aria-hidden="true" />
-                      Reflector FX · oracle timestamp
-                    </div>
-                  </>
-                ) : null}
-                {index === 1 ? (
-                  <>
-                    <div className="chapter-parallax chapter-float-b absolute -top-4 left-6 z-20 hidden items-center gap-1.5 rounded-full border border-ds-line bg-white px-3 py-2 text-[11px] font-medium text-ds-ink shadow-ds-raised sm:flex">
-                      <Landmark size={13} className="text-ds-blue" aria-hidden="true" />
-                      Aggregate transfer only
-                    </div>
-                    <div className="chapter-parallax chapter-float-a absolute -bottom-4 -right-2 z-20 hidden items-center gap-1.5 rounded-full border border-ds-line bg-white px-3 py-2 text-[11px] font-medium text-ds-ink shadow-ds-raised sm:flex">
-                      <ShieldCheck size={13} className="text-ds-violet" aria-hidden="true" />
-                      Root committed after funding
-                    </div>
-                  </>
-                ) : null}
-                {index === 2 ? (
-                  <>
-                    <div className="chapter-parallax chapter-float-a absolute -top-4 right-6 z-20 hidden items-center gap-1.5 rounded-full border border-ds-line bg-white px-3 py-2 text-[11px] font-medium text-ds-ink shadow-ds-raised sm:flex">
-                      <ShieldCheck size={13} className="text-ds-violet" aria-hidden="true" />
-                      Nullifier spent once
-                    </div>
-                    <div className="chapter-parallax chapter-float-b absolute -bottom-4 -left-3 z-20 hidden items-center gap-1.5 rounded-full border border-ds-line bg-white px-3 py-2 text-[11px] font-medium text-ds-ink shadow-ds-raised sm:flex">
-                      <ScanFace size={13} className="text-ds-blue" aria-hidden="true" />
-                      Gas sponsored · $0 fees
-                    </div>
-                  </>
-                ) : null}
-                {visual}
-              </ChapterStage>
+              <div className={isReversed ? "lg:order-1" : ""}>{visual}</div>
             </div>
           </div>
         );

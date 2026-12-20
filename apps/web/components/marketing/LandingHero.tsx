@@ -1,89 +1,43 @@
 import Link from "next/link";
-import { ArrowDown, ArrowRight } from "lucide-react";
-import HeroStage from "./HeroStage";
+import { ArrowRight } from "lucide-react";
 import PayrollDossierArt from "./PayrollDossierArt";
-
-const proofFacts: ReadonlyArray<{ readonly label: string; readonly value: string }> = [
-  { label: "Proof system", value: "Groth16 · BN254" },
-  { label: "On-chain state", value: "Merkle root + nullifier" },
-  { label: "Settlement", value: "USDC on Stellar Testnet" },
-];
 
 export default function LandingHero() {
   return (
-    <HeroStage
-      copy={
-        <div className="flex flex-col items-start">
-          <span className="inline-flex items-center gap-2 rounded-full border border-ds-line bg-white px-3 py-1.5 text-[12px] font-medium text-ds-muted shadow-ds-card">
-            <span className="h-1.5 w-1.5 rounded-full bg-ds-green" aria-hidden="true" />
-            Confidential B2B payroll on Stellar
-          </span>
+    <section aria-labelledby="hero-heading" className="relative bg-white">
+      <div className="mx-auto flex max-w-[1320px] flex-col items-center px-6 pb-6 pt-16 text-center sm:px-10 lg:pt-24 xl:px-14">
+        <h1
+          id="hero-heading"
+          className="m-0 max-w-[980px] text-balance text-[clamp(40px,6.2vw,82px)] font-[600] leading-[0.98] tracking-[-0.045em] text-ds-ink"
+        >
+          Salaries stay private.
+          <br />
+          Compliance stays provable.
+        </h1>
 
-          <h1
-            id="hero-heading"
-            className="m-0 mt-5 text-[clamp(42px,5.4vw,74px)] font-[610] leading-[0.96] tracking-[-0.055em] text-ds-ink"
+        <p className="m-0 mt-6 max-w-[560px] text-[16.5px] leading-[1.55] text-ds-muted sm:text-[18px]">
+          Confidential B2B payroll and vendor escrow in USDC on Stellar. Salaries stay off-chain,
+          every claim is proven compliant.
+        </p>
+
+        <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
+          <Link
+            href="/dashboard"
+            className="inline-flex items-center justify-center gap-2 rounded-full bg-ds-ink px-5 py-3 text-[14px] font-semibold tracking-[-0.01em] text-white shadow-ds-card transition-transform duration-200 hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-ds-blue/25"
           >
-            Salaries stay
-            <br />
-            <span className="relative isolate inline-block">
-              <span
-                aria-hidden="true"
-                className="absolute inset-x-[-0.05em] bottom-[0.07em] -z-10 h-[0.3em] rounded-[5px] bg-[#D6E4FE]"
-              />
-              private.
-            </span>
-            <br />
-            Compliance stays
-            <br />
-            <span className="relative isolate inline-block">
-              <span
-                aria-hidden="true"
-                className="absolute inset-x-[-0.05em] bottom-[0.07em] -z-10 h-[0.3em] rounded-[5px] bg-[#C9EDF3]"
-              />
-              provable.
-            </span>
-          </h1>
-
-          <p className="m-0 mt-6 max-w-[500px] text-[16.5px] leading-[1.6] text-ds-muted sm:text-[17.5px]">
-            Pay global teams in USDC. Salaries stay off-chain, every claim stays compliant.
-          </p>
-
-          <div className="mt-7 flex flex-wrap items-center gap-2.5">
-            <Link
-              href="/dashboard"
-              className="inline-flex items-center justify-center gap-2 rounded-full bg-ds-ink px-5 py-3 text-[14px] font-semibold tracking-[-0.01em] text-white shadow-ds-card transition-transform duration-200 hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-ds-blue/25"
-            >
-              Open Workspace
-              <ArrowRight size={16} aria-hidden="true" />
-            </Link>
-            <Link
-              href="/login"
-              className="inline-flex items-center justify-center rounded-full border border-ds-line-strong bg-white px-5 py-3 text-[14px] font-semibold tracking-[-0.01em] text-ds-ink transition-transform duration-200 hover:-translate-y-0.5 hover:border-ds-ink/30 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-ds-blue/25"
-            >
-              Sign In
-            </Link>
-            <a
-              href="#ledger"
-              className="inline-flex items-center gap-1.5 px-2 py-2.5 text-[13.5px] font-medium text-ds-blue transition-colors hover:text-ds-blue-hover"
-            >
-              See what the chain sees
-              <ArrowDown size={14} aria-hidden="true" />
-            </a>
-          </div>
-
-          <dl className="mt-9 grid w-full max-w-[560px] grid-cols-3 gap-x-4 gap-y-3 border-t border-ds-line pt-5 sm:gap-x-6">
-            {proofFacts.map((fact) => (
-              <div key={fact.label}>
-                <dt className="text-[11px] text-ds-muted sm:text-[11.5px]">{fact.label}</dt>
-                <dd className="m-0 mt-0.5 text-[12.5px] font-medium leading-snug tracking-[-0.01em] text-ds-ink sm:text-[13.5px]">
-                  {fact.value}
-                </dd>
-              </div>
-            ))}
-          </dl>
+            Open Workspace
+            <ArrowRight size={16} aria-hidden="true" />
+          </Link>
         </div>
-      }
-      art={<PayrollDossierArt />}
-    />
+
+        <p className="m-0 mt-4 text-[12.5px] text-ds-faint">
+          Live on Stellar Testnet · Demo workspace ready
+        </p>
+      </div>
+
+      <div className="mx-auto w-full max-w-[680px] px-6 pb-20 pt-6 sm:px-10 lg:pb-24">
+        <PayrollDossierArt />
+      </div>
+    </section>
   );
 }

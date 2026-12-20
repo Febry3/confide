@@ -80,35 +80,37 @@ export default function SiteHeader() {
 
   return (
     <header className="sticky top-0 z-50 border-b border-ds-line bg-white">
-      <div className="mx-auto flex h-[68px] max-w-[1320px] items-center gap-6 px-6 sm:px-10 xl:px-14">
+      <div className="relative mx-auto flex h-[68px] max-w-[1320px] items-center justify-between px-6 sm:px-10 xl:px-14">
         <Link href="/" className="flex shrink-0 items-center gap-2.5" aria-label="Confide home">
-          <BrandMark size={30} />
-          <span className="text-[18px] font-semibold tracking-[-0.035em] text-ds-ink">confide</span>
-          <span className="hidden border-l border-ds-line pl-2.5 text-[11.5px] font-medium text-ds-muted lg:inline">
-            confidential payroll
-          </span>
+          <BrandMark size={28} />
+          <span className="text-[17px] font-semibold tracking-[-0.035em] text-ds-ink">confide</span>
         </Link>
 
-        <nav className="ml-4 hidden items-center gap-1 md:flex" aria-label="Primary">
+        <nav
+          className="absolute left-1/2 hidden -translate-x-1/2 items-center gap-1 md:flex"
+          aria-label="Primary"
+        >
           {landingLinks.map((item) => (
             <a
               key={item.href}
               href={item.href}
-              className="rounded-lg px-3 py-2 text-[13.5px] font-medium text-ds-muted transition-colors hover:bg-ds-surface-muted/70 hover:text-ds-ink"
+              className="rounded-lg px-3 py-2 text-[13.5px] font-medium text-ds-muted transition-colors hover:text-ds-ink"
             >
               {item.label}
             </a>
           ))}
         </nav>
 
-        <div className="ml-auto flex items-center gap-2.5">
-          <span className="hidden items-center gap-1.5 rounded-full border border-ds-line bg-white px-2.5 py-1.5 text-[11px] font-medium text-ds-muted sm:inline-flex">
-            <span className="h-1.5 w-1.5 rounded-full bg-ds-green" aria-hidden="true" />
-            Stellar Testnet
-          </span>
+        <div className="flex items-center gap-3 sm:gap-4">
+          <Link
+            href="/login"
+            className="text-[13.5px] font-medium text-ds-muted transition-colors hover:text-ds-ink"
+          >
+            Sign In
+          </Link>
           <Link
             href="/employer"
-            className="inline-flex items-center justify-center rounded-full bg-ds-ink px-3.5 py-2 text-[12.5px] font-semibold tracking-[-0.01em] text-white transition-transform duration-200 hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-ds-blue/25"
+            className="inline-flex items-center justify-center rounded-full bg-ds-ink px-4 py-2 text-[12.5px] font-semibold tracking-[-0.01em] text-white transition-transform duration-200 hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-ds-blue/25"
           >
             Open app
           </Link>
@@ -118,9 +120,9 @@ export default function SiteHeader() {
             aria-label={menuOpen ? "Close navigation menu" : "Open navigation menu"}
             aria-expanded={menuOpen}
             aria-controls="landing-mobile-menu"
-            className="grid h-9 w-9 place-items-center rounded-full border border-ds-line bg-white text-ds-ink md:hidden"
+            className="-mr-1 grid h-9 w-9 place-items-center rounded-full text-ds-ink md:hidden"
           >
-            {menuOpen ? <X size={17} aria-hidden="true" /> : <Menu size={17} aria-hidden="true" />}
+            {menuOpen ? <X size={18} aria-hidden="true" /> : <Menu size={18} aria-hidden="true" />}
           </button>
         </div>
       </div>
@@ -128,7 +130,7 @@ export default function SiteHeader() {
       {menuOpen ? (
         <div
           id="landing-mobile-menu"
-          className="border-b border-ds-line bg-white px-6 py-4 shadow-ds-raised md:hidden"
+          className="border-b border-ds-line bg-white px-6 py-4 md:hidden"
         >
           <nav className="flex flex-col gap-1" aria-label="Mobile primary">
             {landingLinks.map((item) => (

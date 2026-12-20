@@ -289,28 +289,6 @@
     --depth: 13;
   }
 
-  .chapter-parallax {
-    transform: translate3d(
-        calc(var(--mx) * var(--depth, 0) * 1px),
-        calc((var(--p) - 0.5) * var(--drift, 0) * 1px),
-        0
-      )
-      rotate(var(--rotate, 0deg));
-  }
-
-  .chapter-float-a {
-    --depth: 5;
-    --drift: 24;
-  }
-  .chapter-float-b {
-    --depth: 9;
-    --drift: -34;
-  }
-  .chapter-float-c {
-    --depth: 12;
-    --drift: 16;
-  }
-
   /* Hero dossier scrub: salary rows redact, fold into a tree, then resolve to one root card. */
   .dossier-redact {
     transform: scaleX(clamp(0, calc((var(--p) - var(--redact-start, 0.1)) / 0.13), 1));

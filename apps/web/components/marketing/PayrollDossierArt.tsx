@@ -1,4 +1,7 @@
-import { Check, ScanFace, ShieldCheck, Waypoints } from "lucide-react";
+"use client";
+
+import { Check, ShieldCheck, Waypoints } from "lucide-react";
+import { useSceneProgress } from "./useSceneProgress";
 
 interface ContractorRow {
   readonly initial: string;
@@ -43,15 +46,17 @@ const ledgerRows: ReadonlyArray<{ readonly label: string; readonly value: string
 ];
 
 export default function PayrollDossierArt() {
+  const ref = useSceneProgress<HTMLDivElement>({ mode: "hero" });
+
   return (
-    <div className="relative mx-auto w-full max-w-[560px]">
+    <div ref={ref} className="relative mx-auto w-full max-w-[620px]">
       <p className="sr-only">
         A private payroll sheet for three contractors is redacted as you scroll, folded into a Merkle tree,
         and replaced by a public ledger card that shows only a Merkle root, a nullifier and zero leaked
         salary bytes.
       </p>
 
-      <div aria-hidden="true" className="relative mx-auto aspect-[5/5.5] w-full">
+      <div aria-hidden="true" className="relative mx-auto aspect-[5/4.8] w-full">
         {/* Ambient documents drifting behind the main sheet */}
         <div className="parallax-layer depth-2 absolute left-0 top-24 z-0 hidden w-[180px] rounded-2xl border border-ds-line bg-white p-4 shadow-ds-card [--rotate:-7deg] sm:block">
           <div className="flex items-center justify-between">
@@ -209,13 +214,6 @@ export default function PayrollDossierArt() {
           </div>
         </div>
 
-        {/* Floating satellite chips */}
-        <div className="parallax-layer depth-5 landing-idle-float absolute -right-2 -top-3 z-30 hidden sm:block">
-          <div className="flex items-center gap-2 rounded-full border border-ds-line bg-white px-3 py-2 text-[11px] font-medium text-ds-ink shadow-ds-raised">
-            <ScanFace size={14} className="text-ds-blue" />
-            Passkey · no seed phrase
-          </div>
-        </div>
       </div>
     </div>
   );

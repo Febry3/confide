@@ -168,20 +168,29 @@ Located in `apps/web/components/design-system/`.
 - Toasts are announced politely and never move focus.
 - `prefers-reduced-motion: reduce` collapses every animation and transition inside `.ds`.
 
+## Workspace migration
+
+- `/dashboard` and every `/dashboard/*` route render inside the light trust shell in `WorkspaceShell`.
+- `apps/web/lib/ds-ui.ts` provides the light design-system equivalent of the legacy `ui` class map for workspace screens.
+- `apps/web/components/design-system/icon-compat.tsx` maps legacy icon names to Hugeicons so migrated workspace screens share one icon family.
+- Migrated workspace screens: Overview, Payee Directory, Approval Queue, Recurring Payroll, Payroll Analytics and report, Batches and batch detail, Invoice Studio, Email Inbox Preview, Privacy and ZK Explorer, MPC Treasury, and Org and Compliance.
+- The workspace shell keeps its legacy dark styling only for `/employer`.
+
 ## Adoption path
 
 - [x] Tokens and primitives in `globals.css` + `components/design-system/`
 - [x] Living Storybook at `/design-system` with interactive stories
 - [x] Charts: `DotMatrix`, `RadialRing`, `CapacityBar`
 - [x] Migrate landing page to the light system (cool editorial skin + parallax scenes, see below)
-- [ ] Reskin Employer Dashboard and Claim Portal
+- [x] Migrate `/dashboard` and all `/dashboard/*` workspace routes to the light trust shell
+- [ ] Reskin `/employer` payroll run and Claim Portal
 - [ ] Add visual regression snapshots per story
 
 ## Landing page skin
 
 The marketing landing page lives inside `.landing-root` and reuses the cool trust palette (`--color-ds-*`) plus Saans, with no new palette tokens.
 
-- **Sections:** light nav, sticky hero with scroll-scrubbed payroll dossier (redacted sheet -> Merkle tree -> public ledger root), sticky "public chain sees a root" ledger scene, editorial problem band, three tinted product chapters, sticky protocol rail, custody map and live contract strip, deep navy builder band, final CTA, minimal footer.
+- **Sections:** centered white hero with scroll-scrubbed payroll dossier (redacted sheet -> Merkle tree -> public ledger root), sticky "public chain sees a root" ledger scene, three white product chapters, four-column protocol steps, custody map and live contract strip, deep navy builder band, centered final CTA, minimal footer.
 - **Parallax:** `.landing-scene` carries `--p`, `--mx`, `--my`, driven by `components/marketing/useSceneProgress.ts` (IntersectionObserver + rAF, pointer parallax on fine pointers only). Layer transforms stay in `globals.css` (`.parallax-layer`, `.hero-stage-*`, `.ledger-*`, `.chapter-parallax`). Only `transform` and `opacity` animate; no scroll-jacking.
 - **Reduced motion:** `prefers-reduced-motion: reduce` forces `.landing-scene` to `--p: 1`, disables pointer/scroll parallax and idle floats, and renders the final composed state.
 - **Constraints:** no monospace, no forced uppercase, sentence-case labels, tabular numbers, pure white page background with flat accents (no gradients or glows), and shared header/footer keep the dark shell for claim and my-payouts routes.
