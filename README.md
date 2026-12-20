@@ -490,6 +490,7 @@ See [`packages/zk-compliance/README.md`](packages/zk-compliance/README.md) for t
 
 Additional docs:
 
+- LLM-readable project summary: [`apps/web/public/llms.txt`](apps/web/public/llms.txt) (served at `/llms.txt`)
 - Domain glossary: `docs/GLOSSARY.md`
 - ADR 0001 (Poseidon nullifier + public-input address binding): `docs/adr/0001-poseidon-nullifier-and-address-binding.md`
 - ADR 0002 (PostgreSQL + Drizzle ORM persistence with pg / PGlite): `docs/adr/0002-postgresql-drizzle-persistence.md`

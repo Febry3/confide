@@ -1,0 +1,56 @@
+# Confide
+
+> Confide is a compliant, confidential B2B payroll and vendor escrow app on Stellar Testnet. Companies pay global contractors in USDC without publishing salaries or recipient identities on-chain, while Groth16 zero-knowledge proofs on Soroban enforce that every claim is KYC-verified. Contractors claim with a Passkey (Face ID / Touch ID) smart wallet, so there are no seed phrases or browser extensions. Testnet only: the config loader rejects mainnet/pubnet.
+
+Key facts for agents and LLMs:
+
+- Only a 32-byte Merkle root, the aggregate batch total and the escrow link are committed on-chain. Individual salaries, recipient labels, Merkle leaves and claim secrets never reach Soroban, Fystack or the public ledger.
+- Each payout is a Poseidon leaf `Poseidon(secret, amount, kycFlag, batchId)` in a depth-20 Merkle tree.
+- A Circom circuit (Groth16 over BN254) proves Merkle membership, `kycVerified == 1` and a valid nullifier. Proofs (256 bytes) are generated in the contractor's browser with snarkjs and verified on Soroban with Protocol 25 BN254 host functions.
+- Public inputs bind `merkleRoot`, `nullifierHash`, the recipient address and the exact stroops amount. Nullifiers prevent double claims; address binding prevents front-running.
+- The AI auditor is read-only (structured extraction with Zod) and is always followed by deterministic validation of duplicates, math, KYC and policy caps. It never holds keys or signs transactions.
+- USDC amounts are exact integer stroops (7 decimals, `bigint`). A batch can only be locked when the sum of leaves equals the funding total and the treasury balance and USDC trustline cover it.
+
+## Product
+
+- [Landing page](/): product overview and 45-second film.
+- [Employer workspace](/employer): upload CSV/PDF/image, AI audit, Reflector FX and solvency check, lock batch escrow, copy private claim links.
+- [Privacy Explorer](/dashboard/privacy): what the public chain sees versus the redacted private vault.
+- [Payroll dashboard](/dashboard): payee directory, maker/checker approvals, recurring schedules, analytics and reports.
+- [My Payouts](/my-payouts): device-local payout history.
+- Contractor claim portal: `/claim/[token]`, opened from a private claim link.
+
+## Documentation
+
+- [README](https://github.com/Febry3/confide/blob/main/README.md): products, core mechanisms, architecture, setup, Testnet activation guide, deployed contracts.
+- [ZK Compliance SDK](https://github.com/Febry3/confide/blob/main/packages/zk-compliance/README.md): reusable Merkle builder, claim credentials, browser Groth16 prover and Soroban verifier bindings.
+- [Product spec](https://github.com/Febry3/confide/blob/main/SPEC.md): problem statement, user stories and implementation decisions.
+- [Glossary](https://github.com/Febry3/confide/blob/main/docs/GLOSSARY.md): domain terms such as Claim Credential, Payout Leaf and Nullifier.
+- [Demo script](https://github.com/Febry3/confide/blob/main/docs/demo-script.md): payroll operations walkthrough.
+- [Vercel deployment](https://github.com/Febry3/confide/blob/main/docs/vercel-deployment.md): environment variables, Cron and ZK artifacts.
+- [Scheduler wiring](https://github.com/Febry3/confide/blob/main/docs/scheduler-wiring.md): secured trigger endpoints for schedules and reminders.
+
+## Architecture decisions
+
+- [ADR 0001](https://github.com/Febry3/confide/blob/main/docs/adr/0001-poseidon-nullifier-and-address-binding.md): Poseidon nullifier and public-input address binding.
+- [ADR 0002](https://github.com/Febry3/confide/blob/main/docs/adr/0002-postgresql-drizzle-persistence.md): PostgreSQL with Drizzle ORM (pg / PGlite).
+- [ADR 0003](https://github.com/Febry3/confide/blob/main/docs/adr/0003-batch-cancellation-and-escrow-refund.md): employer-authorized batch cancellation and escrow refund.
+
+## Source
+
+- [Soroban verifier contract](https://github.com/Febry3/confide/tree/main/contracts/zk-payroll-verifier): BN254 Groth16 verifier and nullifier registry.
+- [Circom circuit](https://github.com/Febry3/confide/blob/main/circuits/payroll_compliance.circom): Merkle inclusion, KYC flag and nullifier derivation.
+- [Web app](https://github.com/Febry3/confide/tree/main/apps/web): Next.js App Router frontend and API routes.
+- [E2E suite](https://github.com/Febry3/confide/tree/main/e2e): Playwright API and browser tests with real Groth16 proofs.
+
+## Integrations
+
+- Fystack Sandbox MPC wallet: corporate XLM/USDC treasury and one idempotent aggregate funding transfer.
+- Trustless Work: non-custodial per-batch USDC escrow.
+- Reflector Oracle: FX quotes for CLP, TRY, IDR and USD with timestamp checks.
+- Passkey Kit with OpenZeppelin Relayer Channels: seedless, gasless contractor smart wallets.
+- ZK on Soroban: on-chain Groth16 verification.
+
+## Optional
+
+- [Design system](https://github.com/Febry3/confide/blob/main/docs/design-system.md): tokens, components and motion.
