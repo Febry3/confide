@@ -1,21 +1,14 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import type { ReactNode } from "react";
 import Link from "next/link";
-import {
-  Activity,
-  ArrowRight,
-  CheckCircle2,
-  Circle,
-  FileText,
-  Landmark,
-  LineChart,
-  ShieldCheck,
-  Sparkles,
-  Wallet,
-} from "lucide-react";
 import { DashboardSummarySchema } from "@/lib/dashboard/schema";
 import type { DashboardSummary } from "@/lib/dashboard/schema";
+import { NotificationSchema } from "@/lib/schedules/schema";
+import type { Notification } from "@/lib/schedules/schema";
+import { Badge, Button, Skeleton, buttonClassName, cn } from "@/components/design-system/primitives";
+import { Icon, type IconName } from "@/components/design-system/icons";
 import {
   formatStroopsExact,
   formatTimestamp,
@@ -23,6 +16,8 @@ import {
   formatUsdFromStroops,
   shortenMiddle,
 } from "@/lib/design-system/format";
+
+const barTones = ["bg-ds-blue", "bg-ds-teal", "bg-ds-green", "bg-ds-violet", "bg-ds-amber", "bg-ds-ink"];
 
 function statusLabel(status: string): string {
   switch (status) {
@@ -42,8 +37,119 @@ function statusLabel(status: string): string {
   }
 }
 
+function KpiCard({
+  testId,
+  label,
+  value,
+  icon,
+  tone,
+  sub,
+  children,
+}: {
+  testId: string;
+  label: string;
+  value: string;
+  icon: IconName;
+  tone: string;
+  sub: string;
+  children?: ReactNode;
+}) {
+  return (
+    <div
+      className="rounded-[16px] border border-ds-line bg-ds-surface p-4 shadow-ds-card"
+      data-testid={testId}
+    >
+      <div className="flex items-start justify-between gap-2">
+        <span className="text-[12.5px] font-medium text-ds-muted">{label}</span>
+        <span className={cn("grid h-8 w-8 shrink-0 place-items-center rounded-[8px]", tone)}>
+          <Icon name={icon} size={16} />
+        </span>
+      </div>
+      <div className="mt-3 break-words text-[clamp(22px,2.2vw,27px)] font-[560] leading-[1.05] tracking-[-0.045em] tabular-nums text-ds-ink">
+        {value}
+      </div>
+      {children}
+      <div className="mt-2 text-[11.5px] leading-relaxed text-ds-faint">{sub}</div>
+    </div>
+  );
+}
+
+function DashboardSkeleton() {
+  return (
+    <main
+      data-ready="false"
+      aria-busy="true"
+      className="ds mx-auto max-w-[1240px] px-4 pb-16 pt-6 sm:px-6 lg:px-8"
+    >
+      <span role="status" className="sr-only">
+        Loading executive dashboard
+      </span>
+      <div className="flex flex-wrap items-end justify-between gap-4 pb-6">
+        <div className="space-y-3">
+          <Skeleton className="h-3 w-44" />
+          <Skeleton className="h-10 w-72 max-w-full" />
+          <Skeleton className="h-3 w-[440px] max-w-full" />
+        </div>
+        <div className="flex gap-2">
+          <Skeleton className="h-10 w-36 rounded-[10px]" />
+          <Skeleton className="h-10 w-40 rounded-[10px]" />
+        </div>
+      </div>
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        {[0, 1, 2, 3].map((item) => (
+          <div key={item} className="rounded-[16px] border border-ds-line bg-ds-surface p-4">
+            <div className="flex items-start justify-between gap-2">
+              <Skeleton className="h-3 w-28" />
+              <Skeleton className="h-8 w-8 rounded-[8px]" />
+            </div>
+            <Skeleton className="mt-5 h-8 w-32" />
+            <Skeleton className="mt-3 h-3 w-40" />
+          </div>
+        ))}
+      </div>
+      <div className="mt-4 grid gap-4 xl:grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)]">
+        <div className="rounded-[16px] border border-ds-line bg-ds-surface p-5">
+          <Skeleton className="h-4 w-48" />
+          <div className="mt-5 space-y-2.5">
+            {[0, 1, 2, 3].map((row) => (
+              <Skeleton key={row} className="h-12 w-full rounded-[12px]" />
+            ))}
+          </div>
+        </div>
+        <div className="rounded-[16px] border border-ds-line bg-ds-surface p-5">
+          <Skeleton className="h-4 w-40" />
+          <div className="mt-5 grid grid-cols-2 gap-2.5">
+            {[0, 1, 2, 3].map((item) => (
+              <Skeleton key={item} className="h-20 w-full rounded-[12px]" />
+            ))}
+          </div>
+        </div>
+      </div>
+      <div className="mt-4 rounded-[16px] border border-ds-line bg-ds-surface p-5">
+        <Skeleton className="h-4 w-44" />
+        <Skeleton className="mt-5 h-24 w-full rounded-[12px]" />
+      </div>
+      <div className="mt-4 grid gap-4 xl:grid-cols-[minmax(0,1.25fr)_minmax(0,0.75fr)]">
+        <div className="rounded-[16px] border border-ds-line bg-ds-surface p-5">
+          <Skeleton className="h-4 w-52" />
+          <Skeleton className="mt-5 h-40 w-full rounded-[12px]" />
+        </div>
+        <div className="rounded-[16px] border border-ds-line bg-ds-surface p-5">
+          <Skeleton className="h-4 w-40" />
+          <div className="mt-5 space-y-2">
+            {[0, 1, 2].map((row) => (
+              <Skeleton key={row} className="h-14 w-full rounded-[12px]" />
+            ))}
+          </div>
+        </div>
+      </div>
+    </main>
+  );
+}
+
 export default function DashboardOverview() {
   const [summary, setSummary] = useState<DashboardSummary | null>(null);
+  const [notifications, setNotifications] = useState<Notification[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
 
@@ -72,6 +178,23 @@ export default function DashboardOverview() {
       }
       setError(null);
       setSummary(parsed.data);
+      try {
+        const noticesResponse = await fetch("/api/notifications");
+        if (noticesResponse.ok) {
+          const noticesPayload: unknown = await noticesResponse.json();
+          if (
+            typeof noticesPayload === "object" &&
+            noticesPayload !== null &&
+            "notifications" in noticesPayload &&
+            Array.isArray(noticesPayload.notifications)
+          ) {
+            const parsedNotices = NotificationSchema.array().safeParse(noticesPayload.notifications);
+            if (parsedNotices.success) setNotifications(parsedNotices.data.slice(0, 6));
+          }
+        }
+      } catch {
+        // Notifications are supplementary to the dashboard summary.
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : "Network error loading dashboard");
     } finally {
@@ -90,199 +213,213 @@ export default function DashboardOverview() {
   }, [load]);
 
   if (loading && !summary) {
-    return (
-      <main data-ready="false" className="mx-auto max-w-[1280px] px-4 pb-14 pt-7 sm:px-7">
-        <p className="text-[13px] text-muted">Loading executive dashboard…</p>
-      </main>
-    );
+    return <DashboardSkeleton />;
   }
 
   if (!summary) {
     return (
-      <main data-ready="true" className="mx-auto max-w-[1280px] px-4 pb-14 pt-7 sm:px-7">
-        <h1 className="text-[28px] font-semibold tracking-[-0.04em]">Executive Dashboard</h1>
-        <p role="alert" className="mt-3 rounded-xl border border-red-glow/25 bg-red-glow/[0.08] p-4 text-[13px] text-red-200">
-          {error ?? "Dashboard summary unavailable"}
-        </p>
+      <main
+        data-ready="true"
+        className="ds mx-auto max-w-[1240px] px-4 pb-16 pt-6 sm:px-6 lg:px-8"
+      >
+        <div className="rounded-[16px] border border-ds-red/15 bg-ds-red-soft p-5">
+          <h1 className="m-0 text-[28px] font-[560] tracking-[-0.04em] text-ds-ink">
+            Executive Dashboard
+          </h1>
+          <p role="alert" className="mb-0 mt-3 flex items-start gap-2.5 text-[13px] leading-relaxed text-ds-red">
+            <Icon name="alert" size={16} className="mt-0.5 shrink-0" />
+            <span>{error ?? "Dashboard summary unavailable"}</span>
+          </p>
+          <Button
+            variant="secondary"
+            size="sm"
+            className="mt-4"
+            leadingIcon={<Icon name="refresh" size={14} />}
+            onClick={() => {
+              setLoading(true);
+              void load();
+            }}
+          >
+            Try again
+          </Button>
+        </div>
       </main>
     );
   }
 
   const { kpis, treasury, fxStrip, checklist, recentBatches, auditLog, organization } = summary;
   const completedSteps = checklist.filter((step) => step.complete).length;
-  const maxBatch = Math.max(
-    ...recentBatches.map((batch) => Number(batch.totalUsdc) || 0),
-    1,
-  );
-  const totalBarWidth = 360;
+  const maxBatch = Math.max(...recentBatches.map((batch) => Number(batch.totalUsdc) || 0), 1);
 
   return (
     <main
       data-ready="true"
-      className="mx-auto max-w-[1280px] px-4 pb-16 pt-7 sm:px-7"
       aria-label="Executive dashboard"
+      className="ds mx-auto max-w-[1240px] px-4 pb-16 pt-6 sm:px-6 lg:px-8"
     >
       <div className="flex flex-wrap items-end justify-between gap-4 pb-6">
         <div>
-          <p className="m-0 font-mono text-[10.5px] uppercase tracking-[0.12em] text-acid">
-            Executive dashboard · {organization.name}
+          <p className="m-0 text-xs font-medium text-ds-muted">
+            Payroll overview · {organization.name}
           </p>
-          <h1 className="mb-2 mt-2 text-[clamp(28px,3.6vw,42px)] font-[620] leading-[1.02] tracking-[-0.05em]">
+          <h1 className="mb-2 mt-2 text-[clamp(30px,3.6vw,42px)] font-[560] leading-[1.04] tracking-[-0.045em] text-ds-ink">
             Executive Dashboard
           </h1>
-          <p className="m-0 max-w-[640px] text-[13.5px] text-muted">
-            Live confidential payroll health computed strictly from persisted organization batches,
-            Compliance Audit Log events, Reflector Oracle quotes, and Fystack MPC Treasury state.
+          <p className="m-0 max-w-[680px] text-[13.5px] leading-relaxed text-ds-muted">
+            Live confidential payroll health computed from persisted organization batches, Compliance Audit Log
+            events, Reflector Oracle quotes, and Fystack MPC Treasury state.
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
           <Link
             href="/dashboard/invoices"
-            className="inline-flex items-center gap-2 rounded-[9px] border border-white/15 bg-white/[0.055] px-3.5 py-2.5 text-[13px] font-semibold text-ink hover:bg-white/[0.09]"
+            className={buttonClassName({ variant: "secondary", size: "md" })}
           >
-            <FileText size={14} /> Invoice Studio
+            <Icon name="receipt" size={16} />
+            Invoice Studio
           </Link>
-          <Link
-            href="/employer"
-            className="inline-flex items-center gap-2 rounded-[9px] bg-acid px-3.5 py-2.5 text-[13px] font-semibold text-black hover:brightness-105"
-          >
-            Start Payroll Run <ArrowRight size={14} />
+          <Link href="/employer" className={buttonClassName({ variant: "primary", size: "md" })}>
+            Start Payroll Run
+            <Icon name="arrow-right" size={16} />
           </Link>
         </div>
       </div>
 
       {error ? (
-        <p role="alert" className="mb-4 rounded-[11px] border border-red-glow/25 bg-red-glow/[0.08] px-4 py-3 text-[12.5px] text-red-200">
-          {error}
+        <p
+          role="alert"
+          className="mb-4 flex items-start gap-2.5 rounded-[12px] border border-ds-red/15 bg-ds-red-soft px-4 py-3 text-[12.5px] text-ds-red"
+        >
+          <Icon name="alert" size={16} className="mt-0.5 shrink-0" />
+          <span>{error}</span>
         </p>
       ) : null}
 
-      <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4" aria-label="Financial KPIs">
-        <div className="rounded-[15px] border border-white/[0.08] bg-[linear-gradient(180deg,rgba(255,255,255,0.025),transparent),#0e1014] p-4" data-testid="kpi-total-committed">
-          <div className="flex items-center justify-between">
-            <span className="font-mono text-[9.5px] uppercase tracking-[0.08em] text-dim">
-              Confidential USDC Committed
-            </span>
-            <Wallet size={15} className="text-acid" aria-hidden="true" />
-          </div>
-          <div className="mt-2 text-[24px] font-semibold tracking-[-0.04em] tabular-nums">
-            {formatUsdcHeadline(kpis.totalCommittedStroops)}
-          </div>
-          <div className="mt-1 font-mono text-[10.5px] text-dim">
-            {formatStroopsExact(kpis.totalCommittedStroops)} · {kpis.totalCommittedStroops} stroops
-          </div>
-        </div>
+      {notifications.length > 0 ? (
+        <section
+          data-testid="dashboard-notifications"
+          aria-label="Approval notifications"
+          className="mb-4 grid gap-2 rounded-[13px] border border-ds-amber/30 bg-ds-amber-soft p-3"
+        >
+          {notifications.map((notice) => (
+            <div key={notice.id} className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <div className="text-[12.5px] font-medium text-ds-ink">{notice.title}</div>
+                <div className="text-[11.5px] text-ds-muted">{notice.message}</div>
+              </div>
+              {notice.link ? (
+                <Link href={notice.link} className="text-[11.5px] font-medium text-ds-blue hover:underline">
+                  Open
+                </Link>
+              ) : null}
+            </div>
+          ))}
+        </section>
+      ) : null}
 
-        <div className="rounded-[15px] border border-white/[0.08] bg-[linear-gradient(180deg,rgba(255,255,255,0.025),transparent),#0e1014] p-4" data-testid="kpi-claim-completion">
-          <div className="flex items-center justify-between">
-            <span className="font-mono text-[9.5px] uppercase tracking-[0.08em] text-dim">
-              Claim Completion Rate
-            </span>
-            <LineChart size={15} className="text-emerald-glow" aria-hidden="true" />
-          </div>
-          <div className="mt-2 text-[24px] font-semibold tracking-[-0.04em] tabular-nums">
-            {kpis.claimCompletionPercent.toFixed(1)}%
-          </div>
-          <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-white/[0.07]">
+      <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4" aria-label="Financial KPIs">
+        <KpiCard
+          testId="kpi-total-committed"
+          label="Confidential USDC committed"
+          value={formatUsdcHeadline(kpis.totalCommittedStroops)}
+          icon="wallet"
+          tone="bg-ds-teal-soft text-ds-teal-ink"
+          sub={`${formatStroopsExact(kpis.totalCommittedStroops)} · ${kpis.totalCommittedStroops} stroops`}
+        />
+        <KpiCard
+          testId="kpi-claim-completion"
+          label="Claim completion rate"
+          value={`${kpis.claimCompletionPercent.toFixed(1)}%`}
+          icon="activity"
+          tone="bg-ds-blue-soft text-ds-blue"
+          sub={`${kpis.claimedCount} / ${kpis.totalClaims} contractor claims completed`}
+        >
+          <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-ds-surface-muted">
             <div
-              className="h-full rounded-full bg-[linear-gradient(90deg,#39e6a2,#9df3d4)]"
+              className="h-full rounded-full bg-ds-blue"
               style={{ width: `${Math.max(2, kpis.claimCompletionPercent)}%` }}
             />
           </div>
-          <div className="mt-1 font-mono text-[10.5px] text-dim">
-            {kpis.claimedCount} / {kpis.totalClaims} contractor claims completed
-          </div>
-        </div>
-
-        <div className="rounded-[15px] border border-white/[0.08] bg-[linear-gradient(180deg,rgba(255,255,255,0.025),transparent),#0e1014] p-4" data-testid="kpi-treasury-balance">
-          <div className="flex items-center justify-between">
-            <span className="font-mono text-[9.5px] uppercase tracking-[0.08em] text-dim">
-              Fystack MPC Treasury Balance
-            </span>
-            <Landmark size={15} className="text-indigo-glow" aria-hidden="true" />
-          </div>
-          {treasury ? (
-            <>
-              <div className="mt-2 text-[24px] font-semibold tracking-[-0.04em] tabular-nums">
-                {formatUsdFromStroops(treasury.usdcBalanceStroops)} USDC
-              </div>
-              <div className="mt-1 font-mono text-[10.5px] text-dim">
-                {treasury.usdcBalance} USDC · {treasury.usdcBalanceStroops} stroops ·{" "}
-                {treasury.usdcTrustlineActive ? "trustline active" : "trustline inactive"}
-              </div>
-            </>
-          ) : (
-            <>
-              <div className="mt-2 text-[20px] font-semibold tracking-[-0.03em] text-muted">
-                Not provisioned
-              </div>
-              <div className="mt-1 text-[11px] text-dim">
-                Provision in MPC Treasury to verify reserves.
-              </div>
-            </>
-          )}
-        </div>
-
-        <div className="rounded-[15px] border border-white/[0.08] bg-[linear-gradient(180deg,rgba(255,255,255,0.025),transparent),#0e1014] p-4" data-testid="kpi-batches-claims">
-          <div className="flex items-center justify-between">
-            <span className="font-mono text-[9.5px] uppercase tracking-[0.08em] text-dim">
-              Batches / Verified Claims
-            </span>
-            <ShieldCheck size={15} className="text-amber-glow" aria-hidden="true" />
-          </div>
-          <div className="mt-2 text-[24px] font-semibold tracking-[-0.04em] tabular-nums">
-            {kpis.totalBatchCount} / {kpis.verifiedClaims}
-          </div>
-          <div className="mt-1 font-mono text-[10.5px] text-dim">
-            {kpis.lockedBatchCount} locked · {kpis.pendingBatchCount} pending approval
-          </div>
-        </div>
+        </KpiCard>
+        <KpiCard
+          testId="kpi-treasury-balance"
+          label="Fystack MPC treasury balance"
+          value={treasury ? `${formatUsdFromStroops(treasury.usdcBalanceStroops)} USDC` : "Not provisioned"}
+          icon="bank"
+          tone="bg-ds-violet-soft text-ds-violet"
+          sub={
+            treasury
+              ? `${treasury.usdcBalance} USDC · ${treasury.usdcBalanceStroops} stroops · ${
+                  treasury.usdcTrustlineActive ? "trustline active" : "trustline inactive"
+                }`
+              : "Provision in MPC Treasury to verify reserves."
+          }
+        />
+        <KpiCard
+          testId="kpi-batches-claims"
+          label="Batches / verified claims"
+          value={`${kpis.totalBatchCount} / ${kpis.verifiedClaims}`}
+          icon="shield"
+          tone="bg-ds-green-soft text-ds-green"
+          sub={`${kpis.lockedBatchCount} locked · ${kpis.pendingBatchCount} pending approval`}
+        />
       </section>
 
       <div className="mt-4 grid gap-4 xl:grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)]">
-        <section className="rounded-[15px] border border-white/[0.08] bg-[linear-gradient(180deg,rgba(255,255,255,0.02),transparent_42%),#0e1014] p-4 sm:p-5" aria-labelledby="checklist-heading">
+        <section
+          className="rounded-[16px] border border-ds-line bg-ds-surface p-5 shadow-ds-card"
+          aria-labelledby="checklist-heading"
+        >
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
-              <p className="m-0 font-mono text-[9.5px] uppercase tracking-[0.1em] text-dim">
-                Guided demo flow
-              </p>
-              <h2 id="checklist-heading" className="mb-1 mt-1 text-[17px] font-semibold tracking-[-0.03em]">
+              <p className="m-0 text-[11.5px] font-medium text-ds-faint">Guided demo flow</p>
+              <h2
+                id="checklist-heading"
+                className="mb-1 mt-1 text-[16px] font-[560] tracking-[-0.02em] text-ds-ink"
+              >
                 Guided Demo Readiness Checklist
               </h2>
-              <p className="m-0 text-[12px] text-muted">
-                Auto-updates from persisted organization records — complete the full story in under 2 minutes.
+              <p className="m-0 text-[12.5px] leading-relaxed text-ds-muted">
+                Auto-updates from persisted organization records. Complete the full story in under 2 minutes.
               </p>
             </div>
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-acid/25 bg-acid/[0.07] px-2.5 py-1 font-mono text-[10px] text-acid">
-              <Sparkles size={11} /> {completedSteps}/{checklist.length} complete
-            </span>
+            <Badge tone="blue" className="gap-1.5">
+              <Icon name="sparkles" size={12} /> {completedSteps}/{checklist.length} complete
+            </Badge>
           </div>
           <ul className="m-0 mt-4 grid list-none gap-2 p-0">
             {checklist.map((step, index) => (
               <li
                 key={step.id}
-                className="flex items-start justify-between gap-3 rounded-[11px] border border-white/[0.07] bg-white/[0.02] px-3 py-2.5"
+                className={cn(
+                  "flex items-start justify-between gap-3 rounded-[12px] border px-3.5 py-3",
+                  step.complete
+                    ? "border-ds-green/15 bg-ds-green-soft/50"
+                    : "border-ds-line bg-ds-surface-soft/60",
+                )}
                 data-testid={`checklist-${step.id}`}
                 data-complete={step.complete ? "true" : "false"}
               >
                 <div className="flex min-w-0 items-start gap-2.5">
                   <span className="mt-0.5 shrink-0" aria-hidden="true">
                     {step.complete ? (
-                      <CheckCircle2 size={16} className="text-emerald-glow" />
+                      <Icon name="check-circle" size={16} className="text-ds-green" />
                     ) : (
-                      <Circle size={16} className="text-dim" />
+                      <span className="grid h-4 w-4 place-items-center rounded-full border border-ds-line-strong text-[9px] font-medium text-ds-faint">
+                        {index + 1}
+                      </span>
                     )}
                   </span>
                   <div className="min-w-0">
-                    <div className="text-[12.5px] font-medium text-ink">
+                    <div className="text-[12.5px] font-medium text-ds-ink">
                       {index + 1}. {step.label}
                     </div>
-                    <div className="mt-0.5 text-[11.5px] leading-relaxed text-muted">{step.description}</div>
+                    <div className="mt-0.5 text-[11.5px] leading-relaxed text-ds-muted">{step.description}</div>
                   </div>
                 </div>
                 <Link
                   href={step.href}
-                  className="shrink-0 border-b border-acid/25 pb-px text-[11.5px] text-acid hover:border-acid"
+                  className="shrink-0 text-[12px] font-medium text-ds-blue underline-offset-4 hover:underline"
                 >
                   Open
                 </Link>
@@ -291,134 +428,137 @@ export default function DashboardOverview() {
           </ul>
         </section>
 
-        <section className="rounded-[15px] border border-white/[0.08] bg-[linear-gradient(180deg,rgba(255,255,255,0.02),transparent_42%),#0e1014] p-4 sm:p-5" aria-labelledby="fx-strip-heading">
+        <section
+          className="rounded-[16px] border border-ds-line bg-ds-surface p-5 shadow-ds-card"
+          aria-labelledby="fx-strip-heading"
+        >
           <div className="flex items-center justify-between gap-3">
             <div>
-              <p className="m-0 font-mono text-[9.5px] uppercase tracking-[0.1em] text-dim">
-                Live oracle prices
-              </p>
-              <h2 id="fx-strip-heading" className="mb-1 mt-1 text-[17px] font-semibold tracking-[-0.03em]">
+              <p className="m-0 text-[11.5px] font-medium text-ds-faint">Live oracle prices</p>
+              <h2
+                id="fx-strip-heading"
+                className="mb-0 mt-1 text-[16px] font-[560] tracking-[-0.02em] text-ds-ink"
+              >
                 Reflector Oracle FX Strip
               </h2>
             </div>
-            <Activity size={16} className="text-acid" aria-hidden="true" />
+            <span className="grid h-8 w-8 shrink-0 place-items-center rounded-[8px] bg-ds-blue-soft text-ds-blue">
+              <Icon name="activity" size={16} />
+            </span>
           </div>
           <div className="mt-4 grid grid-cols-2 gap-2.5">
             {fxStrip.map((item) => (
               <div
                 key={item.currency}
-                className="rounded-[11px] border border-white/[0.08] bg-white/[0.02] px-3 py-2.5"
+                className="rounded-[12px] border border-ds-line bg-ds-surface-soft/60 px-3.5 py-3"
                 data-testid={`fx-strip-${item.currency}`}
               >
                 <div className="flex items-center justify-between gap-2">
-                  <span className="font-mono text-[10.5px] font-semibold text-ink">{item.currency}</span>
+                  <span className="text-[12px] font-medium text-ds-ink">{item.currency}</span>
                   {item.available ? (
-                    <span
-                      className={`rounded-full border px-1.5 py-0.5 font-mono text-[9px] uppercase ${
-                        item.stale
-                          ? "border-red-glow/25 bg-red-glow/[0.08] text-red-200"
-                          : "border-emerald-glow/25 bg-emerald-glow/[0.08] text-emerald-200"
-                      }`}
+                    <Badge
+                      tone={item.stale ? "red" : "green"}
+                      dot
+                      className="px-2 py-0.5 text-[10.5px]"
                     >
-                      {item.stale ? "stale" : "fresh"}
-                    </span>
+                      {item.stale ? "Stale" : "Fresh"}
+                    </Badge>
                   ) : (
-                    <span className="rounded-full border border-white/10 px-1.5 py-0.5 font-mono text-[9px] text-dim">
-                      unavailable
-                    </span>
+                    <Badge className="px-2 py-0.5 text-[10.5px]">Unavailable</Badge>
                   )}
                 </div>
-                <div className="mt-1.5 font-mono text-[13px] text-ink">
-                  {item.available && item.rate ? `${item.rate} USDC` : "—"}
+                <div className="mt-2 text-[14px] font-medium tabular-nums text-ds-ink">
+                  {item.available && item.rate ? `${item.rate} USDC` : "Unavailable"}
                 </div>
-                <div className="mt-0.5 text-[10px] text-dim">
+                <div className="mt-0.5 text-[11px] text-ds-faint">
                   {item.available ? `per unit · ${item.oracle ?? "oracle"}` : "Awaiting oracle quote"}
                 </div>
               </div>
             ))}
           </div>
-          <p className="m-0 mt-3 text-[11px] leading-relaxed text-dim">
-            Reflector prices every payout leaf into exact integer Stroops before the 100% solvency gate.
+          <p className="m-0 mt-4 border-t border-ds-line/70 pt-3.5 text-[11.5px] leading-relaxed text-ds-muted">
+            Reflector prices every payout leaf into exact integer stroops before the 100% solvency gate.
           </p>
         </section>
       </div>
 
-      <section className="mt-4 rounded-[15px] border border-white/[0.08] bg-[linear-gradient(180deg,rgba(255,255,255,0.02),transparent_42%),#0e1014] p-4 sm:p-5" aria-labelledby="disbursement-heading">
+      <section
+        className="mt-4 rounded-[16px] border border-ds-line bg-ds-surface p-5 shadow-ds-card"
+        aria-labelledby="disbursement-heading"
+      >
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
-            <p className="m-0 font-mono text-[9.5px] uppercase tracking-[0.1em] text-dim">
-              Treasury composition
-            </p>
-            <h2 id="disbursement-heading" className="mb-1 mt-1 text-[17px] font-semibold tracking-[-0.03em]">
+            <p className="m-0 text-[11.5px] font-medium text-ds-faint">Treasury composition</p>
+            <h2
+              id="disbursement-heading"
+              className="mb-0 mt-1 text-[16px] font-[560] tracking-[-0.02em] text-ds-ink"
+            >
               Disbursement Breakdown
             </h2>
           </div>
-          <span className="font-mono text-[10px] text-dim">
+          <span className="text-[11.5px] tabular-nums text-ds-muted">
             {recentBatches.length} recent batch(es) · aggregate USDC
           </span>
         </div>
         {recentBatches.length === 0 ? (
-          <p className="m-0 mt-4 rounded-[11px] border border-dashed border-white/15 px-4 py-6 text-center text-[12.5px] text-muted">
+          <p className="mb-0 mt-4 rounded-[12px] border border-dashed border-ds-line-strong bg-ds-surface-soft/50 px-4 py-6 text-center text-[12.5px] text-ds-muted">
             No disbursements yet. Start a payroll run to lock your first confidential batch.
           </p>
         ) : (
-          <div className="mt-4 grid gap-5 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)]">
-            <svg
+          <div className="mt-5 grid gap-6 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)]">
+            <div
               role="img"
               aria-label="Disbursement breakdown across recent confidential batches"
-              viewBox={`0 0 ${totalBarWidth + 40} ${Math.max(64, recentBatches.length * 34 + 16)}`}
-              className="h-auto w-full max-w-[620px]"
+              className="space-y-3.5"
             >
               {recentBatches.map((batch, index) => {
                 const value = Number(batch.totalUsdc) || 0;
-                const width = Math.max(12, Math.round((value / maxBatch) * totalBarWidth));
-                const y = index * 34 + 10;
-                const colors = ["#c8f169", "#7c7cf8", "#39e6a2", "#ffd166", "#a6a6ff", "#ff6b7a"];
+                const widthPercent = Math.max(6, Math.round((value / maxBatch) * 100));
                 return (
-                  <g key={batch.batchId}>
-                    <text x="0" y={y + 13} fill="#969ba8" fontSize="10" fontFamily="monospace">
-                      {shortenMiddle(batch.batchId, 12, 4)}
-                    </text>
-                    <rect x="130" y={y} width={totalBarWidth} height="14" rx="7" fill="rgba(255,255,255,0.06)" />
-                    <rect
-                      x="130"
-                      y={y}
-                      width={width}
-                      height="14"
-                      rx="7"
-                      fill={colors[index % colors.length] ?? "#c8f169"}
-                    />
-                    <text
-                      x={totalBarWidth + 150}
-                      y={y + 13}
-                      fill="#f4f5f7"
-                      fontSize="10"
-                      textAnchor="end"
-                      fontFamily="monospace"
+                  <div key={batch.batchId} className="flex items-center gap-3">
+                    <span
+                      className="w-[104px] shrink-0 truncate text-[11px] tabular-nums text-ds-muted"
+                      title={batch.batchId}
                     >
+                      {shortenMiddle(batch.batchId, 12, 4)}
+                    </span>
+                    <span className="h-2.5 min-w-0 flex-1 overflow-hidden rounded-full bg-ds-surface-muted">
+                      <span
+                        className={cn(
+                          "block h-full rounded-full",
+                          barTones[index % barTones.length] ?? "bg-ds-blue",
+                        )}
+                        style={{ width: `${widthPercent}%` }}
+                      />
+                    </span>
+                    <span className="w-[92px] shrink-0 text-right text-[12px] font-medium tabular-nums text-ds-ink">
                       ${value.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                    </text>
-                  </g>
+                    </span>
+                  </div>
                 );
               })}
-            </svg>
+            </div>
             <div className="grid content-start gap-2">
               {recentBatches.map((batch) => (
                 <div
                   key={batch.batchId}
-                  className="flex items-center justify-between gap-3 rounded-[10px] border border-white/[0.07] bg-white/[0.02] px-3 py-2 text-[12px]"
+                  className="flex items-center justify-between gap-3 rounded-[12px] border border-ds-line bg-ds-surface-soft/60 px-3.5 py-2.5"
                 >
                   <div className="min-w-0">
-                    <div className="truncate font-mono text-[11px] text-ink">{batch.batchId}</div>
-                    <div className="text-[10.5px] text-dim">
+                    <div className="truncate text-[11.5px] font-medium tabular-nums text-ds-ink">
+                      {batch.batchId}
+                    </div>
+                    <div className="mt-0.5 text-[11px] text-ds-faint">
                       {batch.progress.claimedCount}/{batch.progress.totalClaims} claimed
                     </div>
                   </div>
-                  <div className="text-right">
-                    <div className="font-mono text-[11.5px] text-ink">
+                  <div className="shrink-0 text-right">
+                    <div className="text-[12px] font-medium tabular-nums text-ds-ink">
                       {formatUsdFromStroops(batch.totalUsdcStroops)}
                     </div>
-                    <div className="font-mono text-[9.5px] text-dim">{batch.totalUsdcStroops} stroops</div>
+                    <div className="mt-0.5 text-[10.5px] tabular-nums text-ds-faint">
+                      {batch.totalUsdcStroops} stroops
+                    </div>
                   </div>
                 </div>
               ))}
@@ -428,76 +568,95 @@ export default function DashboardOverview() {
       </section>
 
       <div className="mt-4 grid gap-4 xl:grid-cols-[minmax(0,1.25fr)_minmax(0,0.75fr)]">
-        <section className="rounded-[15px] border border-white/[0.08] bg-[linear-gradient(180deg,rgba(255,255,255,0.02),transparent_42%),#0e1014] p-4 sm:p-5" aria-labelledby="recent-batches-heading">
+        <section
+          className="min-w-0 rounded-[16px] border border-ds-line bg-ds-surface p-5 shadow-ds-card"
+          aria-labelledby="recent-batches-heading"
+        >
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <h2 id="recent-batches-heading" className="m-0 text-[17px] font-semibold tracking-[-0.03em]">
+            <h2
+              id="recent-batches-heading"
+              className="m-0 text-[16px] font-[560] tracking-[-0.02em] text-ds-ink"
+            >
               Recent Confidential Batches
             </h2>
-            <Link href="/dashboard/batches" className="text-[12px] text-acid hover:underline">
-              View all batches →
+            <Link
+              href="/dashboard/batches"
+              className="text-[12px] font-medium text-ds-blue underline-offset-4 hover:underline"
+            >
+              View all batches
             </Link>
           </div>
           {recentBatches.length === 0 ? (
-            <div className="mt-4 rounded-[12px] border border-dashed border-white/15 p-5 text-center">
-              <p className="m-0 text-[13px] font-medium text-ink">No confidential batches yet</p>
-              <p className="mx-auto mb-3 mt-1 max-w-[420px] text-[12px] text-muted">
-                Upload a payroll CSV or import Studio invoices in the Payroll Run to lock your first
-                Trustless Work escrow.
+            <div className="mt-4 rounded-[12px] border border-dashed border-ds-line-strong bg-ds-surface-soft/50 p-6 text-center">
+              <span className="mx-auto grid h-10 w-10 place-items-center rounded-[10px] border border-ds-line bg-ds-surface text-ds-muted shadow-ds-card">
+                <Icon name="layers" size={18} />
+              </span>
+              <p className="mb-0 mt-3 text-[13.5px] font-[560] text-ds-ink">No confidential batches yet</p>
+              <p className="mx-auto mb-4 mt-1 max-w-[420px] text-[12.5px] leading-relaxed text-ds-muted">
+                Upload a payroll CSV or import Studio invoices in the Payroll Run to lock your first Trustless
+                Work escrow.
               </p>
-              <Link
-                href="/employer"
-                className="inline-flex items-center gap-2 rounded-lg bg-acid px-3 py-2 text-[12.5px] font-semibold text-black"
-              >
-                Start first batch <ArrowRight size={13} />
+              <Link href="/employer" className={buttonClassName({ variant: "primary", size: "sm" })}>
+                Start first batch
+                <Icon name="arrow-right" size={14} />
               </Link>
             </div>
           ) : (
-            <div className="mt-3 overflow-x-auto rounded-[11px] border border-white/[0.08] bg-[#07080a]/45">
-              <table className="w-full min-w-[660px] border-collapse" aria-label="Recent confidential batches">
+            <div className="ds-scrollbar-none mt-3 overflow-x-auto rounded-[12px] border border-ds-line">
+              <table className="w-full min-w-[680px] border-collapse" aria-label="Recent confidential batches">
                 <thead>
-                  <tr>
-                    <th className="border-b border-white/[0.08] bg-white/[0.025] px-3 py-2.5 text-left font-mono text-[9.5px] uppercase tracking-[0.08em] text-dim">Batch</th>
-                    <th className="border-b border-white/[0.08] bg-white/[0.025] px-3 py-2.5 text-left font-mono text-[9.5px] uppercase tracking-[0.08em] text-dim">Status</th>
-                    <th className="border-b border-white/[0.08] bg-white/[0.025] px-3 py-2.5 text-left font-mono text-[9.5px] uppercase tracking-[0.08em] text-dim">Total USDC</th>
-                    <th className="border-b border-white/[0.08] bg-white/[0.025] px-3 py-2.5 text-left font-mono text-[9.5px] uppercase tracking-[0.08em] text-dim">Claims</th>
-                    <th className="border-b border-white/[0.08] bg-white/[0.025] px-3 py-2.5 text-left font-mono text-[9.5px] uppercase tracking-[0.08em] text-dim">Fystack</th>
-                    <th className="border-b border-white/[0.08] bg-white/[0.025] px-3 py-2.5 text-left font-mono text-[9.5px] uppercase tracking-[0.08em] text-dim" />
+                  <tr className="border-b border-ds-line bg-ds-surface-soft/70">
+                    {["Batch", "Status", "Total USDC", "Claims", "Fystack", "Action"].map((heading) => (
+                      <th
+                        key={heading}
+                        scope="col"
+                        className="px-4 py-3 text-left text-[11.5px] font-medium text-ds-muted"
+                      >
+                        {heading === "Action" ? <span className="sr-only">Action</span> : heading}
+                      </th>
+                    ))}
                   </tr>
                 </thead>
                 <tbody>
                   {recentBatches.map((batch) => (
-                    <tr key={batch.batchId}>
-                      <td className="border-b border-white/[0.08] px-3 py-2.5 align-top font-mono text-[11px] text-ink">
-                        <div>{batch.batchId}</div>
-                        <div className="mt-0.5 text-[10px] text-dim">{formatTimestamp(batch.createdAt)}</div>
+                    <tr
+                      key={batch.batchId}
+                      className="border-b border-ds-line/70 transition-colors last:border-b-0 hover:bg-ds-surface-soft/60"
+                    >
+                      <td className="px-4 py-3 align-top">
+                        <div className="text-[11.5px] font-medium tabular-nums text-ds-ink">
+                          {batch.batchId}
+                        </div>
+                        <div className="mt-0.5 text-[11px] tabular-nums text-ds-faint">
+                          {formatTimestamp(batch.createdAt)}
+                        </div>
                       </td>
-                      <td className="border-b border-white/[0.08] px-3 py-2.5 align-top">
-                        <span
-                          className={`rounded-full border px-2 py-0.5 font-mono text-[9.5px] uppercase ${
-                            batch.status === "locked"
-                              ? "border-emerald-glow/25 bg-emerald-glow/[0.08] text-emerald-200"
-                              : "border-amber-glow/25 bg-amber-glow/[0.08] text-amber-100"
-                          }`}
-                        >
+                      <td className="px-4 py-3 align-top">
+                        <Badge tone={batch.status === "locked" ? "green" : "amber"} dot>
                           {statusLabel(batch.status)}
-                        </span>
+                        </Badge>
                       </td>
-                      <td className="border-b border-white/[0.08] px-3 py-2.5 align-top">
-                        <div className="font-medium text-ink">{formatUsdcHeadline(batch.totalUsdcStroops)}</div>
-                        <div className="font-mono text-[10px] text-dim">{batch.totalUsdcStroops} stroops</div>
+                      <td className="px-4 py-3 align-top">
+                        <div className="text-[12.5px] font-medium text-ds-ink">
+                          {formatUsdcHeadline(batch.totalUsdcStroops)}
+                        </div>
+                        <div className="mt-0.5 text-[11px] tabular-nums text-ds-faint">
+                          {batch.totalUsdcStroops} stroops
+                        </div>
                       </td>
-                      <td className="border-b border-white/[0.08] px-3 py-2.5 align-top font-mono text-[11px] text-ink">
+                      <td className="px-4 py-3 align-top text-[12px] tabular-nums text-ds-ink">
                         {batch.progress.claimedCount} / {batch.progress.totalClaims}
                       </td>
-                      <td className="border-b border-white/[0.08] px-3 py-2.5 align-top text-[11.5px] text-muted">
-                        {batch.fystack ? statusLabel(batch.fystack.status) : "—"}
+                      <td className="px-4 py-3 align-top text-[12px] text-ds-muted">
+                        {batch.fystack ? statusLabel(batch.fystack.status) : "Not started"}
                       </td>
-                      <td className="border-b border-white/[0.08] px-3 py-2.5 align-top">
+                      <td className="px-4 py-3 align-top">
                         <Link
                           href={`/dashboard/batches/${batch.batchId}`}
-                          className="whitespace-nowrap text-[12px] text-acid hover:underline"
+                          className="inline-flex items-center gap-1.5 whitespace-nowrap text-[12px] font-medium text-ds-blue underline-offset-4 hover:underline"
                         >
-                          View batch detail →
+                          View batch
+                          <Icon name="arrow-up-right" size={13} />
                         </Link>
                       </td>
                     </tr>
@@ -508,40 +667,44 @@ export default function DashboardOverview() {
           )}
         </section>
 
-        <section className="rounded-[15px] border border-white/[0.08] bg-[linear-gradient(180deg,rgba(255,255,255,0.02),transparent_42%),#0e1014] p-4 sm:p-5">
+        <section className="min-w-0 rounded-[16px] border border-ds-line bg-ds-surface p-5 shadow-ds-card">
           <div className="flex items-center justify-between gap-3">
             <div>
-              <p className="m-0 font-mono text-[9.5px] uppercase tracking-[0.1em] text-dim">
-                Accountability trail
-              </p>
-              <h2 className="mb-0 mt-1 text-[17px] font-semibold tracking-[-0.03em]">
+              <p className="m-0 text-[11.5px] font-medium text-ds-faint">Accountability trail</p>
+              <h2 className="mb-0 mt-1 text-[16px] font-[560] tracking-[-0.02em] text-ds-ink">
                 Compliance Audit Log
               </h2>
             </div>
-            <Link href="/dashboard/settings" className="text-[12px] text-acid hover:underline">
-              Full log →
+            <Link
+              href="/dashboard/settings"
+              className="text-[12px] font-medium text-ds-blue underline-offset-4 hover:underline"
+            >
+              Full log
             </Link>
           </div>
           {auditLog.length === 0 ? (
-            <p className="m-0 mt-4 text-[12px] text-muted">
-              No audit events yet. Sign-ins, organization updates, invoices, emails, locks and compliance
-              exports appear here automatically.
+            <p className="mb-0 mt-4 text-[12.5px] leading-relaxed text-ds-muted">
+              No audit events yet. Sign-ins, organization updates, invoices, emails, locks and compliance exports
+              appear here automatically.
             </p>
           ) : (
-            <ul className="m-0 mt-3 grid max-h-[360px] list-none gap-2 overflow-y-auto p-0" aria-label="Compliance audit log">
+            <ul
+              className="ds-scrollbar-none m-0 mt-3 grid max-h-[360px] list-none gap-2 overflow-y-auto p-0"
+              aria-label="Compliance audit log"
+            >
               {auditLog.slice(0, 12).map((event) => (
                 <li
                   key={event.id}
-                  className="rounded-[10px] border border-white/[0.07] bg-white/[0.02] px-3 py-2"
+                  className="rounded-[12px] border border-ds-line bg-ds-surface-soft/60 px-3.5 py-3"
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <span className="font-mono text-[9.5px] uppercase tracking-[0.05em] text-acid">
-                      {event.type}
+                    <span className="text-[11px] font-medium text-ds-blue">{event.type}</span>
+                    <span className="shrink-0 text-[10.5px] tabular-nums text-ds-faint">
+                      {formatTimestamp(event.createdAt)}
                     </span>
-                    <span className="font-mono text-[9.5px] text-dim">{formatTimestamp(event.createdAt)}</span>
                   </div>
-                  <div className="mt-1 text-[12px] text-ink">{event.summary}</div>
-                  <div className="mt-0.5 text-[10.5px] text-dim">{event.actorEmail}</div>
+                  <div className="mt-1.5 text-[12.5px] leading-snug text-ds-ink">{event.summary}</div>
+                  <div className="mt-0.5 text-[11px] text-ds-muted">{event.actorEmail}</div>
                 </li>
               ))}
             </ul>

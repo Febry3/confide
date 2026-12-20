@@ -30,6 +30,13 @@ import type {
 } from "../drafts/schema";
 import type { CurrencyBreakdownEntry } from "../batches/schema";
 import type { FxQuoteResponse } from "../fx/schema";
+import type {
+  ScheduleCadence,
+  SchedulePayee,
+  ScheduleRunStatus,
+  ScheduleRunTrigger,
+  ScheduleStatus,
+} from "../schedules/schema";
 
 type StoredEscrow = {
   adapter: string;
@@ -363,6 +370,79 @@ export const organizationInvites = pgTable(
       table.organizationId,
       table.email,
     ),
+  ],
+);
+
+export const payrollSchedules = pgTable(
+  "payroll_schedules",
+  {
+    id: text("id").primaryKey(),
+    organizationId: text("organization_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    cadence: text("cadence").$type<ScheduleCadence>().notNull(),
+    anchorDay: integer("anchor_day").notNull(),
+    timeZone: text("time_zone").notNull().default("UTC"),
+    payees: jsonb("payees").$type<SchedulePayee[]>().notNull(),
+    status: text("status").$type<ScheduleStatus>().notNull().default("active"),
+    nextRunAt: timestamp("next_run_at", { withTimezone: true, mode: "date" }).notNull(),
+    createdBy: jsonb("created_by").$type<DraftActor>().notNull(),
+    createdAt: createdAtColumn("created_at"),
+    updatedAt: createdAtColumn("updated_at"),
+  },
+  (table) => [
+    index("payroll_schedules_org_idx").on(table.organizationId, table.createdAt.desc()),
+    index("payroll_schedules_due_idx").on(table.status, table.nextRunAt),
+  ],
+);
+
+export const scheduleRuns = pgTable(
+  "schedule_runs",
+  {
+    id: text("id").primaryKey(),
+    scheduleId: text("schedule_id")
+      .notNull()
+      .references(() => payrollSchedules.id, { onDelete: "cascade" }),
+    organizationId: text("organization_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    periodKey: text("period_key").notNull(),
+    idempotencyKey: text("idempotency_key").notNull(),
+    status: text("status").$type<ScheduleRunStatus>().notNull(),
+    draftId: text("draft_id").references(() => payrollDrafts.id, { onDelete: "set null" }),
+    failureReason: text("failure_reason"),
+    trigger: text("trigger").$type<ScheduleRunTrigger>().notNull(),
+    totalUsdcStroops: text("total_usdc_stroops"),
+    createdAt: createdAtColumn("created_at"),
+  },
+  (table) => [
+    uniqueIndex("schedule_runs_idempotency_key_unique").on(table.idempotencyKey),
+    index("schedule_runs_schedule_created_idx").on(table.scheduleId, table.createdAt.desc()),
+    index("schedule_runs_org_created_idx").on(table.organizationId, table.createdAt.desc()),
+  ],
+);
+
+export const notifications = pgTable(
+  "notifications",
+  {
+    id: text("id").primaryKey(),
+    organizationId: text("organization_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    type: text("type").notNull(),
+    title: text("title").notNull(),
+    message: text("message").notNull(),
+    link: text("link").notNull().default(""),
+    metadata: jsonb("metadata")
+      .$type<Record<string, string>>()
+      .notNull()
+      .default(sql`'{}'::jsonb`),
+    readAt: timestamp("read_at", { withTimezone: true, mode: "date" }),
+    createdAt: createdAtColumn("created_at"),
+  },
+  (table) => [
+    index("notifications_org_created_idx").on(table.organizationId, table.createdAt.desc()),
   ],
 );
 

@@ -236,6 +236,48 @@ export function renderClaimEmailText(input: {
   ].join("\n\n");
 }
 
+export function renderApprovalNotificationEmail(input: {
+  organization: Organization;
+  approverName: string;
+  draftId: string;
+  sourceLabel: string;
+  totalUsdc: string;
+  itemCount: number;
+  approvalUrl: string;
+}): { html: string; text: string; subject: string } {
+  const subject = `Payroll draft ${input.draftId} awaiting approval · ${input.organization.name}`;
+  const html = `<!doctype html>
+<html lang="en">
+  <head><meta charset="utf-8" /><title>${escapeHtml(subject)}</title></head>
+  <body style="margin:0;padding:24px;background:#07080a;font-family:Inter,-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;color:#f4f5f7;">
+    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:600px;margin:0 auto;background:#0e1014;border:1px solid rgba(255,255,255,0.12);border-radius:16px;padding:24px;">
+      <tr><td>
+        <div style="font-size:10px;letter-spacing:0.1em;text-transform:uppercase;color:#c8f169;font-family:ui-monospace,Menlo,monospace;">Approval required</div>
+        <h1 style="margin:10px 0 8px;font-size:22px;letter-spacing:-0.03em;">Hello ${escapeHtml(input.approverName)}, a payroll draft is waiting for checker review</h1>
+        <p style="margin:0;font-size:13.5px;line-height:1.65;color:#969ba8;">
+          ${escapeHtml(input.organization.name)} generated Payroll Draft <strong style="color:#f4f5f7;">${escapeHtml(input.draftId)}</strong>
+          from ${escapeHtml(input.sourceLabel)} with ${input.itemCount} payout item(s), totaling
+          <strong style="color:#f4f5f7;">${escapeHtml(input.totalUsdc)} USDC</strong>.
+        </p>
+        <p style="margin:16px 0 0;font-size:13px;line-height:1.65;color:#969ba8;">
+          Automated payroll drafts always stop at <strong>submitted</strong>. Nothing is approved or locked until an MPC Approver reviews and approves it.
+        </p>
+        <p style="margin:20px 0 0;">
+          <a href="${escapeHtml(input.approvalUrl)}" style="display:inline-block;background:#c8f169;color:#000;text-decoration:none;font-weight:700;padding:12px 18px;border-radius:10px;">Open Approval Queue →</a>
+        </p>
+      </td></tr>
+    </table>
+  </body>
+</html>`;
+  const text = [
+    `Hello ${input.approverName},`,
+    `Payroll Draft ${input.draftId} from ${input.organization.name} (${input.sourceLabel}) with ${input.itemCount} item(s) totaling ${input.totalUsdc} USDC is awaiting checker approval.`,
+    `Automated drafts stop at submitted and never approve or lock automatically.`,
+    `Review in the Approval Queue: ${input.approvalUrl}`,
+  ].join("\n\n");
+  return { subject, html, text };
+}
+
 export function extractEmailBodyHtml(html: string): string {
   const match = /<body[^>]*>([\s\S]*?)<\/body>/i.exec(html);
   if (match?.[1]) return match[1];

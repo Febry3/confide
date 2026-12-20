@@ -6,6 +6,9 @@ const rootDir = path.resolve(__dirname, "..");
 const e2eDataDir = path.join(__dirname, ".data");
 const externalDatabaseUrl = (process.env.DATABASE_URL ?? "").trim();
 const pgliteDataDir = "memory://";
+const e2eSchedulerSecret =
+  process.env.SCHEDULER_SECRET ?? "e2e-scheduler-secret-0123456789abcdef";
+process.env.SCHEDULER_SECRET = e2eSchedulerSecret;
 
 if (externalDatabaseUrl === "") {
   fs.rmSync(path.join(e2eDataDir, "store.json"), { force: true });
@@ -50,6 +53,7 @@ export default defineConfig({
       ZK_ADAPTER_MODE: "stub",
       FYSTACK_ADAPTER_MODE: "stub",
       FYSTACK_ENVIRONMENT: "sandbox",
+      SCHEDULER_SECRET: e2eSchedulerSecret,
     },
   },
   projects: [

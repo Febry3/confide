@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { OrganizationSchema } from "../auth/schema";
 
-export const EmailTypeSchema = z.enum(["invoice", "claim"]);
+export const EmailTypeSchema = z.enum(["invoice", "claim", "approval", "reminder"]);
 export type EmailType = z.infer<typeof EmailTypeSchema>;
 
 export const EmailDeliveryModeSchema = z.enum(["sandbox", "resend"]);

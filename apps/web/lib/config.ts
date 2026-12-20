@@ -109,6 +109,10 @@ const ZkSchema = z.object({
   setupEntropy: z.string(),
 });
 
+const SchedulerSchema = z.object({
+  secret: z.string().default(""),
+});
+
 const DatabaseDriverSchema = z.enum(["postgres", "pglite"]);
 export type DatabaseDriver = z.infer<typeof DatabaseDriverSchema>;
 
@@ -232,6 +236,7 @@ export const ConfigSchema = z.object({
   }),
   zk: ZkSchema,
   fystack: FystackSchema,
+  scheduler: SchedulerSchema.default({ secret: "" }),
   database: DatabaseSchema.default({
     driver: "pglite",
     url: "",
@@ -499,6 +504,12 @@ export function buildConfig(): AppConfig {
       walletId: env("FYSTACK_WALLET_ID", get("fystack", "wallet_id", "")),
       usdcAssetId: env("FYSTACK_USDC_ASSET_ID", get("fystack", "usdc_asset_id", "")),
       xlmAssetId: env("FYSTACK_XLM_ASSET_ID", get("fystack", "xlm_asset_id", "")),
+    },
+    scheduler: {
+      secret: firstNonEmpty(
+        env("SCHEDULER_SECRET", ""),
+        get("scheduler", "secret", ""),
+      ),
     },
     database: {
       driver: databaseDriver,
