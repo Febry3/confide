@@ -9,6 +9,7 @@ import {
   findTransferById,
   findTransferByIdempotencyKey,
   findWalletRow,
+  findWalletRowByAdapter,
   getStubTreasuryState,
   getTransferPollCount,
   insertTransfer,
@@ -550,10 +551,12 @@ export function createLiveFystackTreasuryAdapter(options: {
     });
   }
 
+  const LIVE_WALLET_ADAPTER = "fystack-sandbox-mpc";
+
   async function resolveWalletId(): Promise<string> {
     const db = await getDb();
-    const stored = await findWalletRow(db);
-    const walletId = stored?.walletId || options.walletId;
+    const stored = await findWalletRowByAdapter(db, LIVE_WALLET_ADAPTER);
+    const walletId = options.walletId.trim() || stored?.walletId || "";
     if (!walletId) {
       throw new TreasuryDomainError(
         "TREASURY_WALLET_NOT_CONFIGURED",
@@ -627,9 +630,11 @@ export function createLiveFystackTreasuryAdapter(options: {
     },
     async provisionTreasuryWallet() {
       const db = await getDb();
-      const existing = await findWalletRow(db);
+      if (options.walletId.trim()) {
+        return persistSummary(await loadWalletSummary(options.walletId.trim()));
+      }
+      const existing = await findWalletRowByAdapter(db, LIVE_WALLET_ADAPTER);
       if (existing) return persistSummary(await loadWalletSummary(existing.walletId));
-      if (options.walletId) return persistSummary(await loadWalletSummary(options.walletId));
       const sdk = await createSdk();
       const { WalletPurpose, WalletType } = await import("@fystack/sdk");
       const created = await sdk.createWallet({

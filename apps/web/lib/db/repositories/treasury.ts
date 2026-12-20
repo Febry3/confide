@@ -100,6 +100,19 @@ export async function findWalletRow(
   return row ?? null;
 }
 
+export async function findWalletRowByAdapter(
+  db: AppDbClient,
+  adapterMode: string,
+): Promise<WalletRow | null> {
+  const [row] = await db
+    .select()
+    .from(fystackWallets)
+    .where(eq(fystackWallets.adapterMode, adapterMode))
+    .orderBy(desc(fystackWallets.updatedAt))
+    .limit(1);
+  return row ?? null;
+}
+
 export async function anyWalletProvisioned(db: AppDbClient): Promise<boolean> {
   const [row] = await db
     .select({ walletId: fystackWallets.walletId })
