@@ -15,6 +15,13 @@
       "when": 1797704177870,
       "tag": "0001_smooth_slapstick",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797751221120,
+      "tag": "0002_damp_clea",
+      "breakpoints": true
     }
   ]
 }

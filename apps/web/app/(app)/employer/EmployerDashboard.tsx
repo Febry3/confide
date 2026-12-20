@@ -24,6 +24,7 @@ import type {
   BatchLockResponse,
 } from "@/lib/batches/schema";
 import { ActiveOrgResponseSchema } from "@/lib/auth/schema";
+import { StartPayrollRunResponseSchema } from "@/lib/payees/schema";
 import { InvoiceListResponseSchema } from "@/lib/invoices/schema";
 import type { StoredInvoice } from "@/lib/invoices/schema";
 import { invoiceToPayoutItem } from "@/lib/invoices/mapping";
@@ -383,6 +384,26 @@ export default function EmployerDashboard() {
   function applyAuditedItems(nextItems: AuditedPayoutItem[]) {
     setRows(withKeys(nextItems));
   }
+
+  useEffect(() => {
+    try {
+      const raw = window.localStorage.getItem("confide:payee-intake");
+      if (!raw) return;
+      window.localStorage.removeItem("confide:payee-intake");
+      const parsed = StartPayrollRunResponseSchema.safeParse(JSON.parse(raw));
+      if (!parsed.success) return;
+      setPolicyCapUsd(parsed.data.summary.policyCapUsd);
+      setAuditResponse(null);
+      invalidateApproval();
+      applyAuditedItems(parsed.data.items);
+      setStudioImportMessage(
+        `Loaded ${parsed.data.items.length} payee row(s) from the Payee Directory`,
+      );
+    } catch {
+      // Ignore malformed local intake handoff.
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   async function handleOpenStudioImport() {
     setShowStudioImport(true);

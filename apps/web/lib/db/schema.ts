@@ -20,6 +20,7 @@ import type {
   StubTransferBehavior,
   StubTreasuryState,
 } from "../fystack/schema";
+import type { PayeeTaxProfile } from "../payees/schema";
 
 type StoredEscrow = {
   adapter: string;
@@ -268,6 +269,31 @@ export const escrowReleases = pgTable("escrow_releases", {
   explorerUrl: text("explorer_url").notNull(),
   createdAt: createdAtColumn("created_at"),
 });
+
+export const payees = pgTable(
+  "payees",
+  {
+    id: text("id").primaryKey(),
+    organizationId: text("organization_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    email: text("email").notNull(),
+    type: text("type").notNull().default("contractor"),
+    taxId: text("tax_id").notNull().default(""),
+    kycVerified: boolean("kyc_verified").notNull().default(false),
+    payoutCurrency: text("payout_currency").notNull(),
+    defaultGrossAmount: numeric("default_gross_amount", { precision: 24, scale: 2 }).notNull(),
+    taxProfile: jsonb("tax_profile").$type<PayeeTaxProfile | null>(),
+    active: boolean("active").notNull().default(true),
+    createdAt: createdAtColumn("created_at"),
+    updatedAt: createdAtColumn("updated_at"),
+  },
+  (table) => [
+    uniqueIndex("payees_org_email_unique").on(table.organizationId, table.email),
+    index("payees_org_idx").on(table.organizationId, table.createdAt.desc()),
+  ],
+);
 
 export const invoiceTemplates = pgTable(
   "invoice_templates",

@@ -4,37 +4,26 @@ import { useEffect, useState } from "react";
 import type { FormEvent, ReactNode } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import {
-  Building2,
-  ChevronDown,
-  CreditCard,
-  FileText,
-  LayoutDashboard,
-  Landmark,
-  LogOut,
-  Mail,
-  Plus,
-  ReceiptText,
-  Settings,
-  ShieldCheck,
-  Sparkles,
-  Wallet,
-  X,
-} from "lucide-react";
 import { SessionResponseSchema } from "@/lib/auth/schema";
 import type { SessionResponse } from "@/lib/auth/schema";
 import { DEMO_ORG_NAME } from "@/lib/auth/constants";
-import { cn } from "@/components/design-system/primitives";
+import { Badge, Button, Input, buttonClassName, cn } from "@/components/design-system/primitives";
+import { BrandMark, Icon, type IconName } from "@/components/design-system/icons";
+import { Modal } from "@/components/design-system/modal";
 
-const navItems = [
-  { href: "/dashboard", label: "Overview", icon: LayoutDashboard },
-  { href: "/dashboard/batches", label: "Batches & Escrows", icon: FileText },
-  { href: "/dashboard/invoices", label: "Invoice Studio", icon: ReceiptText },
-  { href: "/dashboard/emails", label: "Email Inbox Preview", icon: Mail },
-  { href: "/dashboard/privacy", label: "Privacy & ZK Explorer", icon: ShieldCheck },
-  { href: "/dashboard/treasury", label: "MPC Treasury", icon: Landmark },
-  { href: "/dashboard/settings", label: "Org & Compliance", icon: Settings },
-  { href: "/employer", label: "Payroll Run", icon: CreditCard },
+const navItems: ReadonlyArray<{ href: string; label: string; icon: IconName }> = [
+  { href: "/dashboard", label: "Overview", icon: "grid" },
+  { href: "/dashboard/payees", label: "Payee Directory", icon: "users" },
+  { href: "/dashboard/approvals", label: "Approval Queue", icon: "check-circle" },
+  { href: "/dashboard/schedules", label: "Recurring Payroll", icon: "clock" },
+  { href: "/dashboard/analytics", label: "Payroll Analytics", icon: "activity" },
+  { href: "/dashboard/batches", label: "Batches & Escrows", icon: "layers" },
+  { href: "/dashboard/invoices", label: "Invoice Studio", icon: "receipt" },
+  { href: "/dashboard/emails", label: "Email Inbox Preview", icon: "mail" },
+  { href: "/dashboard/privacy", label: "Privacy & ZK Explorer", icon: "shield" },
+  { href: "/dashboard/treasury", label: "MPC Treasury", icon: "bank" },
+  { href: "/dashboard/settings", label: "Org & Compliance", icon: "settings" },
+  { href: "/employer", label: "Payroll Run", icon: "card" },
 ];
 
 function extractError(payload: unknown, fallback: string): string {
@@ -61,6 +50,7 @@ export default function WorkspaceShell({
 }) {
   const pathname = usePathname();
   const router = useRouter();
+  const light = pathname === "/dashboard";
   const [mounted, setMounted] = useState(false);
   const [session, setSession] = useState<SessionResponse | null>(initialSession);
   const [showCreateOrg, setShowCreateOrg] = useState(false);
@@ -185,39 +175,95 @@ export default function WorkspaceShell({
     }
   }
 
+  function openCreateOrg() {
+    setError(null);
+    setShowCreateOrg(true);
+  }
+
   return (
     <div
-      className="app-shell flex min-h-screen bg-canvas text-[14px] text-ink"
+      className={cn(
+        "flex min-h-screen text-[14px]",
+        light
+          ? "ds bg-ds-canvas font-ds-sans leading-[1.55] text-ds-ink"
+          : "app-shell bg-canvas text-ink",
+      )}
       data-workspace-ready={mounted ? "true" : "false"}
     >
-      <aside className="sticky top-0 hidden h-screen w-[258px] shrink-0 flex-col border-r border-white/[0.08] bg-[#0b0c0f]/95 px-3.5 py-4 lg:flex">
+      <aside
+        className={cn(
+          "sticky top-0 hidden h-screen w-[258px] shrink-0 flex-col px-3.5 py-4 lg:flex",
+          light
+            ? "border-r border-ds-line bg-ds-surface"
+            : "border-r border-white/[0.08] bg-[#0b0c0f]/95",
+        )}
+      >
         <Link href="/" className="flex items-center gap-2.5 px-2" aria-label="Confide home">
-          <span
-            aria-hidden="true"
-            className="grid h-8 w-8 place-items-center rounded-[10px] bg-acid text-sm font-extrabold tracking-[-0.04em] text-black"
-          >
-            C
-          </span>
+          {light ? (
+            <BrandMark size={32} />
+          ) : (
+            <span
+              aria-hidden="true"
+              className="grid h-8 w-8 place-items-center rounded-[10px] bg-acid text-sm font-extrabold tracking-[-0.04em] text-black"
+            >
+              C
+            </span>
+          )}
           <span>
-            <span className="block text-[15px] font-semibold leading-tight tracking-[-0.03em]">confide</span>
-            <span className="block font-mono text-[9px] uppercase tracking-[0.1em] text-dim">
-              confidential finance
+            <span
+              className={cn(
+                "block text-[15px] font-[560] leading-tight tracking-[-0.025em]",
+                light ? "text-ds-ink" : "font-semibold tracking-[-0.03em]",
+              )}
+            >
+              confide
+            </span>
+            <span
+              className={cn(
+                "block text-[11px]",
+                light ? "text-ds-faint" : "font-mono text-[9px] uppercase tracking-[0.1em] text-dim",
+              )}
+            >
+              Confidential finance
             </span>
           </span>
         </Link>
 
-        <div className="mt-5 rounded-[13px] border border-white/[0.08] bg-white/[0.025] p-3">
-          <div className="flex items-center gap-2 font-mono text-[9px] uppercase tracking-[0.09em] text-dim">
-            <Building2 size={12} /> Organization
+        <div
+          className={cn(
+            "mt-5 rounded-[12px] p-3",
+            light
+              ? "border border-ds-line bg-ds-surface-soft"
+              : "rounded-[13px] border border-white/[0.08] bg-white/[0.025]",
+          )}
+        >
+          <div
+            className={cn(
+              "flex items-center gap-2 text-[11.5px]",
+              light ? "font-medium text-ds-muted" : "font-mono text-[9px] uppercase tracking-[0.09em] text-dim",
+            )}
+          >
+            <Icon name="building" size={13} /> Organization
           </div>
-          <div className="mt-1.5 truncate text-[13px] font-medium text-ink" data-testid="active-org-name">
+          <div
+            className={cn(
+              "mt-1.5 truncate text-[13px] font-medium",
+              light ? "text-ds-ink" : "text-ink",
+            )}
+            data-testid="active-org-name"
+          >
             {orgName}
           </div>
           {authenticated ? (
             <div className="relative mt-2">
               <select
                 aria-label="Organization switcher"
-                className="w-full appearance-none rounded-lg border border-white/15 bg-elevated px-2.5 py-1.5 pr-7 text-[12px] text-ink focus:outline-none focus:ring-2 focus:ring-acid/40"
+                className={cn(
+                  "w-full appearance-none rounded-[10px] border px-2.5 pr-7 text-[12px] focus:outline-none",
+                  light
+                    ? "h-9 border-ds-line-strong/75 bg-ds-surface text-ds-ink shadow-[inset_0_1px_2px_rgba(15,28,46,0.035)] focus:border-ds-blue focus:ring-4 focus:ring-ds-blue/15"
+                    : "border-white/15 bg-elevated py-1.5 text-ink focus:ring-2 focus:ring-acid/40",
+                )}
                 value={activeOrg?.id ?? ""}
                 disabled={switching || !mounted}
                 onChange={(event) => void handleSwitchOrg(event.target.value)}
@@ -228,28 +274,60 @@ export default function WorkspaceShell({
                   </option>
                 ))}
               </select>
-              <ChevronDown
+              <Icon
+                name="chevron-down"
                 size={13}
-                aria-hidden="true"
-                className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-dim"
+                className={cn(
+                  "pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2",
+                  light ? "text-ds-faint" : "text-dim",
+                )}
               />
-              <button
-                type="button"
-                disabled={!mounted}
-                onClick={() => setShowCreateOrg(true)}
-                className="mt-2 inline-flex w-full items-center justify-center gap-1.5 rounded-lg border border-white/12 bg-white/[0.04] px-2 py-1.5 text-[11.5px] font-medium text-muted transition-colors hover:bg-white/[0.08] hover:text-ink disabled:opacity-50"
-              >
-                <Plus size={12} /> New organization
-              </button>
+              {light ? (
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  className="mt-2 w-full"
+                  leadingIcon={<Icon name="plus" size={14} />}
+                  disabled={!mounted}
+                  onClick={openCreateOrg}
+                >
+                  New organization
+                </Button>
+              ) : (
+                <button
+                  type="button"
+                  disabled={!mounted}
+                  onClick={openCreateOrg}
+                  className="mt-2 inline-flex w-full items-center justify-center gap-1.5 rounded-lg border border-white/12 bg-white/[0.04] px-2 py-1.5 text-[11.5px] font-medium text-muted transition-colors hover:bg-white/[0.08] hover:text-ink disabled:opacity-50"
+                >
+                  <Icon name="plus" size={12} /> New organization
+                </button>
+              )}
+              {error && !showCreateOrg && light ? (
+                <p role="alert" className="mb-0 mt-2 text-[11.5px] leading-snug text-ds-red">
+                  {error}
+                </p>
+              ) : null}
             </div>
           ) : (
             <div className="mt-2">
-              <span className="inline-flex rounded-full border border-amber-glow/25 bg-amber-glow/[0.08] px-2 py-0.5 font-mono text-[9px] uppercase tracking-[0.05em] text-amber-100">
-                Demo preview
-              </span>
+              {light ? (
+                <Badge tone="amber" dot>
+                  Demo preview
+                </Badge>
+              ) : (
+                <span className="inline-flex rounded-full border border-amber-glow/25 bg-amber-glow/[0.08] px-2 py-0.5 font-mono text-[9px] uppercase tracking-[0.05em] text-amber-100">
+                  Demo preview
+                </span>
+              )}
               <Link
                 href="/login?next=/employer"
-                className="mt-2 flex w-full items-center justify-center gap-1.5 rounded-lg border border-white/12 bg-white/[0.04] px-2 py-1.5 text-[11.5px] font-medium text-muted transition-colors hover:bg-white/[0.08] hover:text-ink"
+                className={cn(
+                  "mt-2 flex w-full items-center justify-center gap-1.5 rounded-[10px] px-2 text-[11.5px] font-medium transition-colors",
+                  light
+                    ? "h-8 border border-ds-line-strong/80 bg-ds-surface text-ds-ink hover:bg-ds-surface-soft"
+                    : "rounded-lg border border-white/12 bg-white/[0.04] py-1.5 text-muted hover:bg-white/[0.08] hover:text-ink",
+                )}
               >
                 Sign in to workspace
               </Link>
@@ -259,7 +337,6 @@ export default function WorkspaceShell({
 
         <nav className="mt-4 flex flex-1 flex-col gap-0.5" aria-label="Workspace navigation">
           {navItems.map((item) => {
-            const Icon = item.icon;
             const active =
               item.href === "/dashboard"
                 ? pathname === "/dashboard"
@@ -270,74 +347,163 @@ export default function WorkspaceShell({
                 href={item.href}
                 className={cn(
                   "flex items-center gap-2.5 rounded-[10px] px-2.5 py-2 text-[12.5px] transition-colors",
-                  active
-                    ? "bg-white/[0.08] font-medium text-ink"
-                    : "text-muted hover:bg-white/[0.04] hover:text-ink",
+                  light
+                    ? active
+                      ? "bg-ds-blue-soft font-medium text-ds-blue"
+                      : "text-ds-muted hover:bg-ds-surface-muted/70 hover:text-ds-ink"
+                    : active
+                      ? "bg-white/[0.08] font-medium text-ink"
+                      : "text-muted hover:bg-white/[0.04] hover:text-ink",
                 )}
               >
-                <Icon size={15} className={active ? "text-acid" : "text-dim"} aria-hidden="true" />
+                <Icon
+                  name={item.icon}
+                  size={15}
+                  className={
+                    light ? (active ? "text-ds-blue" : "text-ds-faint") : active ? "text-acid" : "text-dim"
+                  }
+                />
                 <span>{item.label}</span>
               </Link>
             );
           })}
         </nav>
 
-        <div className="mt-4 rounded-[13px] border border-white/[0.08] bg-white/[0.02] p-3">
+        <div
+          className={cn(
+            "mt-4 p-3",
+            light
+              ? "rounded-[12px] border border-ds-line bg-ds-surface-soft"
+              : "rounded-[13px] border border-white/[0.08] bg-white/[0.02]",
+          )}
+        >
           <div className="flex flex-wrap gap-1.5">
-            <span className="inline-flex items-center gap-1 rounded-full border border-emerald-glow/25 bg-emerald-glow/[0.08] px-2 py-0.5 font-mono text-[9px] uppercase tracking-[0.05em] text-emerald-200">
-              <span className="h-1.5 w-1.5 rounded-full bg-emerald-glow" aria-hidden="true" />
-              Stellar Testnet
-            </span>
-            <span className="inline-flex items-center gap-1 rounded-full border border-indigo-glow/25 bg-indigo-glow/[0.08] px-2 py-0.5 font-mono text-[9px] uppercase tracking-[0.05em] text-indigo-200">
-              <Wallet size={10} aria-hidden="true" /> Fystack Sandbox
-            </span>
+            {light ? (
+              <>
+                <Badge tone="green" dot className="px-2 py-0.5 text-[10.5px]">
+                  Stellar Testnet
+                </Badge>
+                <Badge tone="blue" className="gap-1 px-2 py-0.5 text-[10.5px]">
+                  <Icon name="wallet" size={12} /> Fystack Sandbox
+                </Badge>
+              </>
+            ) : (
+              <>
+                <span className="inline-flex items-center gap-1 rounded-full border border-emerald-glow/25 bg-emerald-glow/[0.08] px-2 py-0.5 font-mono text-[9px] uppercase tracking-[0.05em] text-emerald-200">
+                  <span className="h-1.5 w-1.5 rounded-full bg-emerald-glow" aria-hidden="true" />
+                  Stellar Testnet
+                </span>
+                <span className="inline-flex items-center gap-1 rounded-full border border-indigo-glow/25 bg-indigo-glow/[0.08] px-2 py-0.5 font-mono text-[9px] uppercase tracking-[0.05em] text-indigo-200">
+                  <Icon name="wallet" size={11} /> Fystack Sandbox
+                </span>
+              </>
+            )}
           </div>
           {authenticated && session?.user ? (
-            <div className="mt-3 border-t border-white/[0.08] pt-3">
-              <div className="truncate text-[12px] font-medium text-ink" data-testid="workspace-user-name">
+            <div
+              className={cn(
+                "mt-3 pt-3",
+                light ? "border-t border-ds-line/70" : "border-t border-white/[0.08]",
+              )}
+            >
+              <div
+                className={cn(
+                  "truncate text-[12px] font-medium",
+                  light ? "text-ds-ink" : "text-ink",
+                )}
+                data-testid="workspace-user-name"
+              >
                 {session.user.name}
               </div>
-              <div className="truncate text-[11px] text-dim" data-testid="workspace-user-email">
+              <div
+                className={cn("truncate text-[11px]", light ? "text-ds-muted" : "text-dim")}
+                data-testid="workspace-user-email"
+              >
                 {session.user.email}
               </div>
-              <button
-                type="button"
-                onClick={() => void handleSignOut()}
-                disabled={busy || !mounted}
-                className="mt-2 inline-flex w-full items-center justify-center gap-1.5 rounded-lg border border-red-glow/25 bg-red-glow/[0.08] px-2 py-1.5 text-[11.5px] font-medium text-red-200 transition-colors hover:bg-red-glow/[0.15] disabled:opacity-50"
-              >
-                <LogOut size={12} /> Sign Out
-              </button>
+              {light ? (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="mt-2 w-full"
+                  leadingIcon={<Icon name="logout" size={14} />}
+                  onClick={() => void handleSignOut()}
+                  disabled={busy || !mounted}
+                >
+                  Sign Out
+                </Button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => void handleSignOut()}
+                  disabled={busy || !mounted}
+                  className="mt-2 inline-flex w-full items-center justify-center gap-1.5 rounded-lg border border-red-glow/25 bg-red-glow/[0.08] px-2 py-1.5 text-[11.5px] font-medium text-red-200 transition-colors hover:bg-red-glow/[0.15] disabled:opacity-50"
+                >
+                  <Icon name="logout" size={12} /> Sign Out
+                </button>
+              )}
             </div>
           ) : (
-            <div className="mt-3 flex items-center gap-2 border-t border-white/[0.08] pt-3 text-[11px] text-dim">
-              <Sparkles size={12} aria-hidden="true" /> Read-only AI · ZK verified
+            <div
+              className={cn(
+                "mt-3 flex items-center gap-2 pt-3 text-[11.5px]",
+                light
+                  ? "border-t border-ds-line/70 text-ds-muted"
+                  : "border-t border-white/[0.08] text-[11px] text-dim",
+              )}
+            >
+              <Icon name="sparkles" size={13} /> Read-only AI · ZK verified
             </div>
           )}
         </div>
       </aside>
 
       <div className="min-w-0 flex-1">
-        <header className="flex h-14 items-center justify-between gap-3 border-b border-white/[0.08] bg-[#07080a]/85 px-4 backdrop-blur-xl sm:px-7">
-          <div className="flex min-w-0 items-center gap-2 text-[12.5px] text-muted">
-            <span className="font-medium text-ink">{orgName}</span>
-            <span aria-hidden="true">/</span>
-            <span className="truncate font-mono text-[10.5px] uppercase tracking-[0.07em] text-dim">
-              {authenticated ? "Authenticated workspace" : "Public demo preview"}
+        <header
+          className={cn(
+            "sticky top-0 z-30 flex h-14 items-center justify-between gap-3 border-b px-4 backdrop-blur-xl sm:px-7",
+            light ? "border-ds-line/80 bg-ds-canvas/85" : "border-white/[0.08] bg-[#07080a]/85",
+          )}
+        >
+          <div
+            className={cn(
+              "flex min-w-0 items-center gap-2 text-[12.5px]",
+              light ? "text-ds-muted" : "text-muted",
+            )}
+          >
+            <span className={cn("truncate font-medium", light ? "text-ds-ink" : "text-ink")}>{orgName}</span>
+            <span aria-hidden="true" className={light ? "text-ds-faint" : "text-dim"}>
+              /
+            </span>
+            <span
+              className={cn(
+                "truncate",
+                light ? "text-ds-muted" : "font-mono text-[10.5px] uppercase tracking-[0.07em] text-dim",
+              )}
+            >
+              {light ? "Overview" : authenticated ? "Authenticated workspace" : "Public demo preview"}
             </span>
           </div>
           <div className="flex items-center gap-2">
             {authenticated ? (
               <Link
                 href="/dashboard/invoices"
-                className="inline-flex items-center gap-1.5 rounded-lg bg-acid px-2.5 py-1.5 text-[12px] font-semibold text-black transition-transform hover:-translate-y-px"
+                className={
+                  light
+                    ? buttonClassName({ variant: "primary", size: "sm" })
+                    : "inline-flex items-center gap-1.5 rounded-lg bg-acid px-2.5 py-1.5 text-[12px] font-semibold text-black transition-transform hover:-translate-y-px"
+                }
               >
-                <Plus size={13} /> New invoice
+                <Icon name="plus" size={13} /> New invoice
               </Link>
             ) : (
               <Link
                 href="/login?next=/dashboard"
-                className="inline-flex items-center gap-1.5 rounded-lg bg-acid px-2.5 py-1.5 text-[12px] font-semibold text-black"
+                className={
+                  light
+                    ? buttonClassName({ variant: "primary", size: "sm" })
+                    : "inline-flex items-center gap-1.5 rounded-lg bg-acid px-2.5 py-1.5 text-[12px] font-semibold text-black"
+                }
               >
                 Sign In
               </Link>
@@ -347,108 +513,98 @@ export default function WorkspaceShell({
         {children}
       </div>
 
-      {showCreateOrg ? (
-        <div
-          className="fixed inset-0 z-50 grid place-items-center bg-black/70 p-4 backdrop-blur-sm"
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="create-org-heading"
-        >
-          <div className="w-full max-w-[460px] rounded-[18px] border border-white/15 bg-panel p-5 shadow-2xl">
-            <div className="flex items-start justify-between gap-3">
-              <div>
-                <p className="m-0 font-mono text-[9.5px] uppercase tracking-[0.1em] text-acid">
-                  Multi-organization workspace
-                </p>
-                <h2 id="create-org-heading" className="mb-1 mt-1.5 text-[20px] font-semibold tracking-[-0.03em]">
-                  Create Organization
-                </h2>
-                <p className="m-0 text-[12.5px] text-muted">
-                  Batches, invoices, emails and audit records stay scoped to this legal entity.
-                </p>
-              </div>
-              <button
-                type="button"
-                aria-label="Dismiss modal"
-                onClick={() => setShowCreateOrg(false)}
-                className="rounded-lg border border-white/10 p-1.5 text-muted hover:text-ink"
-              >
-                <X size={14} />
-              </button>
-            </div>
-            <form className="mt-4 grid gap-3" onSubmit={(event) => void handleCreateOrg(event)}>
-              <label className="grid gap-1 text-[12px] text-muted">
-                Organization Name
-                <input
-                  required
-                  className="rounded-lg border border-white/15 bg-elevated px-2.5 py-2 text-[13px] text-ink"
-                  value={newOrgName}
-                  onChange={(event) => setNewOrgName(event.target.value)}
-                  placeholder="e.g. Northwind Global GmbH"
-                />
-              </label>
-              <div className="grid gap-3 sm:grid-cols-2">
-                <label className="grid gap-1 text-[12px] text-muted">
-                  Legal Entity Name
-                  <input
-                    className="rounded-lg border border-white/15 bg-elevated px-2.5 py-2 text-[13px] text-ink"
-                    value={newOrgLegalName}
-                    onChange={(event) => setNewOrgLegalName(event.target.value)}
-                  />
-                </label>
-                <label className="grid gap-1 text-[12px] text-muted">
-                  Tax ID
-                  <input
-                    className="rounded-lg border border-white/15 bg-elevated px-2.5 py-2 text-[13px] text-ink"
-                    value={newOrgTaxId}
-                    onChange={(event) => setNewOrgTaxId(event.target.value)}
-                  />
-                </label>
-              </div>
-              <label className="grid gap-1 text-[12px] text-muted">
-                Registered Address
-                <input
-                  className="rounded-lg border border-white/15 bg-elevated px-2.5 py-2 text-[13px] text-ink"
-                  value={newOrgAddress}
-                  onChange={(event) => setNewOrgAddress(event.target.value)}
-                />
-              </label>
-              <label className="grid gap-1 text-[12px] text-muted">
-                Default AI Policy Cap (USD)
-                <input
-                  type="number"
-                  min="1"
-                  step="1"
-                  className="rounded-lg border border-white/15 bg-elevated px-2.5 py-2 text-[13px] text-ink"
-                  value={newOrgCap}
-                  onChange={(event) => setNewOrgCap(event.target.value)}
-                />
-              </label>
-              {error ? (
-                <p role="alert" className="m-0 rounded-lg border border-red-glow/25 bg-red-glow/[0.08] px-3 py-2 text-[12px] text-red-200">
-                  {error}
-                </p>
-              ) : null}
-              <div className="mt-1 flex justify-end gap-2">
-                <button
-                  type="button"
-                  onClick={() => setShowCreateOrg(false)}
-                  className="rounded-lg border border-white/15 px-3 py-2 text-[12.5px] font-medium text-muted hover:text-ink"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={busy || newOrgName.trim().length === 0}
-                  className="rounded-lg bg-acid px-3 py-2 text-[12.5px] font-semibold text-black disabled:opacity-40"
-                >
-                  {busy ? "Creating…" : "Create Organization"}
-                </button>
-              </div>
-            </form>
+      <Modal
+        open={showCreateOrg}
+        onClose={() => setShowCreateOrg(false)}
+        title="Create Organization"
+        description="Batches, invoices, emails and audit records stay scoped to this legal entity."
+        footer={
+          <>
+            <Button variant="secondary" onClick={() => setShowCreateOrg(false)} disabled={busy}>
+              Cancel
+            </Button>
+            <Button
+              type="submit"
+              form="create-org-form"
+              variant="primary"
+              loading={busy}
+              disabled={busy || newOrgName.trim().length === 0}
+            >
+              {busy ? "Creating…" : "Create Organization"}
+            </Button>
+          </>
+        }
+      >
+        <form id="create-org-form" className="grid gap-3.5" onSubmit={(event) => void handleCreateOrg(event)}>
+          <div>
+            <label htmlFor="create-org-name" className="mb-1.5 block text-[12.5px] font-medium text-ds-ink">
+              Organization Name
+            </label>
+            <Input
+              id="create-org-name"
+              required
+              value={newOrgName}
+              onChange={(event) => setNewOrgName(event.target.value)}
+              placeholder="e.g. Northwind Global GmbH"
+              autoComplete="organization"
+            />
           </div>
-        </div>
-      ) : null}
+          <div className="grid gap-3.5 sm:grid-cols-2">
+            <div>
+              <label htmlFor="create-org-legal" className="mb-1.5 block text-[12.5px] font-medium text-ds-ink">
+                Legal Entity Name
+              </label>
+              <Input
+                id="create-org-legal"
+                value={newOrgLegalName}
+                onChange={(event) => setNewOrgLegalName(event.target.value)}
+              />
+            </div>
+            <div>
+              <label htmlFor="create-org-tax" className="mb-1.5 block text-[12.5px] font-medium text-ds-ink">
+                Tax ID
+              </label>
+              <Input
+                id="create-org-tax"
+                value={newOrgTaxId}
+                onChange={(event) => setNewOrgTaxId(event.target.value)}
+              />
+            </div>
+          </div>
+          <div>
+            <label htmlFor="create-org-address" className="mb-1.5 block text-[12.5px] font-medium text-ds-ink">
+              Registered Address
+            </label>
+            <Input
+              id="create-org-address"
+              value={newOrgAddress}
+              onChange={(event) => setNewOrgAddress(event.target.value)}
+            />
+          </div>
+          <div>
+            <label htmlFor="create-org-cap" className="mb-1.5 block text-[12.5px] font-medium text-ds-ink">
+              Default AI Policy Cap (USD)
+            </label>
+            <Input
+              id="create-org-cap"
+              type="number"
+              min="1"
+              step="1"
+              value={newOrgCap}
+              onChange={(event) => setNewOrgCap(event.target.value)}
+            />
+          </div>
+          {error ? (
+            <p
+              role="alert"
+              className="m-0 flex items-start gap-2 rounded-[12px] border border-ds-red/15 bg-ds-red-soft px-3.5 py-3 text-[12.5px] leading-relaxed text-ds-red"
+            >
+              <Icon name="alert" size={16} className="mt-0.5 shrink-0" />
+              <span>{error}</span>
+            </p>
+          ) : null}
+        </form>
+      </Modal>
     </div>
   );
 }
