@@ -11,6 +11,7 @@ const nextConfig: NextConfig = {
     "pg",
     "drizzle-orm",
     "@electric-sql/pglite",
+    "nodemailer",
   ],
   webpack: (config) => {
     config.resolve.fallback = {

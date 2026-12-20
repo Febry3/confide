@@ -1,4 +1,5 @@
 import crypto from "node:crypto";
+import nodemailer from "nodemailer";
 import { z } from "zod";
 import { getConfig } from "../config";
 import { getDb } from "../db/client";
@@ -20,9 +21,11 @@ export type EmailDeliveryInput = {
   batchId?: string | null;
 };
 
+export type EmailDeliveryMode = "sandbox" | "resend" | "gmail";
+
 export type EmailDeliveryAdapter = {
   readonly name: string;
-  readonly deliveryMode: "sandbox" | "resend";
+  readonly deliveryMode: EmailDeliveryMode;
   deliver(input: EmailDeliveryInput): Promise<StoredEmail>;
 };
 
@@ -35,7 +38,7 @@ async function appendEmailRecord(record: StoredEmail): Promise<StoredEmail> {
 function baseRecord(
   input: EmailDeliveryInput,
   fields: {
-    deliveryMode: "sandbox" | "resend";
+    deliveryMode: EmailDeliveryMode;
     status: "delivered_sandbox" | "sent" | "failed";
     providerMessageId: string | null;
   },
@@ -149,9 +152,89 @@ export function createResendEmailAdapter(options: {
   };
 }
 
+
+export function parseGmailSmtpTimeoutMs(value: string): number {
+  const match = /^(\d+(?:\.\d+)?)\s*(ms|s|m)?$/i.exec(value.trim());
+  if (!match) return 30000;
+  const amount = Number(match[1]);
+  const unit = (match[2] ?? "s").toLowerCase();
+  if (!Number.isFinite(amount) || amount <= 0) return 30000;
+  const multiplier = unit === "ms" ? 1 : unit === "m" ? 60000 : 1000;
+  return Math.max(1000, Math.round(amount * multiplier));
+}
+
+export function createGmailSmtpEmailAdapter(options: {
+  gmailUsername: string;
+  gmailAppPassword: string;
+  fromName: string;
+  smtpTimeout: string;
+}): EmailDeliveryAdapter {
+  const username = options.gmailUsername.trim();
+  const password = options.gmailAppPassword.replace(/\s+/g, "");
+  if (username === "" || password === "") {
+    throw new EmailDomainError(
+      "EMAIL_NOT_CONFIGURED",
+      "Email live mode with provider=gmail requires GMAIL_USERNAME and GMAIL_APP_PASSWORD",
+      503,
+    );
+  }
+  const timeoutMs = parseGmailSmtpTimeoutMs(options.smtpTimeout);
+  const transport = nodemailer.createTransport({
+    host: "smtp.gmail.com",
+    port: 465,
+    secure: true,
+    auth: {
+      user: username,
+      pass: password,
+    },
+    connectionTimeout: timeoutMs,
+    greetingTimeout: timeoutMs,
+    socketTimeout: timeoutMs,
+  });
+  return {
+    name: "gmail-smtp",
+    deliveryMode: "gmail",
+    async deliver(input) {
+      const senderName = options.fromName.trim() || username;
+      try {
+        const info = await transport.sendMail({
+          from: `${senderName} <${username}>`,
+          to: input.recipientEmail,
+          subject: input.subject,
+          html: input.html,
+          text: input.text,
+        });
+        const record = baseRecord(input, {
+          deliveryMode: "gmail",
+          status: "sent",
+          providerMessageId:
+            typeof info.messageId === "string" && info.messageId.trim() !== ""
+              ? info.messageId
+              : `gmail_${crypto.randomBytes(6).toString("hex")}`,
+        });
+        return await appendEmailRecord(record);
+      } catch (error) {
+        throw new EmailDomainError(
+          "EMAIL_DELIVERY_FAILED",
+          `Gmail SMTP email dispatch failed: ${error instanceof Error ? error.message : "unknown error"}`,
+          502,
+        );
+      }
+    },
+  };
+}
+
 export function getEmailDeliveryAdapter(): EmailDeliveryAdapter {
   const config = getConfig();
   if (config.email.adapterMode === "live") {
+    if (config.email.provider === "gmail") {
+      return createGmailSmtpEmailAdapter({
+        gmailUsername: config.email.gmailUsername,
+        gmailAppPassword: config.email.gmailAppPassword,
+        fromName: config.email.fromName,
+        smtpTimeout: config.email.gmailSmtpTimeout,
+      });
+    }
     return createResendEmailAdapter({
       resendApiKey: config.email.resendApiKey,
       fromEmail: config.email.fromEmail,

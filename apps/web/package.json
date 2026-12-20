@@ -25,6 +25,7 @@
     "drizzle-orm": "^0.45.4",
     "lucide-react": "^1.94.0",
     "next": "^16.5.1",
+    "nodemailer": "^10.6.8",
     "passkey-kit": "^0.20.1",
     "pg": "^8.23.1",
     "react": "^19.2.3",
@@ -34,6 +35,7 @@
   },
   "devDependencies": {
     "@tailwindcss/postcss": "^4.3.5",
+    "@types/nodemailer": "^8.0.2",
     "@types/pg": "^8.23.1",
     "@types/react": "^19.2.7",
     "@types/react-dom": "^19.2.3",

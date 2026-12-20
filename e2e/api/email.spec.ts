@@ -62,14 +62,23 @@ test.describe("Private email dispatch, Sandbox Inbox adapter & confidential clai
     expect(response.status()).toBe(200);
   });
 
-  test("validates [email] config: stub works out of box and live mode requires Resend credentials", () => {
-    const previousMode = process.env.EMAIL_ADAPTER_MODE;
-    const previousKey = process.env.EMAIL_RESEND_API_KEY;
-    const previousFrom = process.env.EMAIL_FROM_EMAIL;
+  test("validates [email] config: stub works out of box and live mode requires Resend or Gmail credentials", () => {
+    const managedKeys = [
+      "EMAIL_ADAPTER_MODE",
+      "EMAIL_PROVIDER",
+      "EMAIL_RESEND_API_KEY",
+      "EMAIL_FROM_EMAIL",
+      "EMAIL_FROM_NAME",
+      "GMAIL_USERNAME",
+      "GMAIL_APP_PASSWORD",
+      "GMAIL_FROM_NAME",
+      "GMAIL_SMTP_TIMEOUT",
+    ] as const;
+    const previous = new Map<string, string | undefined>(
+      managedKeys.map((key) => [key, process.env[key]]),
+    );
     try {
-      delete process.env.EMAIL_ADAPTER_MODE;
-      delete process.env.EMAIL_RESEND_API_KEY;
-      delete process.env.EMAIL_FROM_EMAIL;
+      for (const key of managedKeys) delete process.env[key];
       const stubConfig = buildConfig();
       expect(stubConfig.email.adapterMode).toBe("stub");
 
@@ -82,16 +91,36 @@ test.describe("Private email dispatch, Sandbox Inbox adapter & confidential clai
       const liveConfig = buildConfig();
       expect(liveConfig.email).toMatchObject({
         adapterMode: "live",
+        provider: "resend",
         resendApiKey: "re_sandbox_test_key",
         fromEmail: "payroll@example.com",
       });
+
+      process.env.EMAIL_PROVIDER = "gmail";
+      delete process.env.GMAIL_USERNAME;
+      delete process.env.GMAIL_APP_PASSWORD;
+      expect(() => buildConfig()).toThrow(/Invalid configuration/);
+
+      process.env.GMAIL_USERNAME = "sender@gmail.com";
+      process.env.GMAIL_APP_PASSWORD = "abcd efgh ijkl mnop";
+      process.env.GMAIL_FROM_NAME = "KailoPay";
+      process.env.GMAIL_SMTP_TIMEOUT = "30s";
+      const gmailConfig = buildConfig();
+      expect(gmailConfig.email).toMatchObject({
+        adapterMode: "live",
+        provider: "gmail",
+        gmailUsername: "sender@gmail.com",
+        gmailAppPassword: "abcd efgh ijkl mnop",
+        fromEmail: "sender@gmail.com",
+        fromName: "KailoPay",
+        gmailSmtpTimeout: "30s",
+      });
     } finally {
-      if (previousMode === undefined) delete process.env.EMAIL_ADAPTER_MODE;
-      else process.env.EMAIL_ADAPTER_MODE = previousMode;
-      if (previousKey === undefined) delete process.env.EMAIL_RESEND_API_KEY;
-      else process.env.EMAIL_RESEND_API_KEY = previousKey;
-      if (previousFrom === undefined) delete process.env.EMAIL_FROM_EMAIL;
-      else process.env.EMAIL_FROM_EMAIL = previousFrom;
+      for (const key of managedKeys) {
+        const value = previous.get(key);
+        if (value === undefined) delete process.env[key];
+        else process.env[key] = value;
+      }
     }
   });
 

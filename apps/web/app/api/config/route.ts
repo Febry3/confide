@@ -25,6 +25,7 @@ export async function GET() {
     trustlessWorkAdapterMode: config.trustlessWork.adapterMode,
     email: {
       adapterMode: config.email.adapterMode,
+      provider: config.email.provider,
       fromEmail: config.email.fromEmail,
       fromName: config.email.fromName,
     },
