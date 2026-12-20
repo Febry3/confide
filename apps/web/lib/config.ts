@@ -97,6 +97,13 @@ const EmailSchema = z
 const ZkSchema = z.object({
   adapterMode: AdapterModeSchema,
   circuitArtifactsDir: z.string().min(1),
+  artifactsBaseUrl: z
+    .string()
+    .default("")
+    .refine(
+      (value) => value === "" || /^https?:\/\//i.test(value),
+      "zk.artifacts_base_url must be a valid http:// or https:// URL when set",
+    ),
   circuitDepth: z.number().int().min(2).max(32),
   claimSigningSecret: z.string(),
   setupEntropy: z.string(),
@@ -113,6 +120,7 @@ const DatabaseBaseSchema = z.object({
   url: z.string().default(""),
   pgliteDataDir: z.string().min(1).default(".data/pglite"),
   ssl: DatabaseSslSchema.default("disable"),
+  maxConnections: z.number().int().min(1).max(50).default(10),
 });
 
 const DatabaseSchema = DatabaseBaseSchema.superRefine((value, context) => {
@@ -229,6 +237,7 @@ export const ConfigSchema = z.object({
     url: "",
     pgliteDataDir: ".data/pglite",
     ssl: "disable",
+    maxConnections: 10,
   }),
 });
 
@@ -464,6 +473,10 @@ export function buildConfig(): AppConfig {
         "ZK_CIRCUIT_ARTIFACTS_DIR",
         get("zk", "circuit_artifacts_dir", "circom/build"),
       ),
+      artifactsBaseUrl: firstNonEmpty(
+        env("ZK_ARTIFACTS_BASE_URL", ""),
+        get("zk", "artifacts_base_url", ""),
+      ).replace(/\/+$/, ""),
       circuitDepth:
         optionalNumber(process.env.ZK_CIRCUIT_DEPTH) ??
         optionalNumber(get("zk", "circuit_depth")) ??
@@ -492,6 +505,10 @@ export function buildConfig(): AppConfig {
       url: databaseUrl,
       pgliteDataDir,
       ssl: configuredSsl || defaultSsl,
+      maxConnections:
+        optionalNumber(process.env.DATABASE_MAX_CONNECTIONS) ??
+        optionalNumber(get("database", "max_connections")) ??
+        10,
     },
   };
 

@@ -87,7 +87,7 @@ function createRuntime(): DatabaseRuntime {
       ? new Pool({
           connectionString: config.url,
           ssl: pgSslConfig(config.ssl),
-          max: 10,
+          max: config.maxConnections,
         })
       : null;
   const pglite =
