@@ -1,6 +1,7 @@
 import { getSessionPayloadFromRequest } from "./session";
 import { AuthDomainError, resolveSessionContext } from "./service";
 import type { SessionContext } from "./service";
+import { isAdminRole, isApproverRole, isMakerRole } from "./roles";
 
 export async function requireSessionContext(request: Request): Promise<SessionContext> {
   const payload = getSessionPayloadFromRequest(request);
@@ -16,4 +17,34 @@ export async function requireSessionContext(request: Request): Promise<SessionCo
     );
   }
   return context;
+}
+
+export function assertMakerRole(context: SessionContext, action = "perform this action"): void {
+  if (!isMakerRole(context.role)) {
+    throw new AuthDomainError(
+      "ROLE_FORBIDDEN",
+      `Finance Admin (maker) role is required to ${action}`,
+      403,
+    );
+  }
+}
+
+export function assertApproverRole(context: SessionContext, action = "perform this action"): void {
+  if (!isApproverRole(context.role)) {
+    throw new AuthDomainError(
+      "ROLE_FORBIDDEN",
+      `MPC Approver (checker) role is required to ${action}`,
+      403,
+    );
+  }
+}
+
+export function assertAdminRole(context: SessionContext, action = "perform this action"): void {
+  if (!isAdminRole(context.role)) {
+    throw new AuthDomainError(
+      "ROLE_FORBIDDEN",
+      `Organization admin role is required to ${action}`,
+      403,
+    );
+  }
 }

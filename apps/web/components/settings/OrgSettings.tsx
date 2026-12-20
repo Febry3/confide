@@ -20,6 +20,9 @@ import {
 } from "@/lib/auth/schema";
 import type { AuditEvent, Organization } from "@/lib/auth/schema";
 import { formatTimestamp } from "@/lib/design-system/format";
+import { ui } from "@/lib/ui";
+import { MemberListResponseSchema } from "@/lib/members/schema";
+import type { Member, OrganizationInvite } from "@/lib/members/schema";
 
 const TEAM_ROLES = [
   {
@@ -56,12 +59,23 @@ export default function OrgSettings() {
   const [taxId, setTaxId] = useState("");
   const [address, setAddress] = useState("");
   const [policyCapUsd, setPolicyCapUsd] = useState("10000");
+  const [members, setMembers] = useState<Member[]>([]);
+  const [invites, setInvites] = useState<OrganizationInvite[]>([]);
+  const [inviteEmail, setInviteEmail] = useState("");
+  const [inviteName, setInviteName] = useState("");
+  const [inviteRole, setInviteRole] = useState<"finance_admin" | "mpc_approver" | "compliance_auditor">(
+    "mpc_approver",
+  );
+  const [memberBusy, setMemberBusy] = useState<string | null>(null);
+  const [memberFeedback, setMemberFeedback] = useState<string | null>(null);
+  const [memberError, setMemberError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     try {
-      const [orgResponse, auditResponse] = await Promise.all([
+      const [orgResponse, auditResponse, membersResponse] = await Promise.all([
         fetch("/api/orgs/active"),
         fetch("/api/audit/events"),
+        fetch("/api/members"),
       ]);
       const orgPayload: unknown = await orgResponse.json();
       if (!orgResponse.ok) {
@@ -80,6 +94,13 @@ export default function OrgSettings() {
       setAddress(parsedOrg.data.org.address);
       setPolicyCapUsd(String(parsedOrg.data.org.defaultPolicyCapUsd));
 
+      if (membersResponse.ok) {
+        const parsedMembers = MemberListResponseSchema.safeParse(await membersResponse.json());
+        if (parsedMembers.success) {
+          setMembers(parsedMembers.data.members);
+          setInvites(parsedMembers.data.invites);
+        }
+      }
       if (auditResponse.ok) {
         const auditPayload: unknown = await auditResponse.json();
         const parsedAudit = AuditEventListResponseSchema.safeParse(auditPayload);
@@ -150,6 +171,81 @@ export default function OrgSettings() {
       setError(err instanceof Error ? err.message : "Network error saving settings");
     } finally {
       setSaving(false);
+    }
+  }
+
+  async function handleMemberRoleChange(userId: string, role: string) {
+    setMemberBusy(userId);
+    setMemberError(null);
+    setMemberFeedback(null);
+    try {
+      const response = await fetch(`/api/members/${encodeURIComponent(userId)}`, {
+        method: "PATCH",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ role }),
+      });
+      const payload: unknown = await response.json();
+      if (!response.ok) {
+        setMemberError(
+          typeof payload === "object" &&
+            payload !== null &&
+            "error" in payload &&
+            typeof payload.error === "object" &&
+            payload.error !== null &&
+            "message" in payload.error &&
+            typeof payload.error.message === "string"
+            ? payload.error.message
+            : `Role update failed with HTTP ${response.status}`,
+        );
+        return;
+      }
+      setMemberFeedback(`Updated member role to ${role}`);
+      await load();
+    } catch (err) {
+      setMemberError(err instanceof Error ? err.message : "Network error updating member role");
+    } finally {
+      setMemberBusy(null);
+    }
+  }
+
+  async function handleInviteMember(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setMemberBusy("invite");
+    setMemberError(null);
+    setMemberFeedback(null);
+    try {
+      const response = await fetch("/api/members", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          email: inviteEmail.trim(),
+          ...(inviteName.trim() !== "" ? { name: inviteName.trim() } : {}),
+          role: inviteRole,
+        }),
+      });
+      const payload: unknown = await response.json();
+      if (!response.ok) {
+        setMemberError(
+          typeof payload === "object" &&
+            payload !== null &&
+            "error" in payload &&
+            typeof payload.error === "object" &&
+            payload.error !== null &&
+            "message" in payload.error &&
+            typeof payload.error.message === "string"
+            ? payload.error.message
+            : `Invite failed with HTTP ${response.status}`,
+        );
+        return;
+      }
+      setMemberFeedback(`Invited ${inviteEmail.trim()} as ${inviteRole}`);
+      setInviteEmail("");
+      setInviteName("");
+      await load();
+    } catch (err) {
+      setMemberError(err instanceof Error ? err.message : "Network error inviting member");
+    } finally {
+      setMemberBusy(null);
     }
   }
 
@@ -303,6 +399,109 @@ export default function OrgSettings() {
                   </div>
                 );
               })}
+            </div>
+
+            <div className="mt-5 border-t border-white/[0.08] pt-4" aria-labelledby="team-members-heading">
+              <div className="flex items-center gap-2">
+                <Users size={15} className="text-acid" aria-hidden="true" />
+                <h2 id="team-members-heading" className="m-0 text-[15px] font-semibold tracking-[-0.02em]">
+                  Team Members &amp; Role Assignment
+                </h2>
+              </div>
+              <p className="m-0 mt-1 text-[11.5px] text-muted">
+                Assign enforced roles to real members. Only admins can change roles or invite members.
+              </p>
+              {memberError ? (
+                <p role="alert" className="mb-0 mt-2 rounded-lg border border-red-glow/25 bg-red-glow/[0.08] px-3 py-2 text-[12px] text-red-200">
+                  {memberError}
+                </p>
+              ) : null}
+              {memberFeedback ? (
+                <p role="status" className="mb-0 mt-2 rounded-lg border border-emerald-glow/25 bg-emerald-glow/[0.08] px-3 py-2 text-[12px] text-emerald-200">
+                  {memberFeedback}
+                </p>
+              ) : null}
+              <ul className="m-0 mt-3 grid list-none gap-2 p-0" aria-label="Organization members">
+                {members.map((member) => (
+                  <li
+                    key={member.userId}
+                    className="flex flex-wrap items-center justify-between gap-2 rounded-[11px] border border-white/[0.08] bg-white/[0.02] px-3 py-2.5"
+                    data-testid={`member-${member.email}`}
+                  >
+                    <div className="min-w-0">
+                      <div className="text-[12.5px] font-medium text-ink">{member.name}</div>
+                      <div className="font-mono text-[10.5px] text-dim">{member.email}</div>
+                    </div>
+                    <select
+                      aria-label={`Role for ${member.email}`}
+                      value={member.role}
+                      disabled={memberBusy === member.userId}
+                      onChange={(event) => void handleMemberRoleChange(member.userId, event.target.value)}
+                      className={`${ui.input} w-[210px]`}
+                    >
+                      {member.role === "finance_admin_approver" ? (
+                        <option value="finance_admin_approver">Finance Admin + MPC Approver (Demo)</option>
+                      ) : null}
+                      <option value="finance_admin">Finance Admin (Maker)</option>
+                      <option value="mpc_approver">MPC Approver (Checker)</option>
+                      <option value="compliance_auditor">Compliance Auditor</option>
+                    </select>
+                  </li>
+                ))}
+              </ul>
+              <form className="mt-3 grid gap-2 rounded-[11px] border border-white/[0.08] bg-white/[0.02] p-3 sm:grid-cols-[1fr_1fr_auto_auto]" onSubmit={(event) => void handleInviteMember(event)}>
+                <input
+                  aria-label="Invite member email"
+                  type="email"
+                  required
+                  value={inviteEmail}
+                  onChange={(event) => setInviteEmail(event.target.value)}
+                  placeholder="teammate@company.com"
+                  className={ui.input}
+                />
+                <input
+                  aria-label="Invite member name"
+                  value={inviteName}
+                  onChange={(event) => setInviteName(event.target.value)}
+                  placeholder="Name (optional)"
+                  className={ui.input}
+                />
+                <select
+                  aria-label="Invite member role"
+                  value={inviteRole}
+                  onChange={(event) =>
+                    setInviteRole(
+                      event.target.value as "finance_admin" | "mpc_approver" | "compliance_auditor",
+                    )
+                  }
+                  className={ui.input}
+                >
+                  <option value="finance_admin">Finance Admin</option>
+                  <option value="mpc_approver">MPC Approver</option>
+                  <option value="compliance_auditor">Compliance Auditor</option>
+                </select>
+                <button
+                  type="submit"
+                  disabled={memberBusy === "invite"}
+                  className={ui.btnAccent}
+                >
+                  {memberBusy === "invite" ? "Inviting…" : "Invite member"}
+                </button>
+              </form>
+              {invites.length > 0 ? (
+                <div className="mt-3">
+                  <div className="font-mono text-[9.5px] uppercase tracking-[0.08em] text-dim">
+                    Pending invitations
+                  </div>
+                  <ul className="m-0 mt-1.5 grid list-none gap-1.5 p-0">
+                    {invites.map((invite) => (
+                      <li key={invite.id} className="rounded-lg border border-white/[0.07] bg-white/[0.02] px-2.5 py-2 font-mono text-[10.5px] text-muted">
+                        {invite.email} · {invite.role} · {invite.status}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ) : null}
             </div>
           </div>
         </section>

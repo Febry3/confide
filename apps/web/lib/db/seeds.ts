@@ -1,4 +1,4 @@
-import { createDemoAuthState } from "../auth/seed";
+import { createDemoAuthState, demoUserRole } from "../auth/seed";
 import { organizationMembers, organizations, users } from "./schema";
 import { seedDefaultTemplatesForOrg } from "./seed-templates";
 import { slugifyOrganizationName } from "./slug";
@@ -31,7 +31,7 @@ export async function seedDatabase(db: AppDatabase): Promise<void> {
           id: user.id,
           email: user.email.toLowerCase(),
           name: user.name,
-          role: "finance_admin",
+          role: demoUserRole(user.id),
           passwordHash: user.passwordHash,
           passwordSalt: user.passwordSalt,
           createdAt: new Date(user.createdAt),
@@ -43,7 +43,7 @@ export async function seedDatabase(db: AppDatabase): Promise<void> {
           .values({
             organizationId: orgId,
             userId: user.id,
-            role: "finance_admin",
+            role: demoUserRole(user.id),
             createdAt: new Date(user.createdAt),
           })
           .onConflictDoNothing();

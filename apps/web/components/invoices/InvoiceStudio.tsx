@@ -82,6 +82,7 @@ export default function InvoiceStudio() {
   const [aiAdapter, setAiAdapter] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [sendingEmailId, setSendingEmailId] = useState<string | null>(null);
+  const [draftBusyId, setDraftBusyId] = useState<string | null>(null);
 
   const [recipientName, setRecipientName] = useState("");
   const [recipientEmail, setRecipientEmail] = useState("");
@@ -341,6 +342,39 @@ export default function InvoiceStudio() {
       setError(err instanceof Error ? err.message : "Network error sending invoice email");
     } finally {
       setSendingEmailId(null);
+    }
+  }
+
+  async function handleCreateDraftFromInvoice(invoice: StoredInvoice) {
+    setDraftBusyId(invoice.id);
+    setError(null);
+    setStatusMessage(null);
+    try {
+      const response = await fetch("/api/drafts", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ source: "invoice-import", invoiceIds: [invoice.id] }),
+      });
+      const payload: unknown = await response.json();
+      if (!response.ok) {
+        setError(extractError(payload, `Draft creation failed with HTTP ${response.status}`));
+        return;
+      }
+      const draftId =
+        typeof payload === "object" &&
+        payload !== null &&
+        "id" in payload &&
+        typeof payload.id === "string"
+          ? payload.id
+          : "";
+      setStatusMessage(
+        `Created payroll draft ${draftId} from invoice ${invoice.id}. Open Approval Queue to review and submit.`,
+      );
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Network error creating payroll draft");
+    } finally {
+      setDraftBusyId(null);
     }
   }
 
@@ -912,6 +946,17 @@ export default function InvoiceStudio() {
                               {sendingEmailId === invoice.id
                                 ? "Sending email…"
                                 : "Send to Employee Email"}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => void handleCreateDraftFromInvoice(invoice)}
+                              disabled={draftBusyId === invoice.id}
+                              className="inline-flex w-fit items-center gap-1 rounded-lg border border-white/15 bg-white/[0.04] px-2.5 py-1.5 text-[11.5px] font-semibold text-ink disabled:opacity-50"
+                            >
+                              <FileText size={11} />{" "}
+                              {draftBusyId === invoice.id
+                                ? "Creating draft…"
+                                : "Create Payroll Draft"}
                             </button>
                             <Link href="/employer" className="inline-flex items-center gap-1 text-muted hover:text-ink hover:underline">
                               <FileText size={11} /> Queue in Payroll Run

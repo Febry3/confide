@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { UserRoleSchema } from "./roles";
 
 export const OrganizationSchema = z.object({
   id: z.string().min(1),
@@ -102,6 +103,7 @@ export const SessionResponseSchema = z.object({
   authenticated: z.boolean(),
   user: PublicUserSchema.nullable().optional(),
   activeOrg: OrganizationSchema.nullable().optional(),
+  activeOrgRole: UserRoleSchema.optional(),
   organizations: z.array(OrganizationSchema),
 });
 export type SessionResponse = z.infer<typeof SessionResponseSchema>;

@@ -1,6 +1,15 @@
 import {
   ANDES_ORG_ID,
   ANDES_ORG_NAME,
+  DEMO_AUDITOR_EMAIL,
+  DEMO_AUDITOR_NAME,
+  DEMO_AUDITOR_USER_ID,
+  DEMO_CHECKER_EMAIL,
+  DEMO_CHECKER_NAME,
+  DEMO_CHECKER_USER_ID,
+  DEMO_MAKER_EMAIL,
+  DEMO_MAKER_NAME,
+  DEMO_MAKER_USER_ID,
   DEMO_ORG_ID,
   DEMO_ORG_NAME,
   DEMO_USER_EMAIL,
@@ -60,7 +69,48 @@ export function createDemoAuthState(): AuthStoreState {
         organizationIds: [DEMO_ORG_ID, ANDES_ORG_ID],
         createdAt: DEMO_CREATED_AT,
       },
+      {
+        id: DEMO_MAKER_USER_ID,
+        email: DEMO_MAKER_EMAIL,
+        name: DEMO_MAKER_NAME,
+        passwordHash: demoPasswordHash(),
+        passwordSalt: DEMO_PASSWORD_SALT,
+        organizationIds: [DEMO_ORG_ID],
+        createdAt: DEMO_CREATED_AT,
+      },
+      {
+        id: DEMO_CHECKER_USER_ID,
+        email: DEMO_CHECKER_EMAIL,
+        name: DEMO_CHECKER_NAME,
+        passwordHash: demoPasswordHash(),
+        passwordSalt: DEMO_PASSWORD_SALT,
+        organizationIds: [DEMO_ORG_ID],
+        createdAt: DEMO_CREATED_AT,
+      },
+      {
+        id: DEMO_AUDITOR_USER_ID,
+        email: DEMO_AUDITOR_EMAIL,
+        name: DEMO_AUDITOR_NAME,
+        passwordHash: demoPasswordHash(),
+        passwordSalt: DEMO_PASSWORD_SALT,
+        organizationIds: [DEMO_ORG_ID],
+        createdAt: DEMO_CREATED_AT,
+      },
     ],
     auditEvents: [],
   });
+}
+
+export function demoUserRole(userId: string): string {
+  switch (userId) {
+    case DEMO_MAKER_USER_ID:
+      return "finance_admin";
+    case DEMO_CHECKER_USER_ID:
+      return "mpc_approver";
+    case DEMO_AUDITOR_USER_ID:
+      return "compliance_auditor";
+    case DEMO_USER_ID:
+    default:
+      return "finance_admin_approver";
+  }
 }

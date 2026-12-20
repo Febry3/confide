@@ -22,6 +22,13 @@
       "when": 1797751221120,
       "tag": "0002_damp_clea",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1797751617349,
+      "tag": "0003_open_tarantula",
+      "breakpoints": true
     }
   ]
 }

@@ -54,11 +54,19 @@ export default function LoginForm({ initialNext }: { initialNext?: string }) {
     window.location.assign(nextPath);
   }
 
-  async function handleDemo() {
+  async function handleDemo(role?: "maker" | "checker" | "auditor") {
     setBusy(true);
     setError(null);
     try {
-      const response = await fetch("/api/auth/demo", { method: "POST" });
+      const response = await fetch("/api/auth/demo", {
+        method: "POST",
+        ...(role
+          ? {
+              headers: { "content-type": "application/json" },
+              body: JSON.stringify({ role }),
+            }
+          : {}),
+      });
       await finishAuth(response, `Demo login failed with HTTP ${response.status}`);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Network error during demo login");
@@ -205,6 +213,30 @@ export default function LoginForm({ initialNext }: { initialNext?: string }) {
               </span>
               <ArrowRight size={16} className="shrink-0 text-acid" aria-hidden="true" />
             </button>
+
+            <div className="mt-2.5 grid grid-cols-3 gap-1.5" aria-label="One-click role demo sign-ins">
+              {(
+                [
+                  ["maker", "Demo Maker", "Finance Admin"],
+                  ["checker", "Demo Checker", "MPC Approver"],
+                  ["auditor", "Demo Auditor", "Read-only"],
+                ] as const
+              ).map(([role, label, sublabel]) => (
+                <button
+                  key={role}
+                  type="button"
+                  data-testid={`demo-login-${role}`}
+                  onClick={() => void handleDemo(role)}
+                  disabled={busy}
+                  className="rounded-[10px] border border-white/12 bg-white/[0.03] px-2 py-2 text-left transition-colors hover:border-acid/30 hover:bg-acid/[0.07] disabled:opacity-50"
+                >
+                  <span className="block text-[11px] font-semibold text-ink">{label}</span>
+                  <span className="mt-0.5 block font-mono text-[9px] uppercase tracking-[0.04em] text-dim">
+                    {sublabel}
+                  </span>
+                </button>
+              ))}
+            </div>
 
             <div className="my-5 flex items-center gap-3 text-[10px] uppercase tracking-[0.08em] text-dim">
               <span className="h-px flex-1 bg-white/[0.08]" />

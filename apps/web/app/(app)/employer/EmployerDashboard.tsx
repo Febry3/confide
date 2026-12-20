@@ -24,6 +24,7 @@ import type {
   BatchLockResponse,
 } from "@/lib/batches/schema";
 import { ActiveOrgResponseSchema } from "@/lib/auth/schema";
+import { PayrollDraftSchema } from "@/lib/drafts/schema";
 import { StartPayrollRunResponseSchema } from "@/lib/payees/schema";
 import { InvoiceListResponseSchema } from "@/lib/invoices/schema";
 import type { StoredInvoice } from "@/lib/invoices/schema";
@@ -108,6 +109,13 @@ export default function EmployerDashboard() {
   const [studioImportLoading, setStudioImportLoading] = useState(false);
   const [studioImportError, setStudioImportError] = useState<string | null>(null);
   const [studioImportMessage, setStudioImportMessage] = useState<string | null>(null);
+  const [intakeSource, setIntakeSource] = useState<
+    "manual" | "payee-directory" | "invoice-import"
+  >("manual");
+  const [draftId, setDraftId] = useState<string | null>(null);
+  const [draftBusy, setDraftBusy] = useState(false);
+  const [draftFeedback, setDraftFeedback] = useState<string | null>(null);
+  const [draftError, setDraftError] = useState<string | null>(null);
 
   const counts = useMemo(() => countAnomalies(rows), [rows]);
   const approveDisabled = rows.length === 0 || counts.hasBlockingErrors || loading;
@@ -152,6 +160,9 @@ export default function EmployerDashboard() {
     setPendingBatch(null);
     setTreasuryCheck(null);
     setTreasuryBlockError(null);
+    setDraftId(null);
+    setDraftFeedback(null);
+    setDraftError(null);
   }
 
   async function handleLoadTreasury() {
@@ -287,6 +298,70 @@ export default function EmployerDashboard() {
     }
   }
 
+  async function handleSaveDraft() {
+    if (rows.length === 0) return;
+    setDraftBusy(true);
+    setDraftError(null);
+    setDraftFeedback(null);
+    try {
+      const response = await fetch("/api/drafts", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          source: intakeSource,
+          items: toExtractedPayload(rows),
+        }),
+      });
+      const payload: unknown = await response.json();
+      if (!response.ok) {
+        setDraftError(apiErrorMessage(payload, `Saving payroll draft failed with HTTP ${response.status}`));
+        return;
+      }
+      const parsed = PayrollDraftSchema.safeParse(payload);
+      if (!parsed.success) {
+        setDraftError("Payroll draft response failed schema validation");
+        return;
+      }
+      setDraftId(parsed.data.id);
+      setDraftFeedback(`Saved payroll draft ${parsed.data.id} (${parsed.data.auditSummary.errorCount} error(s))`);
+    } catch (err) {
+      setDraftError(err instanceof Error ? err.message : "Network error saving payroll draft");
+    } finally {
+      setDraftBusy(false);
+    }
+  }
+
+  async function handleSubmitDraft() {
+    if (!draftId) {
+      setDraftError("Save the payroll draft before submitting it for approval");
+      return;
+    }
+    setDraftBusy(true);
+    setDraftError(null);
+    setDraftFeedback(null);
+    try {
+      const response = await fetch(`/api/drafts/${encodeURIComponent(draftId)}/submit`, {
+        method: "POST",
+      });
+      const payload: unknown = await response.json();
+      if (!response.ok) {
+        setDraftError(apiErrorMessage(payload, `Submitting payroll draft failed with HTTP ${response.status}`));
+        return;
+      }
+      const parsed = PayrollDraftSchema.safeParse(payload);
+      if (!parsed.success) {
+        setDraftError("Payroll draft submit response failed schema validation");
+        return;
+      }
+      setDraftFeedback(`Payroll draft ${parsed.data.id} submitted for approval (${parsed.data.totalUsdc} USDC)`);
+      setFx(parsed.data.quoteSnapshot);
+    } catch (err) {
+      setDraftError(err instanceof Error ? err.message : "Network error submitting payroll draft");
+    } finally {
+      setDraftBusy(false);
+    }
+  }
+
   async function handleLockBatch() {
     if (!fx || !fx.valid || !fx.solvency.balanced || !treasuryReady) return;
     setLocking(true);
@@ -394,6 +469,7 @@ export default function EmployerDashboard() {
       if (!parsed.success) return;
       setPolicyCapUsd(parsed.data.summary.policyCapUsd);
       setAuditResponse(null);
+      setIntakeSource("payee-directory");
       invalidateApproval();
       applyAuditedItems(parsed.data.items);
       setStudioImportMessage(
@@ -452,6 +528,7 @@ export default function EmployerDashboard() {
     setStudioImportMessage(
       `Imported ${selected.length} invoice${selected.length === 1 ? "" : "s"} from Invoice Studio`,
     );
+    setIntakeSource("invoice-import");
     setFiles([]);
     setShowStudioImport(false);
     for (const invoice of selected) {
@@ -500,6 +577,7 @@ export default function EmployerDashboard() {
       const audit: AuditResponse = parsedAudit.data;
       setAuditResponse(audit);
       setPolicyCapUsd(audit.summary.policyCapUsd);
+      setIntakeSource("manual");
       applyAuditedItems(audit.items);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Network error during audit");
@@ -874,6 +952,43 @@ export default function EmployerDashboard() {
           <p className={`${ui.alertBase} ${ui.alertSuccess} mt-3`} role="status">
             Batch approved. Ready for Reflector FX pricing.
           </p>
+        ) : null}
+        {rows.length > 0 ? (
+          <div className="mt-3 rounded-[11px] border border-white/[0.08] bg-white/[0.02] p-3">
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                className={ui.btnSmallSecondary}
+                disabled={draftBusy}
+                onClick={() => void handleSaveDraft()}
+                data-testid="save-payroll-draft"
+              >
+                Save as payroll draft
+              </button>
+              <button
+                type="button"
+                className={ui.btnSmallSecondary}
+                disabled={draftBusy || !draftId}
+                onClick={() => void handleSubmitDraft()}
+                data-testid="submit-payroll-draft"
+              >
+                Submit draft for approval
+              </button>
+              <Link href="/dashboard/approvals" className="text-[11.5px] text-acid hover:underline">
+                Open Approval Queue →
+              </Link>
+            </div>
+            {draftFeedback ? (
+              <p className="mb-0 mt-2 text-[11.5px] text-emerald-200" role="status">
+                {draftFeedback}
+              </p>
+            ) : null}
+            {draftError ? (
+              <p className="mb-0 mt-2 text-[11.5px] text-red-200" role="alert">
+                {draftError}
+              </p>
+            ) : null}
+          </div>
         ) : null}
         {rows.length === 0 ? (
           <p className={`${ui.muted} mb-0`}>

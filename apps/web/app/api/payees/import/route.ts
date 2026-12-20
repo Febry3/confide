@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
-import { resolveSessionContext } from "@/lib/auth/service";
+import { AuthDomainError, resolveSessionContext } from "@/lib/auth/service";
+import { assertMakerRole } from "@/lib/auth/require";
 import { getSessionPayloadFromRequest } from "@/lib/auth/session";
 import { PayeeErrorResponseSchema, PayeeImportRequestSchema } from "@/lib/payees/schema";
 import { PayeeDomainError, importPayeesCsv } from "@/lib/payees/service";
@@ -24,6 +25,14 @@ export async function POST(request: Request) {
   const session = payload ? await resolveSessionContext(payload) : null;
   if (!session) {
     return errorResponse(401, "UNAUTHENTICATED", "Sign in to import payees");
+  }
+  try {
+    assertMakerRole(session, "import payees");
+  } catch (error) {
+    if (error instanceof AuthDomainError) {
+      return errorResponse(error.status, error.code, error.message, error.details);
+    }
+    throw error;
   }
   let csvText = "";
   const contentType = request.headers.get("content-type") ?? "";
@@ -59,6 +68,9 @@ export async function POST(request: Request) {
   } catch (error) {
     if (error instanceof PayeeDomainError) {
       return errorResponse(error.status, error.code, error.message, error.details, error.rowErrors);
+    }
+    if (error instanceof AuthDomainError) {
+      return errorResponse(error.status, error.code, error.message, error.details);
     }
     return errorResponse(
       500,

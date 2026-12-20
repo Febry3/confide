@@ -116,6 +116,24 @@ export async function listOrganizationsForUser(
   return rows.map((row) => mapOrganizationRow(row.organization));
 }
 
+export async function findMembershipRole(
+  db: AppDbClient,
+  userId: string,
+  orgId: string,
+): Promise<string | null> {
+  const [row] = await db
+    .select({ role: organizationMembers.role })
+    .from(organizationMembers)
+    .where(
+      and(
+        eq(organizationMembers.userId, userId),
+        eq(organizationMembers.organizationId, orgId),
+      ),
+    )
+    .limit(1);
+  return row?.role ?? null;
+}
+
 export async function hasOrganizationMembership(
   db: AppDbClient,
   userId: string,
@@ -235,13 +253,14 @@ export async function insertMembership(
   organizationId: string,
   userId: string,
   createdAt: string,
+  role = "finance_admin",
 ): Promise<void> {
   await db
     .insert(organizationMembers)
     .values({
       organizationId,
       userId,
-      role: "finance_admin",
+      role,
       createdAt: new Date(createdAt),
     })
     .onConflictDoNothing();

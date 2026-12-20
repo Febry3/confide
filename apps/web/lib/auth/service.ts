@@ -1,10 +1,14 @@
 import crypto from "node:crypto";
 import {
+  DEMO_AUDITOR_USER_ID,
+  DEMO_CHECKER_USER_ID,
+  DEMO_MAKER_USER_ID,
   DEMO_ORG_ID,
   DEMO_USER_EMAIL,
   DEMO_USER_ID,
-  PRIMARY_DEMO_ORG_ID,
 } from "./constants";
+import { parseStoredRole } from "./roles";
+import type { DemoRole, UserRole } from "./roles";
 import { hashPassword, verifyPassword } from "./password";
 import {
   AuditEventSchema,
@@ -27,6 +31,7 @@ import { getDb } from "../db/client";
 import { isUniqueViolation } from "../db/errors";
 import {
   findDefaultOrPrimaryOrganization,
+  findMembershipRole,
   findOrganizationById,
   findUserByEmail,
   findUserById,
@@ -59,12 +64,14 @@ export class AuthDomainError extends Error {
 export type SessionContext = {
   readonly user: AuthUser;
   readonly activeOrg: Organization;
+  readonly role: UserRole;
   readonly organizations: Organization[];
 };
 
 export type RequestOrgContext = {
   readonly authenticated: boolean;
   readonly user: AuthUser | null;
+  readonly role: UserRole | null;
   readonly org: Organization;
 };
 
@@ -80,10 +87,14 @@ export async function buildSessionResponse(
   const organizations = await listOrganizationsForUser(db, user.id);
   const activeOrg =
     organizations.find((org) => org.id === preferredOrgId) ?? organizations[0] ?? null;
+  const storedRole = activeOrg
+    ? await findMembershipRole(db, user.id, activeOrg.id)
+    : null;
   return SessionResponseSchema.parse({
     authenticated: true,
     user: toPublicUser(user),
     activeOrg,
+    ...(activeOrg ? { activeOrgRole: parseStoredRole(storedRole ?? "finance_admin") } : {}),
     organizations,
   });
 }
@@ -97,10 +108,13 @@ export async function resolveSessionContext(
   if (!user.organizationIds.includes(payload.orgId)) return null;
   const activeOrg = await findOrganizationById(db, payload.orgId);
   if (!activeOrg) return null;
+  const storedRole = await findMembershipRole(db, user.id, activeOrg.id);
+  if (!storedRole) return null;
   const organizations = await listOrganizationsForUser(db, user.id);
   return {
     user,
     activeOrg,
+    role: parseStoredRole(storedRole),
     organizations,
   };
 }
@@ -130,6 +144,7 @@ export async function resolveRequestOrgContext(
       return {
         authenticated: true,
         user: context.user,
+        role: context.role,
         org: context.activeOrg,
       };
     }
@@ -137,6 +152,7 @@ export async function resolveRequestOrgContext(
   return {
     authenticated: false,
     user: null,
+    role: null,
     org: await getDemoOrganization(),
   };
 }
@@ -144,6 +160,7 @@ export async function resolveRequestOrgContext(
 export async function recordAuditEvent(input: {
   orgId: string;
   actorEmail: string;
+  actorName?: string;
   type: string;
   summary: string;
   metadata?: Record<string, string>;
@@ -155,6 +172,38 @@ export async function recordAuditEvent(input: {
 export async function listAuditEvents(orgId: string, limit = 100): Promise<AuditEvent[]> {
   const db = await getDb();
   return listAuditEventRows(db, orgId, limit);
+}
+
+export async function demoLoginForRole(
+  role: DemoRole = "maker",
+): Promise<{ user: AuthUser; org: Organization }> {
+  const targetUserId =
+    role === "checker"
+      ? DEMO_CHECKER_USER_ID
+      : role === "auditor"
+        ? DEMO_AUDITOR_USER_ID
+        : DEMO_MAKER_USER_ID;
+  const db = await getDb();
+  const user = await findUserById(db, targetUserId);
+  if (!user) {
+    throw new AuthDomainError(
+      "DEMO_USER_MISSING",
+      `Demo ${role} user is not available`,
+      500,
+    );
+  }
+  let org = await findOrganizationById(db, DEMO_ORG_ID);
+  if (!org) org = await getDemoOrganization();
+  if (!(await hasOrganizationMembership(db, user.id, org.id))) {
+    const membershipRole =
+      role === "checker"
+        ? "mpc_approver"
+        : role === "auditor"
+          ? "compliance_auditor"
+          : "finance_admin";
+    await insertMembership(db, org.id, user.id, new Date().toISOString(), membershipRole);
+  }
+  return { user, org };
 }
 
 export async function demoLogin(): Promise<{ user: AuthUser; org: Organization }> {
@@ -170,7 +219,13 @@ export async function demoLogin(): Promise<{ user: AuthUser; org: Organization }
     (await listOrganizationsForUser(db, user.id))[0] ??
     (await getDemoOrganization());
   if (!(await hasOrganizationMembership(db, user.id, org.id))) {
-    await insertMembership(db, org.id, user.id, new Date().toISOString());
+    await insertMembership(
+      db,
+      org.id,
+      user.id,
+      new Date().toISOString(),
+      "finance_admin_approver",
+    );
     const refreshed = await findUserById(db, user.id);
     if (refreshed) {
       const refreshedOrgs = await listOrganizationsForUser(db, refreshed.id);

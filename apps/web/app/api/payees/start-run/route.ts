@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
-import { resolveSessionContext } from "@/lib/auth/service";
+import { AuthDomainError, resolveSessionContext } from "@/lib/auth/service";
+import { assertMakerRole } from "@/lib/auth/require";
 import { getSessionPayloadFromRequest } from "@/lib/auth/session";
 import { PayeeErrorResponseSchema, StartPayrollRunRequestSchema } from "@/lib/payees/schema";
 import { PayeeDomainError, startPayrollRunFromPayees } from "@/lib/payees/service";
@@ -24,6 +25,14 @@ export async function POST(request: Request) {
   if (!session) {
     return errorResponse(401, "UNAUTHENTICATED", "Sign in to start a payroll run");
   }
+  try {
+    assertMakerRole(session, "start a payroll run");
+  } catch (error) {
+    if (error instanceof AuthDomainError) {
+      return errorResponse(error.status, error.code, error.message, error.details);
+    }
+    throw error;
+  }
   let body: unknown;
   try {
     body = await request.json();
@@ -47,6 +56,9 @@ export async function POST(request: Request) {
     return NextResponse.json(result, { status: 200 });
   } catch (error) {
     if (error instanceof PayeeDomainError) {
+      return errorResponse(error.status, error.code, error.message, error.details);
+    }
+    if (error instanceof AuthDomainError) {
       return errorResponse(error.status, error.code, error.message, error.details);
     }
     return errorResponse(

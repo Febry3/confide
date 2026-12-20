@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
-import { resolveSessionContext } from "@/lib/auth/service";
+import { AuthDomainError, resolveSessionContext } from "@/lib/auth/service";
+import { assertMakerRole } from "@/lib/auth/require";
 import { getSessionPayloadFromRequest } from "@/lib/auth/session";
 import { PayeeErrorResponseSchema, PayeeUpdateRequestSchema } from "@/lib/payees/schema";
 import { PayeeDomainError, getPayee, updatePayee } from "@/lib/payees/service";
@@ -44,6 +45,14 @@ export async function PATCH(
   const session = await requireOrg(request);
   if (!session) return errorResponse(401, "UNAUTHENTICATED", "Sign in to update this payee");
   const { payeeId } = await context.params;
+  try {
+    assertMakerRole(session, "update payees");
+  } catch (error) {
+    if (error instanceof AuthDomainError) {
+      return errorResponse(error.status, error.code, error.message, error.details);
+    }
+    throw error;
+  }
   let body: unknown;
   try {
     body = await request.json();
@@ -72,6 +81,9 @@ export async function PATCH(
     return NextResponse.json(updated, { status: 200 });
   } catch (error) {
     if (error instanceof PayeeDomainError) {
+      return errorResponse(error.status, error.code, error.message, error.details);
+    }
+    if (error instanceof AuthDomainError) {
       return errorResponse(error.status, error.code, error.message, error.details);
     }
     return errorResponse(

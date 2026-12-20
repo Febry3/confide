@@ -21,6 +21,14 @@ import type {
   StubTreasuryState,
 } from "../fystack/schema";
 import type { PayeeTaxProfile } from "../payees/schema";
+import type {
+  DraftActor,
+  DraftAuditSummary,
+  DraftPayoutItem,
+  DraftSource,
+  DraftStatus,
+} from "../drafts/schema";
+import type { FxQuoteResponse } from "../fx/schema";
 
 type StoredEscrow = {
   adapter: string;
@@ -292,6 +300,60 @@ export const payees = pgTable(
   (table) => [
     uniqueIndex("payees_org_email_unique").on(table.organizationId, table.email),
     index("payees_org_idx").on(table.organizationId, table.createdAt.desc()),
+  ],
+);
+
+export const payrollDrafts = pgTable(
+  "payroll_drafts",
+  {
+    id: text("id").primaryKey(),
+    organizationId: text("organization_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    source: text("source").$type<DraftSource>().notNull().default("manual"),
+    status: text("status").$type<DraftStatus>().notNull().default("draft"),
+    items: jsonb("items").$type<DraftPayoutItem[]>().notNull(),
+    fundingTotalStroops: text("funding_total_stroops").notNull().default("0"),
+    quoteSnapshot: jsonb("quote_snapshot").$type<FxQuoteResponse | null>(),
+    auditSummary: jsonb("audit_summary").$type<DraftAuditSummary>().notNull(),
+    contentHash: text("content_hash").notNull().default(""),
+    approvedContentHash: text("approved_content_hash"),
+    draftedBy: jsonb("drafted_by").$type<DraftActor>().notNull(),
+    approver: jsonb("approver").$type<Omit<DraftActor, "name"> | null>(),
+    rejectionReason: text("rejection_reason"),
+    submittedAt: timestamp("submitted_at", { withTimezone: true, mode: "date" }),
+    approvedAt: timestamp("approved_at", { withTimezone: true, mode: "date" }),
+    rejectedAt: timestamp("rejected_at", { withTimezone: true, mode: "date" }),
+    lockedAt: timestamp("locked_at", { withTimezone: true, mode: "date" }),
+    batchId: text("batch_id"),
+    createdAt: createdAtColumn("created_at"),
+    updatedAt: createdAtColumn("updated_at"),
+  },
+  (table) => [
+    index("payroll_drafts_org_created_idx").on(table.organizationId, table.createdAt.desc()),
+    index("payroll_drafts_org_status_idx").on(table.organizationId, table.status),
+  ],
+);
+
+export const organizationInvites = pgTable(
+  "organization_invites",
+  {
+    id: text("id").primaryKey(),
+    organizationId: text("organization_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    email: text("email").notNull(),
+    name: text("name").notNull().default(""),
+    role: text("role").notNull().default("finance_admin"),
+    invitedByEmail: text("invited_by_email").notNull().default(""),
+    status: text("status").notNull().default("invited"),
+    createdAt: createdAtColumn("created_at"),
+  },
+  (table) => [
+    uniqueIndex("organization_invites_org_email_unique").on(
+      table.organizationId,
+      table.email,
+    ),
   ],
 );
 

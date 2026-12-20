@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { AuthDomainError, resolveSessionContext } from "@/lib/auth/service";
+import { assertMakerRole } from "@/lib/auth/require";
 import { getSessionPayloadFromRequest } from "@/lib/auth/session";
 import {
   PayeeCreateRequestSchema,
@@ -41,6 +42,14 @@ export async function POST(request: Request) {
   const context = payload ? await resolveSessionContext(payload) : null;
   if (!context) {
     return errorResponse(401, "UNAUTHENTICATED", "Sign in to manage payees");
+  }
+  try {
+    assertMakerRole(context, "add payees");
+  } catch (error) {
+    if (error instanceof AuthDomainError) {
+      return errorResponse(error.status, error.code, error.message, error.details);
+    }
+    throw error;
   }
   let body: unknown;
   try {

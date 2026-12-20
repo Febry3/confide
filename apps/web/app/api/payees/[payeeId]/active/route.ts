@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
-import { resolveSessionContext } from "@/lib/auth/service";
+import { AuthDomainError, resolveSessionContext } from "@/lib/auth/service";
+import { assertMakerRole } from "@/lib/auth/require";
 import { getSessionPayloadFromRequest } from "@/lib/auth/session";
 import { PayeeActiveRequestSchema, PayeeErrorResponseSchema } from "@/lib/payees/schema";
 import { PayeeDomainError, setPayeeActive } from "@/lib/payees/service";
@@ -27,6 +28,14 @@ export async function POST(
   if (!session) {
     return errorResponse(401, "UNAUTHENTICATED", "Sign in to change payee status");
   }
+  try {
+    assertMakerRole(session, "change payee status");
+  } catch (error) {
+    if (error instanceof AuthDomainError) {
+      return errorResponse(error.status, error.code, error.message, error.details);
+    }
+    throw error;
+  }
   const { payeeId } = await context.params;
   let body: unknown;
   try {
@@ -48,6 +57,9 @@ export async function POST(
     return NextResponse.json(payee, { status: 200 });
   } catch (error) {
     if (error instanceof PayeeDomainError) {
+      return errorResponse(error.status, error.code, error.message, error.details);
+    }
+    if (error instanceof AuthDomainError) {
       return errorResponse(error.status, error.code, error.message, error.details);
     }
     return errorResponse(
