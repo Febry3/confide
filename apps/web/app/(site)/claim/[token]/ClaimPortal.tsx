@@ -19,6 +19,7 @@ import { appendLocalPayout } from "@/lib/my-payouts/storage";
 import { formatStroops } from "@/lib/fx/math";
 import { formatUsdFromStroops } from "@/lib/design-system/format";
 import { ui } from "@/lib/ui";
+import { toast } from "@/components/design-system/sonner";
 
 type ClaimStage = "idle" | "proving" | "submitting" | "claimed" | "already_claimed" | "error";
 
@@ -37,7 +38,6 @@ export default function ClaimPortal({ token }: { token: string }) {
   const [wallet, setWallet] = useState<PasskeyWallet | null>(null);
   const [passkeyLoading, setPasskeyLoading] = useState(false);
   const [freighterLoading, setFreighterLoading] = useState(false);
-  const [passkeyError, setPasskeyError] = useState<string | null>(null);
   const [stage, setStage] = useState<ClaimStage>("idle");
   const [proofBundle, setProofBundle] = useState<ClaimProofBundle | null>(null);
   const [claimResult, setClaimResult] = useState<ClaimSubmitResponse | null>(null);
@@ -145,7 +145,6 @@ export default function ClaimPortal({ token }: { token: string }) {
   async function handlePasskey() {
     if (!credential) return;
     setPasskeyLoading(true);
-    setPasskeyError(null);
     try {
       const adapter = await getPasskeyAdapter();
       const connected = await adapter.connectOrCreate({
@@ -154,8 +153,9 @@ export default function ClaimPortal({ token }: { token: string }) {
         claimId: credential.invoiceId,
       });
       setWallet(connected);
+      toast.success("Passkey Smart Wallet connected");
     } catch (error) {
-      setPasskeyError(error instanceof Error ? error.message : "Passkey authentication failed");
+      toast.error(error instanceof Error ? error.message : "Passkey authentication failed");
     } finally {
       setPasskeyLoading(false);
     }
@@ -164,12 +164,12 @@ export default function ClaimPortal({ token }: { token: string }) {
   async function handleFreighter() {
     if (!credential) return;
     setFreighterLoading(true);
-    setPasskeyError(null);
     try {
       const connected = await connectFreighterWallet();
       setWallet(connected);
+      toast.success("Freighter Testnet wallet connected");
     } catch (error) {
-      setPasskeyError(error instanceof Error ? error.message : "Freighter connection failed");
+      toast.error(error instanceof Error ? error.message : "Freighter connection failed");
     } finally {
       setFreighterLoading(false);
     }
@@ -226,16 +226,19 @@ export default function ClaimPortal({ token }: { token: string }) {
           setAlreadyClaimed(true);
           setStage("already_claimed");
           setClaimError("Already claimed — this nullifier has already been spent");
+          toast.info("Already claimed — this nullifier has already been spent");
           return;
         }
         setClaimError(message);
         setStage("error");
+        toast.error(message);
         return;
       }
       const parsed = ClaimSubmitResponseSchema.safeParse(payload);
       if (!parsed.success) {
         setClaimError("Claim response failed schema validation");
         setStage("error");
+        toast.error("Claim response failed schema validation");
         return;
       }
       setClaimResult(parsed.data);
@@ -249,9 +252,14 @@ export default function ClaimPortal({ token }: { token: string }) {
         payoutExplorerUrl: parsed.data.payoutExplorerUrl,
       });
       setStage("claimed");
+      toast.success(
+        `Claim complete — ${parsed.data.amountUsdc} USDC released to ${parsed.data.recipientAddress}`,
+      );
     } catch (error) {
-      setClaimError(error instanceof Error ? error.message : "Proof generation or claim failed");
+      const message = error instanceof Error ? error.message : "Proof generation or claim failed";
+      setClaimError(message);
       setStage("error");
+      toast.error(message);
     }
   }
 
@@ -610,11 +618,6 @@ export default function ClaimPortal({ token }: { token: string }) {
             </p>
           )}
 
-          {passkeyError ? (
-            <p className={`${ui.alertBase} ${ui.alertError} mt-3`} role="alert">
-              {passkeyError}
-            </p>
-          ) : null}
         </section>
       ) : null}
 
@@ -663,14 +666,6 @@ export default function ClaimPortal({ token }: { token: string }) {
               </p>
             </div>
           </div>
-          {claimError ? (
-            <p
-              className={`${ui.alertBase} mt-3 ${alreadySpent ? ui.alertWarning : ui.alertError}`}
-              role="alert"
-            >
-              {claimError}
-            </p>
-          ) : null}
           {claimResult ? (
             <div className="mt-3.5 rounded-xl border border-emerald-glow/25 bg-[linear-gradient(135deg,rgba(57,230,162,0.1),rgba(255,255,255,0.02))] p-4">
               <h3 className="mb-2 mt-0 text-[15px] font-semibold text-emerald-100">
