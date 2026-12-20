@@ -402,6 +402,42 @@ function assertSandboxLiveOptions(options: {
   }
 }
 
+function isSignatureReplayError(error: unknown): boolean {
+  const message = error instanceof Error ? error.message : String(error);
+  return /signature already used/i.test(message);
+}
+
+async function waitForNextSignatureSecond(): Promise<void> {
+  const delayMs = 1000 - (Date.now() % 1000) + 75;
+  await new Promise<void>((resolve) => {
+    setTimeout(resolve, delayMs);
+  });
+}
+
+let liveRequestTail: Promise<void> = Promise.resolve();
+
+async function runLiveFystackRequest<T>(task: () => Promise<T>): Promise<T> {
+  const previous = liveRequestTail;
+  let release!: () => void;
+  liveRequestTail = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await previous.catch(() => undefined);
+  try {
+    for (let attempt = 0; attempt < 3; attempt += 1) {
+      try {
+        return await task();
+      } catch (error) {
+        if (!isSignatureReplayError(error) || attempt === 2) throw error;
+        await waitForNextSignatureSecond();
+      }
+    }
+    throw new Error("Fystack live request failed after retries");
+  } finally {
+    release();
+  }
+}
+
 async function fetchLiveWalletBalances(options: {
   apiUrl: string;
   apiKey: string;
@@ -428,7 +464,12 @@ async function fetchLiveWalletBalances(options: {
     },
   });
   if (!response.ok) {
-    throw new Error(`Fystack wallet balances request failed (${response.status})`);
+    const rawText = await response.text().catch(() => "");
+    throw new Error(
+      rawText
+        ? `Fystack wallet balances request failed (${response.status}): ${rawText}`
+        : `Fystack wallet balances request failed (${response.status})`,
+    );
   }
   const json: unknown = await response.json();
   const envelope = z
@@ -495,18 +536,20 @@ export function createLiveFystackTreasuryAdapter(options: {
 
   async function loadWalletSummary(walletId: string): Promise<TreasuryWalletSummary> {
     const sdk = await createSdk();
-    const rawAssets: unknown = await sdk.getWalletAssets(walletId);
+    const rawAssets: unknown = await runLiveFystackRequest(() => sdk.getWalletAssets(walletId));
     const parsedAssets = z.array(LiveWalletAssetSchema).safeParse(Array.isArray(rawAssets) ? rawAssets : []);
     const assets: LiveWalletAsset[] = parsedAssets.success ? parsedAssets.data : [];
 
     let balances: LiveWalletBalance[] = [];
     try {
-      balances = await fetchLiveWalletBalances({
-        apiUrl: options.apiUrl,
-        apiKey: options.apiKey,
-        apiSecret: options.apiSecret,
-        walletId,
-      });
+      balances = await runLiveFystackRequest(() =>
+        fetchLiveWalletBalances({
+          apiUrl: options.apiUrl,
+          apiKey: options.apiKey,
+          apiSecret: options.apiSecret,
+          walletId,
+        }),
+      );
     } catch {
       // Older Sandbox responses may include balances inline on /wallets/:id/assets.
       balances = [];
@@ -527,7 +570,9 @@ export function createLiveFystackTreasuryAdapter(options: {
       .find((address): address is string => typeof address === "string" && /^G[A-Z2-7]{55}$/.test(address));
     if (!stellarAddress) {
       try {
-        const deposit = await sdk.getDepositAddressByAssetId(walletId, options.xlmAssetId);
+        const deposit = await runLiveFystackRequest(() =>
+          sdk.getDepositAddressByAssetId(walletId, options.xlmAssetId),
+        );
         const parsedDeposit = z.object({ address: StellarAddressSchema }).passthrough().safeParse(deposit);
         if (parsedDeposit.success) stellarAddress = parsedDeposit.data.address;
       } catch {
@@ -637,11 +682,13 @@ export function createLiveFystackTreasuryAdapter(options: {
       if (existing) return persistSummary(await loadWalletSummary(existing.walletId));
       const sdk = await createSdk();
       const { WalletPurpose, WalletType } = await import("@fystack/sdk");
-      const created = await sdk.createWallet({
-        name: "Compliance Payroll MPC Treasury",
-        walletType: WalletType.MPC,
-        walletPurpose: WalletPurpose.General,
-      });
+      const created = await runLiveFystackRequest(() =>
+        sdk.createWallet({
+          name: "Compliance Payroll MPC Treasury",
+          walletType: WalletType.MPC,
+          walletPurpose: WalletPurpose.General,
+        }),
+      );
       if (String(created.status) === "error") {
         throw new TreasuryDomainError(
           "TREASURY_PROVISION_FAILED",
@@ -656,15 +703,17 @@ export function createLiveFystackTreasuryAdapter(options: {
       const amount = assertPositiveStroops(input.amountStroops);
       const sdk = await createSdk();
       const walletId = await resolveWalletId();
-      const response = await sdk.requestWithdrawal(
-        walletId,
-        {
-          assetId: options.usdcAssetId,
-          amount: formatStroops(amount),
-          recipientAddress: input.destinationAddress,
-          notes: `batch ${input.batchId}`,
-        },
-        { idempotencyKey: input.idempotencyKey },
+      const response = await runLiveFystackRequest(() =>
+        sdk.requestWithdrawal(
+          walletId,
+          {
+            assetId: options.usdcAssetId,
+            amount: formatStroops(amount),
+            recipientAddress: input.destinationAddress,
+            notes: `batch ${input.batchId}`,
+          },
+          { idempotencyKey: input.idempotencyKey },
+        ),
       );
       const withdrawal = LiveWithdrawalSchema.parse(response.withdrawal);
       const db = await getDb();
@@ -687,7 +736,9 @@ export function createLiveFystackTreasuryAdapter(options: {
       const existing = (await findTransferById(db, input.transferId)) ?? undefined;
       const sdk = await createSdk();
       const walletId = existing?.walletId ?? (await resolveWalletId());
-      const raw: unknown = await sdk.getWithdrawalStatus(walletId, input.transferId);
+      const raw: unknown = await runLiveFystackRequest(() =>
+        sdk.getWithdrawalStatus(walletId, input.transferId),
+      );
       const withdrawal = LiveWithdrawalSchema.parse(raw);
       const record = liveTransferRecord({
         withdrawal,
