@@ -60,6 +60,11 @@ async function loginAndSwitch(
 }
 
 test.describe("Maker/Checker approval workflow & role enforcement", () => {
+  test.beforeEach(async ({ request }) => {
+    const reset = await request.put("/api/treasury/stub-state", { data: { reset: true } });
+    expect(reset.status()).toBe(200);
+  });
+
   test("member roles, invites, demo role sign-ins and audit trail", async ({ request }) => {
     const maker = await registerOrg(request, "MembersMaker");
     const checker = await registerOrg(request, "MembersChecker");

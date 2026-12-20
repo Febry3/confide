@@ -8,7 +8,7 @@ import { DraftDomainError, lockPayrollDraft } from "@/lib/drafts/service";
 import { FxDomainError } from "@/lib/fx/service";
 import { getSessionPayloadFromRequest } from "@/lib/auth/session";
 import { recordAuditEvent, resolveRequestOrgContext, resolveSessionContext } from "@/lib/auth/service";
-import { isApproverRole } from "@/lib/auth/roles";
+import { isAuditorRole } from "@/lib/auth/roles";
 
 export const runtime = "nodejs";
 
@@ -76,11 +76,11 @@ export async function POST(request: Request) {
     const payload = getSessionPayloadFromRequest(request);
     const orgContext = await resolveRequestOrgContext(payload);
     if (orgContext.authenticated) {
-      if (!orgContext.role || !isApproverRole(orgContext.role)) {
+      if (!orgContext.role || isAuditorRole(orgContext.role)) {
         return errorResponse(
           403,
           "ROLE_FORBIDDEN",
-          "MPC Approver (checker) role is required to lock a batch",
+          "Compliance Auditor is read-only and cannot lock batches",
         );
       }
     }

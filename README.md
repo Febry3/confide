@@ -18,6 +18,18 @@ Companies pay global contractors and vendors in USDC confidentially while mathem
 | **OpenZeppelin Relayer** (Channels Testnet) | Gasless fee-sponsored transaction submission for Passkey Smart Wallet onboarding and claims | Never custodies employer payroll funds, Fystack keys, or withdrawal permissions |
 | **Read-only AI Auditor** | Structured extraction (`generateObject` + Zod) and deterministic validation for payroll CSVs and vendor invoices | Never holds keys, Fystack credentials, adapter instances, or withdrawal endpoints; cannot sign transactions |
 
+## Payroll Operations Layer
+
+On top of the confidential batch pipeline, Confide includes an organization-scoped payroll operations workspace:
+
+- **Payee Directory** (`/dashboard/payees`) — saved employees, contractors and vendors with unique-per-organization email, KYC flag, payout currency, default gross amount, optional PPh 21 tax profile, CSV import with row-level errors, and one-click **Start payroll run** into `/employer`.
+- **Maker/Checker Approvals** (`/dashboard/approvals`) — Payroll Draft lifecycle (`draft` → `submitted` → `approved` / `rejected` → `locked`), enforced server-side roles (Finance Admin maker, MPC Approver checker, Compliance Auditor read-only), self-approval block, required rejection reasons, approval content hash checked at lock, approval queue with totals/currencies/FX quote age/solvency/anomaly counts, member role management and one-click maker/checker/auditor demo sign-ins on `/login`.
+- **Recurring Payroll Schedules** (`/dashboard/schedules`) — weekly, biweekly and monthly schedules over selected payees, pause/resume/edit/delete, Run now and Simulate next period, secured idempotent trigger endpoint, failure reasons, approver email/dashboard notifications. Schedules only ever create `submitted` drafts and never approve, lock or call Fystack transfer paths.
+- **Payroll Analytics & Report Export** (`/dashboard/analytics`, `/dashboard/analytics/report`) — exact integer Stroops spend by currency, month-over-month totals, batches/payees paid, claim rate, average time to claim, unclaimed amount, anomaly counts over time, authenticated organization-scoped CSV exports (batch and date range) and print-ready PDF report view.
+- **Claim Reminders & Private My Payouts** (`/my-payouts`) — configurable per-organization delay/max reminders, automatic secured trigger, manual reminders from Batch Detail, Contractor Inbox Preview records; contractor payout history lives only in browser `localStorage` with local export/clear (no server-side history endpoint).
+- **Indonesian PPh 21 Estimator** — off-by-default per-organization gross-to-net estimate (monthly TER categories A/B/C, non-resident 20%, freelancer 50% DPP, no-NPWP surcharge), labelled as an estimate with regulatory basis; net becomes the Payout Leaf and withheld total stays an off-chain liability exported in CSV reports.
+- **Batch Expiry, Cancellation & Escrow Refund** — optional batch expiry, `expired` status, checker-only cancellation enforced by the cancellation-enabled ZK Payroll Verifier Contract, claim rejection with `BATCH_CANCELLED`, unclaimed Trustless Work escrow refund only after on-chain cancellation, retryable refund failure state, audit links and Privacy Explorer visibility.
+
 ## Integrated Stack
 
 | Tool | Integration |
@@ -146,7 +158,24 @@ JS
 curl "https://friendbot.stellar.org?addr=<deployer_public_key>"
 ```
 
-Add `deployer_public_key` and `deployer_secret_key` to `[stellar]` in `env.ini`. `process.env` overrides exist for CI/hosting (e.g. `AI_PROVIDER`, `STELLAR_VERIFIER_CONTRACT_ID`, `FYSTACK_ADAPTER_MODE`, `FYSTACK_ENVIRONMENT`, `*_ADAPTER_MODE`, `DATA_DIR`, `ENV_INI_PATH`, `DATABASE_DRIVER`, `DATABASE_URL`, `DATABASE_PGLITE_DATA_DIR`, `DATABASE_SSL`).
+Add `deployer_public_key` and `deployer_secret_key` to `[stellar]` in `env.ini`. `process.env` overrides exist for CI/hosting (e.g. `AI_PROVIDER`, `STELLAR_VERIFIER_CONTRACT_ID`, `FYSTACK_ADAPTER_MODE`, `FYSTACK_ENVIRONMENT`, `*_ADAPTER_MODE`, `DATA_DIR`, `ENV_INI_PATH`, `DATABASE_DRIVER`, `DATABASE_URL`, `DATABASE_PGLITE_DATA_DIR`, `DATABASE_SSL`, `DATABASE_MAX_CONNECTIONS`, `ZK_ARTIFACTS_BASE_URL`, `SCHEDULER_SECRET`, `REMINDER_DELAY_DAYS`, `REMINDER_MAX_REMINDERS`, `TAX_ESTIMATOR_ENABLED_DEFAULT`).
+
+### Payroll Operations Configuration Keys
+
+All new keys are present in `env.example.ini` and parsed through the single Zod-validated loader:
+
+| Section / Key | Env override | Purpose | Default |
+| --- | --- | --- | --- |
+| `[scheduler] secret` | `SCHEDULER_SECRET` | Shared secret required in `X-Scheduler-Secret` (or Bearer) for `POST /api/schedules/trigger` and `POST /api/reminders/trigger`. Generate locally into gitignored `env.ini`; never exposed to the browser. | blank (trigger rejects with 503 until configured) |
+| `[reminders] default_delay_days` | `REMINDER_DELAY_DAYS` | Default days before a claim reminder is due (per-organization setting in `/dashboard/settings` overrides). | `7` |
+| `[reminders] default_max_reminders` | `REMINDER_MAX_REMINDERS` | Default maximum reminders per claim (per-organization setting overrides). | `3` |
+| `[tax] estimator_enabled_default` | `TAX_ESTIMATOR_ENABLED_DEFAULT` | Default Indonesian PPh 21 estimator toggle for newly created organizations; existing organizations toggle it in settings and it is off by default. | `false` |
+| `[database] max_connections` | `DATABASE_MAX_CONNECTIONS` | PostgreSQL pool cap (use `3` for serverless + Supabase session pooler). | `10` |
+| `[zk] artifacts_base_url` | `ZK_ARTIFACTS_BASE_URL` | Optional public Storage/CDN base URL fallback when local `circom/build` artifacts are absent. | blank |
+
+### Scheduler Wiring Options
+
+The secured trigger endpoints are platform-agnostic; correctness never depends on a particular scheduler because **Run now** and **Simulate next period** use the same logic. Deployment-friendly options include **Vercel Cron**, a **Supabase Scheduled Edge Function / pg_cron + pg_net**, or a generic cron/systemd timer calling `POST /api/schedules/trigger` (and `POST /api/reminders/trigger`) with the scheduler secret. Full examples and operational notes are in [`docs/scheduler-wiring.md`](docs/scheduler-wiring.md).
 
 > **Testnet / Sandbox-only guard:** The Zod config loader rejects `mainnet`/`pubnet`, requires the Testnet passphrase `Test SDF Network ; September 2015`, requires Testnet RPC/Horizon URLs, restricts `fystack.environment` to `sandbox`, and rejects production Fystack hosts such as `api.fystack.io` at runtime. The `[fystack]` section is documented in `env.example.ini`; the default `adapter_mode=stub` works offline with zero third-party credentials.
 
@@ -298,6 +327,17 @@ The Testnet Fiat FX contract quotes USD base with supported fiat symbols `EUR`, 
 6. Copy the INV-CLP-001 claim link, open it in a fresh incognito window, verify the claim summary (`1260.0000000 USDC`, batch reference), click **Sign in with Passkey** (Passkey Smart Wallet; gasless via OpenZeppelin Relayer in live mode), then **Generate ZK Proof & Claim**.
 7. Inspect the **ZK Proof Inspector** (Groth16 proof JSON, 256-byte Soroban proof hex, public inputs, `nullifierHash`, amount stroops), payout confirmation explorer link, and replay protection (**Already claimed** when reopening/replaying).
 
+## Payroll Operations Demo Script (Judges)
+
+1. On `/login` use **Demo Maker** (`demo.maker@confide.test`), **Demo Checker** (`demo.checker@confide.test`), **Demo Auditor** (`demo.auditor@confide.test`) or the legacy **Enter Demo Workspace** dual-role sign-in.
+2. **Settings → Org & Compliance**: inspect member role assignment / invite, reminder delay & max count, and optionally enable the Indonesian PPh 21 estimator (off by default).
+3. **Payee Directory** (`/dashboard/payees`): add employees/vendors or import a CSV roster (row-level errors reject the whole import); select active payees and click **Start payroll run** to load audited rows into `/employer`.
+4. **Recurring Payroll** (`/dashboard/schedules`): create a weekly/biweekly/monthly schedule over selected payees, then click **Simulate next period** (or **Run now**). A `submitted` Payroll Draft is generated through the same audit/KYC/FX/treasury checks; approvers receive Sandbox email + dashboard notification, and nothing is approved or locked automatically.
+5. **Approval Queue** (`/dashboard/approvals`): as **Demo Checker**, review totals, currencies, FX quote age, solvency and anomaly counts, then **Approve draft** and **Lock Batch Escrow**. Approving your own draft is blocked; editing an approved draft invalidates the approval hash; auditors see read-only views.
+6. **Batch Detail**: dispatch Confidential Payout Claim Emails, use **Send Reminder** / **Remind All Unclaimed** (reminders stop after claim or at the cap), set an expiry, and for an expired batch with unclaimed leaves click **Cancel Expired Batch & Refund Unclaimed Escrow** (checker only; cancellation tx + refund tx links appear in the audit log and Privacy Explorer).
+7. Open a **Private Claim Link** in an incognito window, sign in with a Passkey, generate the Groth16 proof and claim; the success panel links to **My Payouts** (`/my-payouts`) where the device-local history can be exported or cleared.
+8. **Payroll Analytics** (`/dashboard/analytics`): view spend by currency, month-over-month totals, claim rate, average time to claim, unclaimed balance and anomaly counts; export batch or date-range CSV and open the print-ready `/dashboard/analytics/report` view (Save as PDF). Every export is recorded in the Compliance Audit Log.
+
 ## Fystack MPC Treasury APIs & Safety Invariants
 
 - `GET /api/treasury` — read validated wallet summary (`adapter`, `walletId`, `stellarAddress`, `xlmBalanceStroops`, `usdcBalanceStroops`, `usdcBalance`, `usdcTrustlineActive`, `network: "testnet"`).
@@ -344,6 +384,9 @@ Additional docs:
 - Domain glossary: `docs/GLOSSARY.md`
 - ADR 0001 (Poseidon nullifier + public-input address binding): `docs/adr/0001-poseidon-nullifier-and-address-binding.md`
 - ADR 0002 (PostgreSQL + Drizzle ORM persistence with pg / PGlite): `docs/adr/0002-postgresql-drizzle-persistence.md`
+- ADR 0003 (Employer-authorized batch cancellation + escrow refund, verifier contract redeploy): `docs/adr/0003-batch-cancellation-and-escrow-refund.md`
+- Scheduler wiring (Vercel Cron / Supabase / generic cron): `docs/scheduler-wiring.md`
+- Payroll operations demo script: `docs/demo-script.md`
 - E2E suite: `e2e/README.md`
 - Ticket fix records: `.scratch/fystack-mpc-treasury/fixes/`
 

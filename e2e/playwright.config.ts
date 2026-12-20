@@ -36,7 +36,10 @@ export default defineConfig({
     trace: "retain-on-failure",
   },
   webServer: {
-    command: "pnpm --filter @payroll/web dev",
+    command:
+      process.env.E2E_USE_PROD === "1"
+        ? "pnpm --filter @payroll/web start"
+        : "pnpm --filter @payroll/web dev",
     cwd: rootDir,
     url: "http://localhost:3100",
     reuseExistingServer: false,

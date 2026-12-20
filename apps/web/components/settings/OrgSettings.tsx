@@ -500,7 +500,7 @@ export default function OrgSettings() {
                       ) : null}
                       <option value="finance_admin">Finance Admin (Maker)</option>
                       <option value="mpc_approver">MPC Approver (Checker)</option>
-                      <option value="compliance_auditor">Compliance Auditor</option>
+                      <option value="compliance_auditor">Compliance Auditor (Read-only)</option>
                     </select>
                   </li>
                 ))}
@@ -532,9 +532,9 @@ export default function OrgSettings() {
                   }
                   className={ui.input}
                 >
-                  <option value="finance_admin">Finance Admin</option>
-                  <option value="mpc_approver">MPC Approver</option>
-                  <option value="compliance_auditor">Compliance Auditor</option>
+                  <option value="finance_admin">Finance Admin (Maker)</option>
+                  <option value="mpc_approver">MPC Approver (Checker)</option>
+                  <option value="compliance_auditor">Compliance Auditor (Read-only)</option>
                 </select>
                 <button
                   type="submit"

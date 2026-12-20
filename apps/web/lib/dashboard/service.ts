@@ -417,10 +417,41 @@ export async function getDashboardSummary(
       "INVOICE_TEMPLATE_CREATED",
       "EMAIL_DISPATCHED",
       "PRIVACY_EXPLORER_VIEWED",
+      "PAYEE_CREATED",
+      "PAYEE_IMPORTED",
+      "SCHEDULE_CREATED",
+      "SCHEDULE_RUN_SUCCEEDED",
+      "DRAFT_APPROVED",
+      "CLAIM_REMINDER_SENT",
+      "REPORT_EXPORTED",
     ]),
   ]);
   const hasAuditType = (type: string) => auditTypes.has(type);
   const checklist = [
+    ChecklistItemSchema.parse({
+      id: "payee_added",
+      label: "Add payees to the directory",
+      description:
+        "Save recipients once in the organization Payee Directory (or import a CSV roster) for reuse across runs.",
+      complete: hasAuditType("PAYEE_CREATED") || hasAuditType("PAYEE_IMPORTED"),
+      href: "/dashboard/payees",
+    }),
+    ChecklistItemSchema.parse({
+      id: "recurring_schedule",
+      label: "Create or run a recurring schedule",
+      description:
+        "Define a weekly, biweekly or monthly schedule, then Simulate next period to generate a submitted draft.",
+      complete: hasAuditType("SCHEDULE_CREATED") || hasAuditType("SCHEDULE_RUN_SUCCEEDED"),
+      href: "/dashboard/schedules",
+    }),
+    ChecklistItemSchema.parse({
+      id: "draft_approved",
+      label: "Approve a payroll draft",
+      description:
+        "Maker submits a draft; a different MPC Approver (checker) reviews and approves it before locking.",
+      complete: hasAuditType("DRAFT_APPROVED"),
+      href: "/dashboard/approvals",
+    }),
     ChecklistItemSchema.parse({
       id: "invoice_created",
       label: "Create an invoice or payslip",
@@ -448,6 +479,22 @@ export async function getDashboardSummary(
       description: "Open a Private Claim Link and complete a Passkey + Groth16 ZK claim.",
       complete: claimedCount > 0,
       href: "/dashboard/batches",
+    }),
+    ChecklistItemSchema.parse({
+      id: "reminder_sent",
+      label: "Send a claim reminder",
+      description:
+        "Remind unclaimed contractors automatically or manually; reminders stop after a claim or the cap.",
+      complete: hasAuditType("CLAIM_REMINDER_SENT"),
+      href: "/dashboard/batches",
+    }),
+    ChecklistItemSchema.parse({
+      id: "analytics_exported",
+      label: "Export a payroll report",
+      description:
+        "Review spend analytics, claim rate and anomalies, then export a CSV or print-ready report.",
+      complete: hasAuditType("REPORT_EXPORTED"),
+      href: "/dashboard/analytics",
     }),
     ChecklistItemSchema.parse({
       id: "privacy_inspected",

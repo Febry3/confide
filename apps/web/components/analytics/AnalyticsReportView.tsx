@@ -45,6 +45,7 @@ export default function AnalyticsReportView() {
       data-testid="analytics-print-report"
       className="analytics-print mx-auto max-w-[1040px] px-4 pb-16 pt-7 sm:px-7"
     >
+      <style>{`@media print { body { background: #fff !important; color: #000 !important; } aside, header, footer { display: none !important; } .app-shell { display: block !important; } .analytics-print { max-width: none !important; padding: 0 !important; } }`}</style>
       <div className="mb-5 flex flex-wrap items-center justify-between gap-3 print:hidden">
         <Link href="/dashboard/analytics" className={ui.btnSecondary}>
           <ArrowLeft size={14} /> Back to Analytics
