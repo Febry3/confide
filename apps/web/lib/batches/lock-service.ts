@@ -148,7 +148,9 @@ async function finalizePendingBatch(
     batchId: pending.batchId,
     merkleRootHex: pending.merkleRootHex,
     employerAddress: config.stellar.deployerPublicKey || "GEMPLOYERSTUB",
-    escrowContractId: pending.escrow.contractId,
+    // The verifier invokes the narrow escrow release hook interface; the configured
+    // Testnet hook is distinct from the Trustless Work V2 escrow contract address.
+    escrowContractId: config.stellar.escrowContractId || pending.escrow.contractId,
     totalAmountStroops: pending.totalUsdcStroops,
   });
 
