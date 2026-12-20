@@ -112,7 +112,6 @@ export default function PayeesDirectory() {
       setSelectedIds((current) =>
         current.filter((id) => parsed.data.some((payee) => payee.id === id && payee.active)),
       );
-      setError(null);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Network error loading payees");
     } finally {
