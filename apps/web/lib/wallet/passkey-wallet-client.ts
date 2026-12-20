@@ -7,6 +7,7 @@ const PublicConfigSchema = z.object({
   stellar: z.object({
     rpcUrl: z.string(),
     networkPassphrase: z.string(),
+    horizonUrl: z.string().url(),
     usdcAssetIssuer: z.string(),
   }),
   passkey: z.object({
@@ -45,6 +46,50 @@ function extractRelayError(payload: unknown, status: number): string {
 
 export function isValidStellarRecipient(address: string): boolean {
   return /^(G[A-Z2-7]{55}|C[A-Z2-7]{55})$/.test(address.trim());
+}
+
+const HorizonAccountSchema = z
+  .object({
+    balances: z.array(
+      z
+        .object({
+          asset_type: z.string(),
+          asset_code: z.string().optional(),
+          asset_issuer: z.string().optional(),
+        })
+        .passthrough(),
+    ),
+  })
+  .passthrough();
+
+async function assertRecipientCanReceiveUsdc(
+  config: WalletPublicConfig,
+  recipient: string,
+): Promise<void> {
+  if (!recipient.startsWith("G")) return;
+  const response = await fetch(
+    `${config.stellar.horizonUrl.replace(/\/$/, "")}/accounts/${encodeURIComponent(recipient)}`,
+  );
+  if (response.status === 404) {
+    throw new Error(
+      "Recipient Freighter account is not funded on Stellar Testnet. Fund it with Friendbot first.",
+    );
+  }
+  if (!response.ok) {
+    throw new Error(`Could not verify recipient account on Testnet (HTTP ${response.status})`);
+  }
+  const account = HorizonAccountSchema.parse(await response.json());
+  const hasTrustline = account.balances.some(
+    (balance) =>
+      balance.asset_type === "credit_alphanum4" &&
+      balance.asset_code === "USDC" &&
+      balance.asset_issuer === config.stellar.usdcAssetIssuer,
+  );
+  if (!hasTrustline) {
+    throw new Error(
+      `Recipient has no USDC trustline on Stellar Testnet. In Freighter (on Testnet) add asset USDC with issuer ${config.stellar.usdcAssetIssuer}, then try again.`,
+    );
+  }
 }
 
 export async function connectPasskeyWalletSession(): Promise<PasskeyWalletSession> {
@@ -98,6 +143,7 @@ export async function connectPasskeyWalletSession(): Promise<PasskeyWalletSessio
       if (!/^\d+$/.test(input.amountStroops) || BigInt(input.amountStroops) <= 0n) {
         throw new Error("Amount must be a positive USDC amount");
       }
+      await assertRecipientCanReceiveUsdc(config, recipient);
       const tx = await token.transfer({
         from: address,
         to: recipient,
