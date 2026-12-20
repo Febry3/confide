@@ -42,6 +42,7 @@ export function demoOrganizations(): Organization[] {
       taxId: "US-EIN-88-1029384",
       address: "100 Market Street, San Francisco, CA",
       defaultPolicyCapUsd: 10000,
+      taxEstimatorEnabled: false,
       createdAt: DEMO_CREATED_AT,
     },
     {
@@ -51,6 +52,7 @@ export function demoOrganizations(): Organization[] {
       taxId: "CL-RUT-77.654.321-K",
       address: "Av. Apoquindo 4501, Santiago, Chile",
       defaultPolicyCapUsd: 10000,
+      taxEstimatorEnabled: false,
       createdAt: DEMO_CREATED_AT,
     },
   ];

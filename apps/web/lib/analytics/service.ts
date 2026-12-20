@@ -399,12 +399,6 @@ export async function buildAnalyticsCsv(
         .map(([currency, amounts]) => `${currency}:${sumDecimalStrings(amounts)}`)
         .join(";");
       const linkedDraft = drafts.find((draft) => draft.batchId === batch.batchId);
-      const taxWithheld = linkedDraft
-        ? linkedDraft.items.reduce(
-            (sum, item) => sum + (item.taxWithheldLocalAmount ?? 0),
-            0,
-          )
-        : 0;
       return [
         organization.id,
         organization.name,
@@ -426,7 +420,7 @@ export async function buildAnalyticsCsv(
         spendSummary,
         String(linkedDraft?.auditSummary.errorCount ?? 0),
         String(linkedDraft?.auditSummary.warningCount ?? 0),
-        taxWithheld.toFixed(2),
+        linkedDraft?.taxSummary?.totalWithheldLocalAmount ?? "0.00",
       ].map((cell) => csvEscape(String(cell)));
     });
   void selectedIds;

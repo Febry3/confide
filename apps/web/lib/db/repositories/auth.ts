@@ -17,6 +17,7 @@ export function mapOrganizationRow(row: OrganizationRow): Organization {
     taxId: row.taxId,
     address: row.address,
     defaultPolicyCapUsd: row.policyCapUsd,
+    taxEstimatorEnabled: row.taxEstimatorEnabled,
     createdAt: row.createdAt.toISOString(),
   });
 }
@@ -174,6 +175,7 @@ export async function insertOrganization(
     taxId: string;
     address: string;
     defaultPolicyCapUsd: number;
+    taxEstimatorEnabled?: boolean;
     createdAt: string;
   },
 ): Promise<Organization> {
@@ -187,6 +189,7 @@ export async function insertOrganization(
       regions: [],
       policyCapUsd: Math.round(input.defaultPolicyCapUsd),
       strictKyc: false,
+      taxEstimatorEnabled: input.taxEstimatorEnabled ?? false,
       taxId: input.taxId,
       address: input.address,
       createdAt: new Date(input.createdAt),
@@ -205,6 +208,7 @@ export async function updateOrganizationRow(
     taxId?: string;
     address?: string;
     defaultPolicyCapUsd?: number;
+    taxEstimatorEnabled?: boolean;
   },
 ): Promise<Organization | null> {
   const values: Partial<typeof organizations.$inferInsert> = {};
@@ -214,6 +218,9 @@ export async function updateOrganizationRow(
   if (patch.address !== undefined) values.address = patch.address;
   if (patch.defaultPolicyCapUsd !== undefined) {
     values.policyCapUsd = Math.round(patch.defaultPolicyCapUsd);
+  }
+  if (patch.taxEstimatorEnabled !== undefined) {
+    values.taxEstimatorEnabled = patch.taxEstimatorEnabled;
   }
   if (Object.keys(values).length > 0) {
     await db.update(organizations).set(values).where(eq(organizations.id, orgId));

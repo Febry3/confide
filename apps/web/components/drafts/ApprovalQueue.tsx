@@ -301,31 +301,98 @@ export default function ApprovalQueue() {
           </div>
         </div>
 
+        {draft.taxSummary ? (
+          <div
+            data-testid="draft-tax-summary"
+            className="mt-3 rounded-[11px] border border-amber-glow/25 bg-amber-glow/[0.06] px-3 py-2.5 text-[11.5px] text-amber-100"
+          >
+            <div className="font-mono text-[9.5px] uppercase tracking-[0.07em]">
+              PPh 21 estimate only · off-chain tax liability · not filed or remitted
+            </div>
+            <div className="mt-1.5 grid gap-2 sm:grid-cols-3">
+              <div>
+                <span className="text-dim">Gross (local): </span>
+                <span className="font-mono">{draft.taxSummary.totalGrossLocalAmount}</span>
+              </div>
+              <div>
+                <span className="text-dim">Estimated PPh 21 withheld: </span>
+                <span className="font-mono">{draft.taxSummary.totalWithheldLocalAmount}</span>
+              </div>
+              <div>
+                <span className="text-dim">Net → Payout Leaves: </span>
+                <span className="font-mono">{draft.taxSummary.totalNetLocalAmount}</span>
+              </div>
+            </div>
+            <div className="mt-1.5 text-[10.5px] text-muted">
+              Basis: {draft.taxSummary.basis} · Source: {draft.taxSummary.source}
+            </div>
+          </div>
+        ) : null}
+
         <div className="mt-3 overflow-x-auto rounded-[10px] border border-white/[0.07]">
           <table className="w-full min-w-[560px] border-collapse text-[11.5px]">
             <thead>
               <tr>
                 <th className="border-b border-white/[0.07] bg-white/[0.02] px-2.5 py-1.5 text-left font-mono text-[9px] uppercase tracking-[0.06em] text-dim">Item</th>
                 <th className="border-b border-white/[0.07] bg-white/[0.02] px-2.5 py-1.5 text-left font-mono text-[9px] uppercase tracking-[0.06em] text-dim">Recipient</th>
-                <th className="border-b border-white/[0.07] bg-white/[0.02] px-2.5 py-1.5 text-left font-mono text-[9px] uppercase tracking-[0.06em] text-dim">Local</th>
+                <th className="border-b border-white/[0.07] bg-white/[0.02] px-2.5 py-1.5 text-left font-mono text-[9px] uppercase tracking-[0.06em] text-dim">
+                  {draft.taxSummary ? "Gross" : "Local"}
+                </th>
+                {draft.taxSummary ? (
+                  <>
+                    <th className="border-b border-white/[0.07] bg-white/[0.02] px-2.5 py-1.5 text-left font-mono text-[9px] uppercase tracking-[0.06em] text-dim">
+                      Est. PPh 21
+                    </th>
+                    <th className="border-b border-white/[0.07] bg-white/[0.02] px-2.5 py-1.5 text-left font-mono text-[9px] uppercase tracking-[0.06em] text-dim">
+                      Net → Leaf
+                    </th>
+                  </>
+                ) : null}
                 <th className="border-b border-white/[0.07] bg-white/[0.02] px-2.5 py-1.5 text-left font-mono text-[9px] uppercase tracking-[0.06em] text-dim">KYC</th>
               </tr>
             </thead>
             <tbody>
-              {draft.items.map((item) => (
-                <tr key={`${draft.id}-${item.id}`}>
-                  <td className="border-b border-white/[0.06] px-2.5 py-1.5 font-mono text-ink">{item.id}</td>
-                  <td className="border-b border-white/[0.06] px-2.5 py-1.5 text-ink">{item.recipientLabel}</td>
-                  <td className="border-b border-white/[0.06] px-2.5 py-1.5 font-mono text-ink">
-                    {item.localAmount} {item.localCurrency}
-                  </td>
-                  <td className="border-b border-white/[0.06] px-2.5 py-1.5">
-                    <span className={item.kycVerified ? ui.badgeOk : ui.badgeError}>
-                      {item.kycVerified ? "verified" : "missing"}
-                    </span>
-                  </td>
-                </tr>
-              ))}
+              {draft.items.map((item) => {
+                const taxEntry = draft.taxSummary?.payees.find(
+                  (entry) => entry.itemId === item.id,
+                );
+                return (
+                  <tr key={`${draft.id}-${item.id}`}>
+                    <td className="border-b border-white/[0.06] px-2.5 py-1.5 font-mono text-ink">{item.id}</td>
+                    <td className="border-b border-white/[0.06] px-2.5 py-1.5 text-ink">
+                      {item.recipientLabel}
+                      {taxEntry ? (
+                        <div className="mt-0.5 font-mono text-[9px] text-dim">
+                          {taxEntry.category} · estimate only
+                        </div>
+                      ) : null}
+                    </td>
+                    {draft.taxSummary ? (
+                      <>
+                        <td className="border-b border-white/[0.06] px-2.5 py-1.5 font-mono text-ink">
+                          {taxEntry?.grossLocalAmount ?? item.grossLocalAmount ?? item.localAmount}{" "}
+                          {item.localCurrency}
+                        </td>
+                        <td className="border-b border-white/[0.06] px-2.5 py-1.5 font-mono text-amber-100">
+                          {taxEntry?.withheldLocalAmount ?? item.taxWithheldLocalAmount ?? "0.00"}
+                        </td>
+                        <td className="border-b border-white/[0.06] px-2.5 py-1.5 font-mono text-emerald-200">
+                          {taxEntry?.netLocalAmount ?? item.localAmount} {item.localCurrency}
+                        </td>
+                      </>
+                    ) : (
+                      <td className="border-b border-white/[0.06] px-2.5 py-1.5 font-mono text-ink">
+                        {item.localAmount} {item.localCurrency}
+                      </td>
+                    )}
+                    <td className="border-b border-white/[0.06] px-2.5 py-1.5">
+                      <span className={item.kycVerified ? ui.badgeOk : ui.badgeError}>
+                        {item.kycVerified ? "verified" : "missing"}
+                      </span>
+                    </td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
         </div>

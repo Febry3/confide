@@ -25,6 +25,7 @@ import { insertNotificationRow, listNotificationsForOrg } from "../db/repositori
 import { insertDraftRow } from "../db/repositories/drafts";
 import type { PayrollDraftRecord } from "../db/repositories/drafts";
 import { computeDraftContentHash } from "../drafts/service";
+import { applyTaxEstimatorToItems } from "../tax/integration";
 import type { DraftAuditSummary, DraftPayoutItem, PayrollDraft } from "../drafts/schema";
 import { validateAuditItems } from "../audit/validator";
 import { countAnomalies } from "../audit/validator";
@@ -424,6 +425,7 @@ export async function executeScheduleRun(
       continue;
     }
     items.push({
+      payeeId: payee.id,
       id: `SCH-${schedule.id.slice(-8)}-${payee.id}`,
       recipientLabel: payee.name,
       recipientEmail: payee.email,
@@ -469,10 +471,14 @@ export async function executeScheduleRun(
     );
     return ScheduleRunResultResponseSchema.parse({ run, draftId: null, created: true });
   }
+  const { items: taxedItems, taxSummary } = await applyTaxEstimatorToItems(
+    schedule.orgId,
+    items,
+  );
   const reflectorAdapter = dependencies.reflectorAdapter ?? getReflectorAdapter();
   let fx;
   try {
-    fx = await quoteBatch(items, reflectorAdapter);
+    fx = await quoteBatch(taxedItems, reflectorAdapter);
   } catch (error) {
     const message = error instanceof Error ? error.message : "unknown FX error";
     const run = await recordFailedRun(
@@ -559,7 +565,7 @@ export async function executeScheduleRun(
   const contentHash = computeDraftContentHash({
     orgId: schedule.orgId,
     source: "schedule",
-    items,
+    items: taxedItems,
     fundingTotalStroops: fx.totalUsdcStroops,
   });
   const draftRecord: PayrollDraftRecord = {
@@ -567,10 +573,11 @@ export async function executeScheduleRun(
     orgId: schedule.orgId,
     source: "schedule",
     status: "submitted",
-    items,
+    items: taxedItems,
     fundingTotalStroops: fx.totalUsdcStroops,
     quoteSnapshot: fx,
     auditSummary,
+    taxSummary,
     contentHash,
     approvedContentHash: null,
     draftedBy: schedule.createdBy,
@@ -654,7 +661,7 @@ export async function executeScheduleRun(
       source: "schedule",
     },
   });
-  await notifyApprovers(schedule, draftId, fx.totalUsdc, items.length, nowIso, dependencies.emailAdapter);
+  await notifyApprovers(schedule, draftId, fx.totalUsdc, taxedItems.length, nowIso, dependencies.emailAdapter);
   return ScheduleRunResultResponseSchema.parse({ run, draftId, created: true });
 }
 

@@ -5,6 +5,7 @@ import {
   UpdateActiveOrganizationRequestSchema,
 } from "@/lib/auth/schema";
 import { getSessionPayloadFromRequest } from "@/lib/auth/session";
+import { isAdminRole } from "@/lib/auth/roles";
 import {
   AuthDomainError,
   resolveRequestOrgContext,
@@ -40,6 +41,13 @@ export async function PATCH(request: Request) {
   if (!context || !context.authenticated || !context.user) {
     return errorResponse(401, "UNAUTHENTICATED", "Sign in to update organization settings");
   }
+  if (!context.role || !isAdminRole(context.role)) {
+    return errorResponse(
+      403,
+      "ROLE_FORBIDDEN",
+      "Organization admin role is required to update organization settings",
+    );
+  }
   let body: unknown;
   try {
     body = await request.json();
@@ -60,7 +68,8 @@ export async function PATCH(request: Request) {
     parsed.data.legalName === undefined &&
     parsed.data.taxId === undefined &&
     parsed.data.address === undefined &&
-    parsed.data.defaultPolicyCapUsd === undefined
+    parsed.data.defaultPolicyCapUsd === undefined &&
+    parsed.data.taxEstimatorEnabled === undefined
   ) {
     return errorResponse(400, "VALIDATION_FAILED", "Provide at least one organization field to update");
   }

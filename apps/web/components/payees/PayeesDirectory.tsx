@@ -18,6 +18,7 @@ import {
   StartPayrollRunResponseSchema,
 } from "@/lib/payees/schema";
 import type { Payee, PayeeImportRowError } from "@/lib/payees/schema";
+import { ActiveOrgResponseSchema } from "@/lib/auth/schema";
 import { ui } from "@/lib/ui";
 import { formatTimestamp } from "@/lib/design-system/format";
 
@@ -74,6 +75,12 @@ export default function PayeesDirectory() {
   const [kycVerified, setKycVerified] = useState(true);
   const [payoutCurrency, setPayoutCurrency] = useState("IDR");
   const [defaultGrossAmount, setDefaultGrossAmount] = useState("");
+  const [taxEstimatorEnabled, setTaxEstimatorEnabled] = useState(false);
+  const [residentStatus, setResidentStatus] = useState<"resident" | "non_resident">("resident");
+  const [maritalStatus, setMaritalStatus] = useState<"single" | "married">("single");
+  const [dependents, setDependents] = useState("0");
+  const [npwpPresent, setNpwpPresent] = useState(true);
+  const [employmentType, setEmploymentType] = useState<"employee" | "freelancer">("employee");
 
   const [csvText, setCsvText] = useState("");
   const [rowErrors, setRowErrors] = useState<PayeeImportRowError[]>([]);
@@ -81,7 +88,16 @@ export default function PayeesDirectory() {
   const load = useCallback(async () => {
     try {
       const query = search.trim() ? `?search=${encodeURIComponent(search.trim())}` : "";
-      const response = await fetch(`/api/payees${query}`);
+      const [response, orgResponse] = await Promise.all([
+        fetch(`/api/payees${query}`),
+        fetch("/api/orgs/active"),
+      ]);
+      if (orgResponse.ok) {
+        const parsedOrg = ActiveOrgResponseSchema.safeParse(await orgResponse.json());
+        if (parsedOrg.success) {
+          setTaxEstimatorEnabled(parsedOrg.data.org.taxEstimatorEnabled);
+        }
+      }
       const payload: unknown = await response.json();
       if (!response.ok) {
         setError(errorMessage(payload, `Payee list failed with HTTP ${response.status}`));
@@ -129,6 +145,11 @@ export default function PayeesDirectory() {
     setKycVerified(true);
     setPayoutCurrency("IDR");
     setDefaultGrossAmount("");
+    setResidentStatus("resident");
+    setMaritalStatus("single");
+    setDependents("0");
+    setNpwpPresent(true);
+    setEmploymentType("employee");
   }
 
   function startEdit(payee: Payee) {
@@ -140,6 +161,12 @@ export default function PayeesDirectory() {
     setKycVerified(payee.kycVerified);
     setPayoutCurrency(payee.payoutCurrency);
     setDefaultGrossAmount(payee.defaultGrossAmount);
+    const profile = payee.taxProfile;
+    setResidentStatus(profile?.residentStatus ?? "resident");
+    setMaritalStatus(profile?.maritalStatus ?? "single");
+    setDependents(String(profile?.dependents ?? 0));
+    setNpwpPresent(profile?.npwpPresent ?? true);
+    setEmploymentType(profile?.employmentType ?? "employee");
     setError(null);
     setInfo(null);
   }
@@ -158,6 +185,17 @@ export default function PayeesDirectory() {
         kycVerified,
         payoutCurrency,
         defaultGrossAmount,
+        ...(taxEstimatorEnabled
+          ? {
+              taxProfile: {
+                residentStatus,
+                maritalStatus,
+                dependents: Number(dependents),
+                npwpPresent,
+                employmentType,
+              },
+            }
+          : {}),
       };
       const response = await fetch(
         editingId ? `/api/payees/${encodeURIComponent(editingId)}` : "/api/payees",
@@ -426,6 +464,82 @@ export default function PayeesDirectory() {
               />
               KYC verified (unverified payees are blocked with MISSING_KYC in drafts)
             </label>
+            {taxEstimatorEnabled ? (
+              <fieldset className="grid gap-2 rounded-[11px] border border-white/[0.08] bg-white/[0.02] p-3 sm:col-span-2">
+                <legend className="px-1 font-mono text-[9px] uppercase tracking-[0.07em] text-acid">
+                  PPh 21 tax profile (estimate only)
+                </legend>
+                <p className="m-0 text-[11px] text-muted">
+                  Drives the advisory gross-to-net estimator. Figures are estimates only; nothing is
+                  filed or remitted.
+                </p>
+                <div className="grid gap-2 sm:grid-cols-2">
+                  <label className="grid gap-1 text-[11px] text-muted">
+                    Tax resident status
+                    <select
+                      aria-label="Tax resident status"
+                      className={ui.input}
+                      value={residentStatus}
+                      onChange={(event) =>
+                        setResidentStatus(event.target.value as "resident" | "non_resident")
+                      }
+                    >
+                      <option value="resident">Resident (WNI / resident)</option>
+                      <option value="non_resident">Non-resident</option>
+                    </select>
+                  </label>
+                  <label className="grid gap-1 text-[11px] text-muted">
+                    Marital status
+                    <select
+                      aria-label="Tax marital status"
+                      className={ui.input}
+                      value={maritalStatus}
+                      onChange={(event) =>
+                        setMaritalStatus(event.target.value as "single" | "married")
+                      }
+                    >
+                      <option value="single">Single (TK)</option>
+                      <option value="married">Married (K)</option>
+                    </select>
+                  </label>
+                  <label className="grid gap-1 text-[11px] text-muted">
+                    Dependents (0–3)
+                    <input
+                      aria-label="Tax dependents"
+                      type="number"
+                      min="0"
+                      max="3"
+                      className={ui.inputMono}
+                      value={dependents}
+                      onChange={(event) => setDependents(event.target.value)}
+                    />
+                  </label>
+                  <label className="grid gap-1 text-[11px] text-muted">
+                    Employment type
+                    <select
+                      aria-label="Tax employment type"
+                      className={ui.input}
+                      value={employmentType}
+                      onChange={(event) =>
+                        setEmploymentType(event.target.value as "employee" | "freelancer")
+                      }
+                    >
+                      <option value="employee">Employee (monthly TER)</option>
+                      <option value="freelancer">Freelancer (50% DPP)</option>
+                    </select>
+                  </label>
+                </div>
+                <label className="flex items-center gap-2 text-[12px] text-muted">
+                  <input
+                    type="checkbox"
+                    aria-label="NPWP present"
+                    checked={npwpPresent}
+                    onChange={(event) => setNpwpPresent(event.target.checked)}
+                  />
+                  NPWP present (otherwise 20% higher withholding applies)
+                </label>
+              </fieldset>
+            ) : null}
             <div className="flex flex-wrap gap-2 sm:col-span-2">
               <button type="submit" disabled={busy} className={ui.btnAccent}>
                 <Plus size={14} /> {editingId ? "Save payee" : "Add payee"}

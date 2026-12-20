@@ -27,6 +27,7 @@ import type {
   SessionResponse,
   UpdateActiveOrganizationRequest,
 } from "./schema";
+import { getConfig } from "../config";
 import { getDb } from "../db/client";
 import { isUniqueViolation } from "../db/errors";
 import {
@@ -268,6 +269,7 @@ export async function registerUserAndOrganization(input: RegisterRequest): Promi
         taxId: "",
         address: "",
         defaultPolicyCapUsd: input.defaultPolicyCapUsd ?? 10000,
+        taxEstimatorEnabled: getConfig().tax.estimatorEnabledDefault,
         createdAt: now,
       });
       const user = await insertUser(tx, {
@@ -323,6 +325,7 @@ export async function createOrganizationForUser(
         taxId: input.taxId?.trim() ?? "",
         address: input.address?.trim() ?? "",
         defaultPolicyCapUsd: input.defaultPolicyCapUsd ?? 10000,
+        taxEstimatorEnabled: getConfig().tax.estimatorEnabledDefault,
         createdAt: now,
       });
       await insertMembership(tx, org.id, user.id, now);
@@ -387,6 +390,7 @@ export async function updateOrganizationById(
       taxId: patch.taxId ?? existing.taxId,
       address: patch.address ?? existing.address,
       defaultPolicyCapUsd: patch.defaultPolicyCapUsd ?? existing.defaultPolicyCapUsd,
+      taxEstimatorEnabled: patch.taxEstimatorEnabled ?? existing.taxEstimatorEnabled,
     });
     const updated = await updateOrganizationRow(tx, orgId, {
       name: merged.name,
@@ -394,6 +398,7 @@ export async function updateOrganizationById(
       taxId: merged.taxId,
       address: merged.address,
       defaultPolicyCapUsd: merged.defaultPolicyCapUsd,
+      taxEstimatorEnabled: merged.taxEstimatorEnabled,
     });
     if (!updated) {
       throw new AuthDomainError("ORG_NOT_FOUND", "Organization was not found", 404);
@@ -406,12 +411,15 @@ export async function updateOrganizationById(
       actorEmail,
       type: "ORG_POLICY_UPDATED",
       summary:
-        patch.defaultPolicyCapUsd !== undefined
-          ? `Updated ${updated.name} policy cap to $${updated.defaultPolicyCapUsd}`
-          : `Updated organization settings for ${updated.name}`,
+        patch.taxEstimatorEnabled !== undefined
+          ? `${patch.taxEstimatorEnabled ? "Enabled" : "Disabled"} Indonesian PPh 21 estimator for ${updated.name}`
+          : patch.defaultPolicyCapUsd !== undefined
+            ? `Updated ${updated.name} policy cap to $${updated.defaultPolicyCapUsd}`
+            : `Updated organization settings for ${updated.name}`,
       metadata: {
         changed: changed.join(","),
         defaultPolicyCapUsd: updated.defaultPolicyCapUsd.toString(),
+        taxEstimatorEnabled: updated.taxEstimatorEnabled.toString(),
       },
     });
     return updated;

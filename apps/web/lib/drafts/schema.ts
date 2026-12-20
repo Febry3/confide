@@ -2,6 +2,7 @@ import { z } from "zod";
 import { ExtractedPayoutItemSchema } from "../audit/schema";
 import { FxQuoteResponseSchema } from "../fx/schema";
 import { StroopsIntegerSchema } from "../fx/schema";
+import { DraftTaxSummarySchema } from "../tax/schema";
 
 export const DraftSourceSchema = z.enum([
   "manual",
@@ -21,6 +22,7 @@ export const DraftStatusSchema = z.enum([
 export type DraftStatus = z.infer<typeof DraftStatusSchema>;
 
 export const DraftPayoutItemSchema = ExtractedPayoutItemSchema.extend({
+  payeeId: z.string().optional(),
   grossLocalAmount: z.number().finite().positive().optional(),
   taxWithheldLocalAmount: z.number().finite().nonnegative().optional(),
   taxCategory: z.string().optional(),
@@ -89,6 +91,7 @@ export const PayrollDraftSchema = z.object({
   fxQuoteAgeSeconds: z.number().int().nonnegative().nullable(),
   solvencyBalanced: z.boolean().nullable(),
   auditSummary: DraftAuditSummarySchema,
+  taxSummary: DraftTaxSummarySchema.nullable(),
   contentHash: z.string(),
   approvedContentHash: z.string().nullable(),
   approvalValid: z.boolean(),

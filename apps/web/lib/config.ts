@@ -113,6 +113,10 @@ const SchedulerSchema = z.object({
   secret: z.string().default(""),
 });
 
+const TaxSchema = z.object({
+  estimatorEnabledDefault: z.boolean().default(false),
+});
+
 const DatabaseDriverSchema = z.enum(["postgres", "pglite"]);
 export type DatabaseDriver = z.infer<typeof DatabaseDriverSchema>;
 
@@ -237,6 +241,7 @@ export const ConfigSchema = z.object({
   zk: ZkSchema,
   fystack: FystackSchema,
   scheduler: SchedulerSchema.default({ secret: "" }),
+  tax: TaxSchema.default({ estimatorEnabledDefault: false }),
   database: DatabaseSchema.default({
     driver: "pglite",
     url: "",
@@ -510,6 +515,15 @@ export function buildConfig(): AppConfig {
         env("SCHEDULER_SECRET", ""),
         get("scheduler", "secret", ""),
       ),
+    },
+    tax: {
+      estimatorEnabledDefault: (() => {
+        const raw = firstNonEmpty(
+          env("TAX_ESTIMATOR_ENABLED_DEFAULT", ""),
+          get("tax", "estimator_enabled_default", ""),
+        ).toLowerCase();
+        return raw === "true" || raw === "1" || raw === "yes";
+      })(),
     },
     database: {
       driver: databaseDriver,

@@ -18,6 +18,7 @@ import type { BatchLockResult } from "../batches/schema";
 import { findPayeeById } from "../db/repositories/payees";
 import { findInvoiceForOrg } from "../db/repositories/invoices";
 import { invoiceToPayoutItem } from "../invoices/mapping";
+import { applyTaxEstimatorToItems } from "../tax/integration";
 import {
   findDraftById,
   insertDraftRow,
@@ -67,7 +68,7 @@ function stableStringify(value: unknown): string {
 export function computeDraftContentHash(input: {
   orgId: string;
   source: DraftSource;
-  items: readonly ExtractedPayoutItem[];
+  items: readonly DraftPayoutItem[];
   fundingTotalStroops: string;
 }): string {
   const canonical = stableStringify({
@@ -85,6 +86,9 @@ export function computeDraftContentHash(input: {
       milestone: item.milestone,
       dueDate: item.dueDate ?? null,
       lineItems: item.lineItems ?? null,
+      grossLocalAmount: item.grossLocalAmount ?? null,
+      taxWithheldLocalAmount: item.taxWithheldLocalAmount ?? null,
+      taxCategory: item.taxCategory ?? null,
     })),
   });
   return crypto.createHash("sha256").update(canonical).digest("hex");
@@ -130,6 +134,7 @@ function payeeToDraftItem(payee: {
 }): DraftPayoutItem {
   const amount = Number(payee.defaultGrossAmount);
   return {
+    payeeId: payee.id,
     id: `PAY-${payee.id}`,
     recipientLabel: payee.name,
     recipientEmail: payee.email,
@@ -218,6 +223,7 @@ function mapDraft(record: PayrollDraftRecord): PayrollDraft {
     fxQuoteAgeSeconds,
     solvencyBalanced: record.quoteSnapshot ? record.quoteSnapshot.solvency.balanced : null,
     auditSummary: record.auditSummary,
+    taxSummary: record.taxSummary,
     contentHash: record.contentHash,
     approvedContentHash: record.approvedContentHash,
     approvalValid,
@@ -266,8 +272,9 @@ export async function createPayrollDraft(
   const input = DraftCreateRequestSchema.parse(rawInput);
   const orgId = context.activeOrg.id;
   const policyCapUsd = await resolvePolicyCap(orgId);
-  const { items, source } = await resolveDraftItems(orgId, input);
-  const { summary } = validateDraftItems(items, policyCapUsd);
+  const { items: grossItems, source } = await resolveDraftItems(orgId, input);
+  const { summary } = validateDraftItems(grossItems, policyCapUsd);
+  const { items, taxSummary } = await applyTaxEstimatorToItems(orgId, grossItems);
   const now = new Date().toISOString();
   const id = `draft_${crypto.randomBytes(6).toString("hex")}`;
   const contentHash = computeDraftContentHash({
@@ -285,6 +292,7 @@ export async function createPayrollDraft(
     fundingTotalStroops: "0",
     quoteSnapshot: null,
     auditSummary: summary,
+    taxSummary,
     contentHash,
     approvedContentHash: null,
     draftedBy: {
@@ -340,20 +348,22 @@ export async function editPayrollDraft(
   const policyCapUsd = await resolvePolicyCap(orgId);
   const source = input.source ?? existing.source;
   const { summary } = validateDraftItems(input.items, policyCapUsd);
+  const { items: taxedItems, taxSummary } = await applyTaxEstimatorToItems(orgId, input.items);
   const wasApproved = existing.status === "approved" || existing.approvedContentHash !== null;
   const contentHash = computeDraftContentHash({
     orgId,
     source,
-    items: input.items,
+    items: taxedItems,
     fundingTotalStroops: "0",
   });
   const updated = await updateDraftRow(db, orgId, draftId, {
     source,
     status: "draft",
-    items: input.items,
+    items: taxedItems,
     fundingTotalStroops: "0",
     quoteSnapshot: null,
     auditSummary: summary,
+    taxSummary,
     contentHash,
     approvedContentHash: null,
     approver: null,

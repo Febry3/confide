@@ -8,6 +8,7 @@ import type {
   DraftSource,
   DraftStatus,
 } from "../../drafts/schema";
+import type { DraftTaxSummary } from "../../tax/schema";
 import type { FxQuoteResponse } from "../../fx/schema";
 
 type DraftRow = typeof payrollDrafts.$inferSelect;
@@ -21,6 +22,7 @@ export type PayrollDraftRecord = {
   fundingTotalStroops: string;
   quoteSnapshot: FxQuoteResponse | null;
   auditSummary: DraftAuditSummary;
+  taxSummary: DraftTaxSummary | null;
   contentHash: string;
   approvedContentHash: string | null;
   draftedBy: DraftActor;
@@ -45,6 +47,7 @@ export function mapDraftRow(row: DraftRow): PayrollDraftRecord {
     fundingTotalStroops: row.fundingTotalStroops,
     quoteSnapshot: row.quoteSnapshot ?? null,
     auditSummary: row.auditSummary,
+    taxSummary: row.taxSummary ?? null,
     contentHash: row.contentHash,
     approvedContentHash: row.approvedContentHash ?? null,
     draftedBy: row.draftedBy,
@@ -103,6 +106,7 @@ export async function insertDraftRow(
       fundingTotalStroops: record.fundingTotalStroops,
       quoteSnapshot: record.quoteSnapshot,
       auditSummary: record.auditSummary,
+      taxSummary: record.taxSummary,
       contentHash: record.contentHash,
       approvedContentHash: record.approvedContentHash,
       draftedBy: record.draftedBy,
@@ -132,6 +136,7 @@ export async function updateDraftRow(
     fundingTotalStroops: string;
     quoteSnapshot: FxQuoteResponse | null;
     auditSummary: DraftAuditSummary;
+    taxSummary: DraftTaxSummary | null;
     contentHash: string;
     approvedContentHash: string | null;
     approver: Omit<DraftActor, "name"> | null;
@@ -153,6 +158,7 @@ export async function updateDraftRow(
   }
   if (patch.quoteSnapshot !== undefined) values.quoteSnapshot = patch.quoteSnapshot;
   if (patch.auditSummary !== undefined) values.auditSummary = patch.auditSummary;
+  if (patch.taxSummary !== undefined) values.taxSummary = patch.taxSummary;
   if (patch.contentHash !== undefined) values.contentHash = patch.contentHash;
   if (patch.approvedContentHash !== undefined) {
     values.approvedContentHash = patch.approvedContentHash;

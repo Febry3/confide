@@ -43,6 +43,13 @@
       "when": 1797754428004,
       "tag": "0005_far_the_initiative",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1797754791651,
+      "tag": "0006_strange_ender_wiggin",
+      "breakpoints": true
     }
   ]
 }

@@ -59,6 +59,7 @@ export default function OrgSettings() {
   const [taxId, setTaxId] = useState("");
   const [address, setAddress] = useState("");
   const [policyCapUsd, setPolicyCapUsd] = useState("10000");
+  const [taxEstimatorEnabled, setTaxEstimatorEnabled] = useState(false);
   const [members, setMembers] = useState<Member[]>([]);
   const [invites, setInvites] = useState<OrganizationInvite[]>([]);
   const [inviteEmail, setInviteEmail] = useState("");
@@ -93,6 +94,7 @@ export default function OrgSettings() {
       setTaxId(parsedOrg.data.org.taxId);
       setAddress(parsedOrg.data.org.address);
       setPolicyCapUsd(String(parsedOrg.data.org.defaultPolicyCapUsd));
+      setTaxEstimatorEnabled(parsedOrg.data.org.taxEstimatorEnabled);
 
       if (membersResponse.ok) {
         const parsedMembers = MemberListResponseSchema.safeParse(await membersResponse.json());
@@ -138,6 +140,7 @@ export default function OrgSettings() {
           taxId: taxId.trim(),
           address: address.trim(),
           defaultPolicyCapUsd: Number(policyCapUsd),
+          taxEstimatorEnabled,
         }),
       });
       const payload: unknown = await response.json();
@@ -353,6 +356,25 @@ export default function OrgSettings() {
                 onChange={(event) => setAddress(event.target.value)}
                 className="rounded-lg border border-white/15 bg-elevated px-2.5 py-2 text-[12.5px] text-ink"
               />
+            </label>
+            <label className="flex items-start gap-2 rounded-lg border border-white/[0.08] bg-white/[0.02] px-3 py-2.5 text-[12px] text-muted sm:col-span-2">
+              <input
+                type="checkbox"
+                data-testid="tax-estimator-toggle"
+                checked={taxEstimatorEnabled}
+                onChange={(event) => setTaxEstimatorEnabled(event.target.checked)}
+                className="mt-0.5"
+              />
+              <span>
+                <span className="block font-medium text-ink">
+                  Enable Indonesian PPh 21 withholding estimator (optional)
+                </span>
+                <span className="mt-0.5 block text-[11.5px]">
+                  Off by default. Shows advisory gross / estimated PPh 21 / net breakdown using
+                  per-payee tax profiles. Estimates are clearly labelled and never filed, remitted,
+                  sent on-chain or sent to Fystack.
+                </span>
+              </span>
             </label>
             <div className="sm:col-span-2 flex flex-wrap items-center gap-3 pt-1">
               <button

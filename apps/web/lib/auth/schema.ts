@@ -8,6 +8,7 @@ export const OrganizationSchema = z.object({
   taxId: z.string().default(""),
   address: z.string().default(""),
   defaultPolicyCapUsd: z.number().positive().default(10000),
+  taxEstimatorEnabled: z.boolean().default(false),
   createdAt: z.string(),
 });
 export type Organization = z.infer<typeof OrganizationSchema>;
@@ -86,6 +87,7 @@ export const UpdateActiveOrganizationRequestSchema = z
     taxId: z.string().trim().max(120).optional(),
     address: z.string().trim().max(300).optional(),
     defaultPolicyCapUsd: z.number().positive().max(1_000_000_000).optional(),
+    taxEstimatorEnabled: z.boolean().optional(),
   })
   .strict();
 export type UpdateActiveOrganizationRequest = z.infer<

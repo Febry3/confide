@@ -30,6 +30,7 @@ import type {
 } from "../drafts/schema";
 import type { CurrencyBreakdownEntry } from "../batches/schema";
 import type { FxQuoteResponse } from "../fx/schema";
+import type { DraftTaxSummary } from "../tax/schema";
 import type {
   ScheduleCadence,
   SchedulePayee,
@@ -61,6 +62,7 @@ export const organizations = pgTable("organizations", {
     .default(sql`'[]'::jsonb`),
   policyCapUsd: integer("policy_cap_usd").notNull().default(10000),
   strictKyc: boolean("strict_kyc").notNull().default(false),
+  taxEstimatorEnabled: boolean("tax_estimator_enabled").notNull().default(false),
   taxId: text("tax_id").notNull().default(""),
   address: text("address").notNull().default(""),
   createdAt: createdAtColumn("created_at"),
@@ -332,6 +334,7 @@ export const payrollDrafts = pgTable(
     fundingTotalStroops: text("funding_total_stroops").notNull().default("0"),
     quoteSnapshot: jsonb("quote_snapshot").$type<FxQuoteResponse | null>(),
     auditSummary: jsonb("audit_summary").$type<DraftAuditSummary>().notNull(),
+    taxSummary: jsonb("tax_summary").$type<DraftTaxSummary | null>(),
     contentHash: text("content_hash").notNull().default(""),
     approvedContentHash: text("approved_content_hash"),
     draftedBy: jsonb("drafted_by").$type<DraftActor>().notNull(),
