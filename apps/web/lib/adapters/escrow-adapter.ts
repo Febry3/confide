@@ -3,6 +3,7 @@ import { Keypair, StrKey, TransactionBuilder } from "@stellar/stellar-sdk";
 import { z } from "zod";
 import { getConfig } from "../config";
 import { getTreasuryWallet } from "../fystack/service";
+import { formatStroops, parseDecimal } from "../fx/math";
 
 export type EscrowDeployInput = {
   batchId: string;
@@ -118,6 +119,25 @@ const TrustlessWorkTxResponseSchema = z.object({
   title: z.string().optional(),
 });
 
+const TrustlessWorkEscrowDetailSchema = z
+  .object({
+    escrow: z
+      .object({
+        balance: z.union([z.string(), z.number()]),
+      })
+      .passthrough(),
+    deposits: z
+      .array(
+        z
+          .object({
+            txHash: z.string().optional(),
+          })
+          .passthrough(),
+      )
+      .optional(),
+  })
+  .passthrough();
+
 function isTrustlessWorkV2Api(apiUrl: string): boolean {
   try {
     return new URL(apiUrl).hostname.toLowerCase() === "beta.api.trustlesswork.com";
@@ -167,6 +187,24 @@ async function trustlessWorkPost(
   }
   const json: unknown = await response.json();
   return TrustlessWorkTxResponseSchema.parse(json);
+}
+
+async function trustlessWorkGet(
+  pathName: string,
+  apiUrl: string,
+  apiKey: string,
+): Promise<unknown> {
+  const response = await fetch(`${apiUrl.replace(/\/$/, "")}${pathName}`, {
+    method: "GET",
+    headers: {
+      ...(apiKey ? { "x-api-key": apiKey } : {}),
+    },
+  });
+  if (!response.ok) {
+    const text = await response.text();
+    throw new Error(`Trustless Work ${pathName} failed (${response.status}): ${text.slice(0, 400)}`);
+  }
+  return response.json();
 }
 
 function signAndSubmitUnsignedXdr(unsignedXdr: string, secretKey: string, networkPassphrase: string): string {
@@ -345,32 +383,65 @@ export function createLiveTrustlessWorkAdapter(options: {
       if (!useV2) {
         throw new Error("fundEscrow is only required for Trustless Work V2 deferred funding");
       }
-      const response = await trustlessWorkPost(
-        "/escrow/single-release/v2/fund",
-        {
-          contractId: input.escrowContractId,
-          signer: options.employerAddress,
-          amount: Number(input.amountStroops) / 10_000_000,
-        },
-        options.apiUrl,
-        options.apiKey,
-      );
-      const unsignedXdr = response.unsignedXdr ?? response.unsignedTransaction;
-      if (!unsignedXdr) {
-        throw new Error("Trustless Work V2 fund response did not include unsignedXdr");
-      }
-      const submitted = await submitTrustlessWorkXdr({
-        unsignedXdr,
-        secretKey: options.employerSecret,
-        networkPassphrase: options.networkPassphrase,
-        apiUrl: options.apiUrl,
-        apiKey: options.apiKey,
-        v2: true,
-      });
-      return {
-        txHash: submitted.txHash,
-        explorerUrl: testnetExplorerTxUrl(submitted.txHash),
+      const required = parseDecimal(formatStroops(BigInt(input.amountStroops)));
+      const readExistingFunding = async (): Promise<{ txHash: string; explorerUrl: string } | null> => {
+        const raw = await trustlessWorkGet(
+          `/escrows/${encodeURIComponent(input.escrowContractId)}`,
+          options.apiUrl,
+          options.apiKey,
+        );
+        const parsed = TrustlessWorkEscrowDetailSchema.parse(raw);
+        const balance = parseDecimal(
+          typeof parsed.escrow.balance === "number"
+            ? parsed.escrow.balance.toString()
+            : parsed.escrow.balance,
+        );
+        const funded =
+          balance.numerator * required.denominator >= required.numerator * balance.denominator;
+        if (!funded) return null;
+        const depositTxHash = parsed.deposits?.find((deposit) => deposit.txHash)?.txHash;
+        if (!depositTxHash) return null;
+        return {
+          txHash: depositTxHash,
+          explorerUrl: testnetExplorerTxUrl(depositTxHash),
+        };
       };
+
+      const existingFunding = await readExistingFunding();
+      if (existingFunding) return existingFunding;
+
+      try {
+        const response = await trustlessWorkPost(
+          "/escrow/single-release/v2/fund",
+          {
+            contractId: input.escrowContractId,
+            signer: options.employerAddress,
+            amount: Number(input.amountStroops) / 10_000_000,
+          },
+          options.apiUrl,
+          options.apiKey,
+        );
+        const unsignedXdr = response.unsignedXdr ?? response.unsignedTransaction;
+        if (!unsignedXdr) {
+          throw new Error("Trustless Work V2 fund response did not include unsignedXdr");
+        }
+        const submitted = await submitTrustlessWorkXdr({
+          unsignedXdr,
+          secretKey: options.employerSecret,
+          networkPassphrase: options.networkPassphrase,
+          apiUrl: options.apiUrl,
+          apiKey: options.apiKey,
+          v2: true,
+        });
+        return {
+          txHash: submitted.txHash,
+          explorerUrl: testnetExplorerTxUrl(submitted.txHash),
+        };
+      } catch (error) {
+        const fundedAfterRace = await readExistingFunding().catch(() => null);
+        if (fundedAfterRace) return fundedAfterRace;
+        throw error;
+      }
     },
     async releaseClaim(input) {
       requireConfig();
