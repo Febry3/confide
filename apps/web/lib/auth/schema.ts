@@ -9,6 +9,8 @@ export const OrganizationSchema = z.object({
   address: z.string().default(""),
   defaultPolicyCapUsd: z.number().positive().default(10000),
   taxEstimatorEnabled: z.boolean().default(false),
+  reminderDelayDays: z.number().int().min(0).max(90).default(7),
+  reminderMaxCount: z.number().int().min(1).max(10).default(3),
   createdAt: z.string(),
 });
 export type Organization = z.infer<typeof OrganizationSchema>;
@@ -88,6 +90,8 @@ export const UpdateActiveOrganizationRequestSchema = z
     address: z.string().trim().max(300).optional(),
     defaultPolicyCapUsd: z.number().positive().max(1_000_000_000).optional(),
     taxEstimatorEnabled: z.boolean().optional(),
+    reminderDelayDays: z.number().int().min(0).max(90).optional(),
+    reminderMaxCount: z.number().int().min(1).max(10).optional(),
   })
   .strict();
 export type UpdateActiveOrganizationRequest = z.infer<

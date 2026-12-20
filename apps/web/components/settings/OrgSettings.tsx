@@ -60,6 +60,8 @@ export default function OrgSettings() {
   const [address, setAddress] = useState("");
   const [policyCapUsd, setPolicyCapUsd] = useState("10000");
   const [taxEstimatorEnabled, setTaxEstimatorEnabled] = useState(false);
+  const [reminderDelayDays, setReminderDelayDays] = useState("7");
+  const [reminderMaxCount, setReminderMaxCount] = useState("3");
   const [members, setMembers] = useState<Member[]>([]);
   const [invites, setInvites] = useState<OrganizationInvite[]>([]);
   const [inviteEmail, setInviteEmail] = useState("");
@@ -95,6 +97,8 @@ export default function OrgSettings() {
       setAddress(parsedOrg.data.org.address);
       setPolicyCapUsd(String(parsedOrg.data.org.defaultPolicyCapUsd));
       setTaxEstimatorEnabled(parsedOrg.data.org.taxEstimatorEnabled);
+      setReminderDelayDays(String(parsedOrg.data.org.reminderDelayDays));
+      setReminderMaxCount(String(parsedOrg.data.org.reminderMaxCount));
 
       if (membersResponse.ok) {
         const parsedMembers = MemberListResponseSchema.safeParse(await membersResponse.json());
@@ -141,6 +145,8 @@ export default function OrgSettings() {
           address: address.trim(),
           defaultPolicyCapUsd: Number(policyCapUsd),
           taxEstimatorEnabled,
+          reminderDelayDays: Number(reminderDelayDays),
+          reminderMaxCount: Number(reminderMaxCount),
         }),
       });
       const payload: unknown = await response.json();
@@ -376,6 +382,34 @@ export default function OrgSettings() {
                 </span>
               </span>
             </label>
+            <div className="grid gap-3 sm:col-span-2 sm:grid-cols-2">
+              <label className="grid gap-1 text-[11.5px] text-muted">
+                Claim reminder delay (days)
+                <input
+                  aria-label="Reminder delay days"
+                  type="number"
+                  min="0"
+                  max="90"
+                  required
+                  value={reminderDelayDays}
+                  onChange={(event) => setReminderDelayDays(event.target.value)}
+                  className="rounded-lg border border-white/15 bg-elevated px-2.5 py-2 font-mono text-[12px] text-ink"
+                />
+              </label>
+              <label className="grid gap-1 text-[11.5px] text-muted">
+                Maximum reminders per claim
+                <input
+                  aria-label="Reminder maximum count"
+                  type="number"
+                  min="1"
+                  max="10"
+                  required
+                  value={reminderMaxCount}
+                  onChange={(event) => setReminderMaxCount(event.target.value)}
+                  className="rounded-lg border border-white/15 bg-elevated px-2.5 py-2 font-mono text-[12px] text-ink"
+                />
+              </label>
+            </div>
             <div className="sm:col-span-2 flex flex-wrap items-center gap-3 pt-1">
               <button
                 type="submit"

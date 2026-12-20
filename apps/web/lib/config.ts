@@ -117,6 +117,11 @@ const TaxSchema = z.object({
   estimatorEnabledDefault: z.boolean().default(false),
 });
 
+const RemindersSchema = z.object({
+  defaultDelayDays: z.number().int().min(0).max(90).default(7),
+  defaultMaxReminders: z.number().int().min(1).max(10).default(3),
+});
+
 const DatabaseDriverSchema = z.enum(["postgres", "pglite"]);
 export type DatabaseDriver = z.infer<typeof DatabaseDriverSchema>;
 
@@ -242,6 +247,7 @@ export const ConfigSchema = z.object({
   fystack: FystackSchema,
   scheduler: SchedulerSchema.default({ secret: "" }),
   tax: TaxSchema.default({ estimatorEnabledDefault: false }),
+  reminders: RemindersSchema.default({ defaultDelayDays: 7, defaultMaxReminders: 3 }),
   database: DatabaseSchema.default({
     driver: "pglite",
     url: "",
@@ -524,6 +530,16 @@ export function buildConfig(): AppConfig {
         ).toLowerCase();
         return raw === "true" || raw === "1" || raw === "yes";
       })(),
+    },
+    reminders: {
+      defaultDelayDays:
+        optionalNumber(process.env.REMINDER_DELAY_DAYS) ??
+        optionalNumber(get("reminders", "default_delay_days")) ??
+        7,
+      defaultMaxReminders:
+        optionalNumber(process.env.REMINDER_MAX_REMINDERS) ??
+        optionalNumber(get("reminders", "default_max_reminders")) ??
+        3,
     },
     database: {
       driver: databaseDriver,

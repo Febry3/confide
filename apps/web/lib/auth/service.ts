@@ -270,6 +270,8 @@ export async function registerUserAndOrganization(input: RegisterRequest): Promi
         address: "",
         defaultPolicyCapUsd: input.defaultPolicyCapUsd ?? 10000,
         taxEstimatorEnabled: getConfig().tax.estimatorEnabledDefault,
+        reminderDelayDays: getConfig().reminders.defaultDelayDays,
+        reminderMaxCount: getConfig().reminders.defaultMaxReminders,
         createdAt: now,
       });
       const user = await insertUser(tx, {
@@ -326,6 +328,8 @@ export async function createOrganizationForUser(
         address: input.address?.trim() ?? "",
         defaultPolicyCapUsd: input.defaultPolicyCapUsd ?? 10000,
         taxEstimatorEnabled: getConfig().tax.estimatorEnabledDefault,
+        reminderDelayDays: getConfig().reminders.defaultDelayDays,
+        reminderMaxCount: getConfig().reminders.defaultMaxReminders,
         createdAt: now,
       });
       await insertMembership(tx, org.id, user.id, now);
@@ -391,6 +395,8 @@ export async function updateOrganizationById(
       address: patch.address ?? existing.address,
       defaultPolicyCapUsd: patch.defaultPolicyCapUsd ?? existing.defaultPolicyCapUsd,
       taxEstimatorEnabled: patch.taxEstimatorEnabled ?? existing.taxEstimatorEnabled,
+      reminderDelayDays: patch.reminderDelayDays ?? existing.reminderDelayDays,
+      reminderMaxCount: patch.reminderMaxCount ?? existing.reminderMaxCount,
     });
     const updated = await updateOrganizationRow(tx, orgId, {
       name: merged.name,
@@ -399,6 +405,8 @@ export async function updateOrganizationById(
       address: merged.address,
       defaultPolicyCapUsd: merged.defaultPolicyCapUsd,
       taxEstimatorEnabled: merged.taxEstimatorEnabled,
+      reminderDelayDays: merged.reminderDelayDays,
+      reminderMaxCount: merged.reminderMaxCount,
     });
     if (!updated) {
       throw new AuthDomainError("ORG_NOT_FOUND", "Organization was not found", 404);

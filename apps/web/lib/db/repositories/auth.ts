@@ -18,6 +18,8 @@ export function mapOrganizationRow(row: OrganizationRow): Organization {
     address: row.address,
     defaultPolicyCapUsd: row.policyCapUsd,
     taxEstimatorEnabled: row.taxEstimatorEnabled,
+    reminderDelayDays: row.reminderDelayDays,
+    reminderMaxCount: row.reminderMaxCount,
     createdAt: row.createdAt.toISOString(),
   });
 }
@@ -176,6 +178,8 @@ export async function insertOrganization(
     address: string;
     defaultPolicyCapUsd: number;
     taxEstimatorEnabled?: boolean;
+    reminderDelayDays?: number;
+    reminderMaxCount?: number;
     createdAt: string;
   },
 ): Promise<Organization> {
@@ -190,6 +194,8 @@ export async function insertOrganization(
       policyCapUsd: Math.round(input.defaultPolicyCapUsd),
       strictKyc: false,
       taxEstimatorEnabled: input.taxEstimatorEnabled ?? false,
+      reminderDelayDays: input.reminderDelayDays ?? 7,
+      reminderMaxCount: input.reminderMaxCount ?? 3,
       taxId: input.taxId,
       address: input.address,
       createdAt: new Date(input.createdAt),
@@ -209,6 +215,8 @@ export async function updateOrganizationRow(
     address?: string;
     defaultPolicyCapUsd?: number;
     taxEstimatorEnabled?: boolean;
+    reminderDelayDays?: number;
+    reminderMaxCount?: number;
   },
 ): Promise<Organization | null> {
   const values: Partial<typeof organizations.$inferInsert> = {};
@@ -221,6 +229,12 @@ export async function updateOrganizationRow(
   }
   if (patch.taxEstimatorEnabled !== undefined) {
     values.taxEstimatorEnabled = patch.taxEstimatorEnabled;
+  }
+  if (patch.reminderDelayDays !== undefined) {
+    values.reminderDelayDays = patch.reminderDelayDays;
+  }
+  if (patch.reminderMaxCount !== undefined) {
+    values.reminderMaxCount = patch.reminderMaxCount;
   }
   if (Object.keys(values).length > 0) {
     await db.update(organizations).set(values).where(eq(organizations.id, orgId));

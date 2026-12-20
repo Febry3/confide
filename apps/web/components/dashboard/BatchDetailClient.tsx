@@ -31,6 +31,8 @@ export default function BatchDetailClient({ batchId }: { batchId: string }) {
   const [claimEmails, setClaimEmails] = useState<Record<string, string>>({});
   const [emailBusy, setEmailBusy] = useState<string | null>(null);
   const [emailFeedback, setEmailFeedback] = useState<string | null>(null);
+  const [reminderBusy, setReminderBusy] = useState<string | null>(null);
+  const [reminderFeedback, setReminderFeedback] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -228,6 +230,123 @@ export default function BatchDetailClient({ batchId }: { batchId: string }) {
     }
   }
 
+  async function handleSendReminder(claim: ManagedBatchDetail["claims"][number]) {
+    if (!detail) return;
+    const email = (claimEmails[claim.invoiceId] ?? claim.recipientEmail ?? "").trim();
+    if (email === "") {
+      setError(`Enter a recipient email for ${claim.invoiceId} before sending a reminder`);
+      return;
+    }
+    setReminderBusy(claim.invoiceId);
+    setError(null);
+    setReminderFeedback(null);
+    try {
+      const response = await fetch(
+        `/api/batches/${encodeURIComponent(detail.batchId)}/reminders`,
+        {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ invoiceId: claim.invoiceId, recipientEmail: email }),
+        },
+      );
+      const payload: unknown = await response.json();
+      if (!response.ok) {
+        const message =
+          typeof payload === "object" &&
+            payload !== null &&
+            "error" in payload &&
+            typeof payload.error === "object" &&
+            payload.error !== null &&
+            "message" in payload.error &&
+            typeof payload.error.message === "string"
+            ? payload.error.message
+            : `Reminder failed with HTTP ${response.status}`;
+        setError(message);
+        return;
+      }
+      const count =
+        typeof payload === "object" &&
+        payload !== null &&
+        "count" in payload &&
+        typeof payload.count === "number"
+          ? payload.count
+          : 1;
+      setReminderFeedback(`Sent ${count} reminder for ${claim.invoiceId} to ${email}`);
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Network error sending reminder");
+    } finally {
+      setReminderBusy(null);
+    }
+  }
+
+  async function handleSendAllReminders() {
+    if (!detail) return;
+    const unclaimed = detail.claims.filter((claim) => !claim.claimed);
+    if (unclaimed.length === 0) {
+      setError("All claims in this batch are already claimed");
+      return;
+    }
+    const contacts = unclaimed.map((claim) => ({
+      invoiceId: claim.invoiceId,
+      email: (claimEmails[claim.invoiceId] ?? claim.recipientEmail ?? "").trim(),
+    }));
+    if (contacts.some((contact) => contact.email === "")) {
+      setError("Enter a recipient email for every unclaimed contractor before sending reminders");
+      return;
+    }
+    setReminderBusy("all");
+    setError(null);
+    setReminderFeedback(null);
+    try {
+      const response = await fetch(
+        `/api/batches/${encodeURIComponent(detail.batchId)}/reminders`,
+        {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ all: true, contacts }),
+        },
+      );
+      const payload: unknown = await response.json();
+      if (!response.ok) {
+        const message =
+          typeof payload === "object" &&
+            payload !== null &&
+            "error" in payload &&
+            typeof payload.error === "object" &&
+            payload.error !== null &&
+            "message" in payload.error &&
+            typeof payload.error.message === "string"
+            ? payload.error.message
+            : `Reminder dispatch failed with HTTP ${response.status}`;
+        setError(message);
+        return;
+      }
+      const count =
+        typeof payload === "object" &&
+        payload !== null &&
+        "count" in payload &&
+        typeof payload.count === "number"
+          ? payload.count
+          : 0;
+      const skipped =
+        typeof payload === "object" &&
+        payload !== null &&
+        "skipped" in payload &&
+        typeof payload.skipped === "number"
+          ? payload.skipped
+          : 0;
+      setReminderFeedback(
+        `Sent ${count} reminder(s) to unclaimed contractors${skipped > 0 ? ` · ${skipped} skipped (cap reached or already claimed)` : ""}`,
+      );
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Network error sending reminders");
+    } finally {
+      setReminderBusy(null);
+    }
+  }
+
   async function handleDispatchAllClaimEmails() {
     if (!detail) return;
     const contacts = detail.claims.map((claim) => ({
@@ -376,6 +495,15 @@ export default function BatchDetailClient({ batchId }: { batchId: string }) {
       {emailFeedback ? (
         <p role="status" className="mb-4 rounded-[11px] border border-emerald-glow/25 bg-emerald-glow/[0.08] px-4 py-3 text-[12.5px] text-emerald-200">
           {emailFeedback}
+        </p>
+      ) : null}
+      {reminderFeedback ? (
+        <p
+          role="status"
+          data-testid="reminder-feedback"
+          className="mb-4 rounded-[11px] border border-emerald-glow/25 bg-emerald-glow/[0.08] px-4 py-3 text-[12.5px] text-emerald-200"
+        >
+          {reminderFeedback}
         </p>
       ) : null}
 
@@ -571,6 +699,15 @@ export default function BatchDetailClient({ batchId }: { batchId: string }) {
                   <RefreshCw size={12} className={emailBusy === "all" ? "animate-spin" : ""} />
                   {emailBusy === "all" ? "Dispatching claim emails…" : "Dispatch Claim Emails"}
                 </button>
+                <button
+                  type="button"
+                  onClick={() => void handleSendAllReminders()}
+                  disabled={reminderBusy !== null}
+                  data-testid="remind-all-unclaimed"
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-amber-glow/30 bg-amber-glow/[0.08] px-3 py-1.5 text-[11.5px] font-semibold text-amber-100 disabled:opacity-50"
+                >
+                  {reminderBusy === "all" ? "Sending reminders…" : "Remind All Unclaimed"}
+                </button>
                 <Link
                   href="/dashboard/emails"
                   className="text-[11.5px] text-acid hover:underline"
@@ -635,6 +772,15 @@ export default function BatchDetailClient({ batchId }: { batchId: string }) {
                       >
                         {claim.claimed ? "Claimed" : "Unclaimed"}
                       </span>
+                      <div
+                        className="mt-1 font-mono text-[9.5px] text-dim"
+                        data-testid={`claim-reminder-count-${claim.invoiceId}`}
+                      >
+                        Reminders: {claim.reminderCount}
+                        {claim.lastRemindedAt
+                          ? ` · last ${formatTimestamp(claim.lastRemindedAt)}`
+                          : ""}
+                      </div>
                     </td>
                     <td className="border-b border-white/[0.08] px-3 py-2.5 align-top">
                       <div className="flex flex-col items-start gap-1.5">
@@ -653,6 +799,17 @@ export default function BatchDetailClient({ batchId }: { batchId: string }) {
                         >
                           {emailBusy === claim.invoiceId ? "Sending claim email…" : "Send Claim Email"}
                         </button>
+                        {!claim.claimed ? (
+                          <button
+                            type="button"
+                            onClick={() => void handleSendReminder(claim)}
+                            disabled={reminderBusy !== null}
+                            data-testid={`send-reminder-${claim.invoiceId}`}
+                            className="rounded-lg border border-amber-glow/30 bg-amber-glow/[0.08] px-2.5 py-1.5 text-[11.5px] font-semibold text-amber-100 disabled:opacity-50"
+                          >
+                            {reminderBusy === claim.invoiceId ? "Sending reminder…" : "Send Reminder"}
+                          </button>
+                        ) : null}
                         <Link
                           href={claim.claimLink}
                           className="inline-flex items-center gap-1 text-[11.5px] text-acid hover:underline"

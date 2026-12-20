@@ -43,6 +43,8 @@ export function demoOrganizations(): Organization[] {
       address: "100 Market Street, San Francisco, CA",
       defaultPolicyCapUsd: 10000,
       taxEstimatorEnabled: false,
+      reminderDelayDays: 7,
+      reminderMaxCount: 3,
       createdAt: DEMO_CREATED_AT,
     },
     {
@@ -53,6 +55,8 @@ export function demoOrganizations(): Organization[] {
       address: "Av. Apoquindo 4501, Santiago, Chile",
       defaultPolicyCapUsd: 10000,
       taxEstimatorEnabled: false,
+      reminderDelayDays: 7,
+      reminderMaxCount: 3,
       createdAt: DEMO_CREATED_AT,
     },
   ];

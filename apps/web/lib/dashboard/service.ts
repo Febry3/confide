@@ -169,6 +169,8 @@ export async function getManagedBatchDetail(
         amountUsdcStroops: claim.amountUsdcStroops,
         claimLink: claim.claimLink,
         claimed: Boolean(nullifier && spent.has(nullifier)),
+        reminderCount: claim.reminderCount ?? 0,
+        lastRemindedAt: claim.lastRemindedAt ?? null,
       };
     });
     return ManagedBatchDetailSchema.parse({

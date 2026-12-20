@@ -1,4 +1,5 @@
 import { createDemoAuthState, demoUserRole } from "../auth/seed";
+import { getConfig } from "../config";
 import { organizationMembers, organizations, users } from "./schema";
 import { seedDefaultTemplatesForOrg } from "./seed-templates";
 import { slugifyOrganizationName } from "./slug";
@@ -6,6 +7,7 @@ import type { AppDatabase } from "./client";
 
 export async function seedDatabase(db: AppDatabase): Promise<void> {
   const demo = createDemoAuthState();
+  const reminders = getConfig().reminders;
   await db.transaction(async (tx) => {
     for (const org of demo.organizations) {
       await tx
@@ -18,6 +20,9 @@ export async function seedDatabase(db: AppDatabase): Promise<void> {
           regions: [],
           policyCapUsd: Math.round(org.defaultPolicyCapUsd),
           strictKyc: false,
+          taxEstimatorEnabled: false,
+          reminderDelayDays: reminders.defaultDelayDays,
+          reminderMaxCount: reminders.defaultMaxReminders,
           taxId: org.taxId,
           address: org.address,
           createdAt: new Date(org.createdAt),

@@ -278,6 +278,50 @@ export function renderApprovalNotificationEmail(input: {
   return { subject, html, text };
 }
 
+export function renderReminderEmail(input: {
+  organization: Organization;
+  recipientName: string;
+  claimLink: string;
+  amountUsdc: string;
+  amountUsdcStroops: string;
+  batchId: string;
+  invoiceId: string;
+  reminderNumber: number;
+}): { html: string; text: string; subject: string } {
+  const subject = `Reminder #${input.reminderNumber}: confidential payout claim ${input.invoiceId} · ${input.organization.name}`;
+  const html = `<!doctype html>
+<html lang="en">
+  <head><meta charset="utf-8" /><title>${escapeHtml(subject)}</title></head>
+  <body style="margin:0;padding:24px;background:#07080a;font-family:Inter,-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;color:#f4f5f7;">
+    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:600px;margin:0 auto;background:#0e1014;border:1px solid rgba(255,255,255,0.12);border-radius:16px;padding:24px;">
+      <tr><td>
+        <div style="font-size:10px;letter-spacing:0.1em;text-transform:uppercase;color:#c8f169;font-family:ui-monospace,Menlo,monospace;">Claim reminder #${input.reminderNumber}</div>
+        <h1 style="margin:10px 0 8px;font-size:22px;letter-spacing:-0.03em;">Hello ${escapeHtml(input.recipientName)}, your confidential payout is still waiting</h1>
+        <p style="margin:0;font-size:13.5px;line-height:1.65;color:#969ba8;">
+          ${escapeHtml(input.organization.name)} locked your payout of
+          <strong style="color:#f4f5f7;">${escapeHtml(input.amountUsdc)} USDC</strong>
+          (${escapeHtml(input.amountUsdcStroops)} stroops) in a Trustless Work escrow on Stellar Testnet.
+          It has not been claimed yet.
+        </p>
+        <p style="margin:20px 0 0;">
+          <a href="${escapeHtml(input.claimLink)}" style="display:inline-block;background:#c8f169;color:#000;text-decoration:none;font-weight:700;padding:12px 18px;border-radius:10px;">Claim USDC Privately with Passkey →</a>
+        </p>
+        <p style="margin:16px 0 0;font-size:11px;color:#6b7180;font-family:ui-monospace,Menlo,monospace;">
+          Batch ${escapeHtml(input.batchId)} · Invoice ${escapeHtml(input.invoiceId)} · Private Claim Link stays off-chain
+        </p>
+      </td></tr>
+    </table>
+  </body>
+</html>`;
+  const text = [
+    `Hello ${input.recipientName},`,
+    `${input.organization.name} has a confidential payout of ${input.amountUsdc} USDC waiting in Trustless Work escrow (batch ${input.batchId}, invoice ${input.invoiceId}).`,
+    `Claim privately with a Passkey Smart Wallet: ${input.claimLink}`,
+    `This is reminder #${input.reminderNumber}.`,
+  ].join("\n\n");
+  return { subject, html, text };
+}
+
 export function extractEmailBodyHtml(html: string): string {
   const match = /<body[^>]*>([\s\S]*?)<\/body>/i.exec(html);
   if (match?.[1]) return match[1];

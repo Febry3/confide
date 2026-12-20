@@ -37,6 +37,8 @@ function mapClaimRow(row: BatchClaimRow): StoredClaim {
     amountUsdc: row.amountUsdc,
     claimToken: row.claimToken,
     claimLink: row.claimLink,
+    reminderCount: row.reminderCount ?? 0,
+    lastRemindedAt: row.lastRemindedAt ? row.lastRemindedAt.toISOString() : null,
   });
 }
 
@@ -409,6 +411,25 @@ export async function updateBatchClaimRecipientEmail(
   const [row] = await db
     .update(batchClaims)
     .set({ recipientEmail: email })
+    .where(
+      and(eq(batchClaims.batchId, batchId), eq(batchClaims.invoiceId, invoiceId)),
+    )
+    .returning({ id: batchClaims.id });
+  return Boolean(row);
+}
+
+export async function updateBatchClaimReminderState(
+  db: AppDbClient,
+  batchId: string,
+  invoiceId: string,
+  input: { reminderCount: number; lastRemindedAt: string },
+): Promise<boolean> {
+  const [row] = await db
+    .update(batchClaims)
+    .set({
+      reminderCount: input.reminderCount,
+      lastRemindedAt: new Date(input.lastRemindedAt),
+    })
     .where(
       and(eq(batchClaims.batchId, batchId), eq(batchClaims.invoiceId, invoiceId)),
     )

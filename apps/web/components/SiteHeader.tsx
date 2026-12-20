@@ -35,6 +35,12 @@ export default function SiteHeader() {
           >
             FX &amp; escrow
           </Link>
+          <Link
+            href="/my-payouts"
+            className="rounded-lg px-2.5 py-1.5 text-[13px] text-muted transition-colors hover:bg-white/5 hover:text-ink"
+          >
+            My payouts
+          </Link>
         </nav>
         <div className="ml-auto flex items-center gap-3">
           <span className="hidden items-center gap-1.5 rounded-full border border-white/[0.08] bg-white/[0.03] px-2.5 py-1 font-mono text-[10px] uppercase tracking-[0.05em] text-muted sm:inline-flex">

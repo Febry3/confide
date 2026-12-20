@@ -69,7 +69,9 @@ export async function PATCH(request: Request) {
     parsed.data.taxId === undefined &&
     parsed.data.address === undefined &&
     parsed.data.defaultPolicyCapUsd === undefined &&
-    parsed.data.taxEstimatorEnabled === undefined
+    parsed.data.taxEstimatorEnabled === undefined &&
+    parsed.data.reminderDelayDays === undefined &&
+    parsed.data.reminderMaxCount === undefined
   ) {
     return errorResponse(400, "VALIDATION_FAILED", "Provide at least one organization field to update");
   }

@@ -35,6 +35,8 @@ export const ManagedClaimSchema = z.object({
   amountUsdcStroops: StroopsIntegerSchema,
   claimLink: z.string().url(),
   claimed: z.boolean(),
+  reminderCount: z.number().int().nonnegative().default(0),
+  lastRemindedAt: z.string().nullable().default(null),
 });
 export type ManagedClaim = z.infer<typeof ManagedClaimSchema>;
 

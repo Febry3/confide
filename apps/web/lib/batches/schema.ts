@@ -20,6 +20,8 @@ export const StoredClaimSchema = z.object({
   claimToken: z.string(),
   claimLink: z.string().url(),
   recipientEmail: z.string().email().optional(),
+  reminderCount: z.number().int().nonnegative().default(0),
+  lastRemindedAt: z.string().nullable().default(null),
 });
 
 export const StoredEscrowSchema = z.object({

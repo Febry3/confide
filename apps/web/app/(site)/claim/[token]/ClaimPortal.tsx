@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import { ShieldCheck } from "lucide-react";
 import { ClaimCredentialError, parseClaimCredential } from "@payroll/zk-compliance/claim";
 import type { ClaimCredential } from "@payroll/zk-compliance/claim";
@@ -13,6 +14,7 @@ import { ClaimSubmitResponseSchema, ClaimStatusResponseSchema } from "@/lib/clai
 import type { ClaimSubmitResponse } from "@/lib/claims/schema";
 import { getPasskeyAdapter } from "@/lib/claim/passkey-adapter";
 import type { PasskeyWallet } from "@/lib/claim/passkey-adapter";
+import { appendLocalPayout } from "@/lib/my-payouts/storage";
 import { formatStroops } from "@/lib/fx/math";
 import { formatUsdFromStroops } from "@/lib/design-system/format";
 import { ui } from "@/lib/ui";
@@ -221,6 +223,15 @@ export default function ClaimPortal({ token }: { token: string }) {
         return;
       }
       setClaimResult(parsed.data);
+      appendLocalPayout({
+        batchId: parsed.data.batchId,
+        invoiceId: credential.invoiceId,
+        recipientLabel: credential.recipientLabel,
+        amountUsdc: parsed.data.amountUsdc,
+        amountUsdcStroops: parsed.data.amountUsdcStroops,
+        payoutTxHash: parsed.data.payoutTxHash,
+        payoutExplorerUrl: parsed.data.payoutExplorerUrl,
+      });
       setStage("claimed");
     } catch (error) {
       setClaimError(error instanceof Error ? error.message : "Proof generation or claim failed");
@@ -565,6 +576,14 @@ export default function ClaimPortal({ token }: { token: string }) {
               >
                 View payout on Stellar Explorer
               </a>
+              <div className="mt-2">
+                <Link
+                  href="/my-payouts"
+                  className="text-[12.5px] text-emerald-200 underline decoration-emerald-200/40 hover:decoration-emerald-200"
+                >
+                  View this payout in My Payouts (stored only on this device) →
+                </Link>
+              </div>
             </div>
           ) : null}
         </section>

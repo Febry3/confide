@@ -148,6 +148,8 @@ async function finalizePendingBatch(
       amountUsdc: quote.amountUsdc,
       claimToken: token,
       claimLink,
+      reminderCount: 0,
+      lastRemindedAt: null,
     };
   });
 

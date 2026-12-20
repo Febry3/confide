@@ -63,6 +63,8 @@ export const organizations = pgTable("organizations", {
   policyCapUsd: integer("policy_cap_usd").notNull().default(10000),
   strictKyc: boolean("strict_kyc").notNull().default(false),
   taxEstimatorEnabled: boolean("tax_estimator_enabled").notNull().default(false),
+  reminderDelayDays: integer("reminder_delay_days").notNull().default(7),
+  reminderMaxCount: integer("reminder_max_count").notNull().default(3),
   taxId: text("tax_id").notNull().default(""),
   address: text("address").notNull().default(""),
   createdAt: createdAtColumn("created_at"),
@@ -263,6 +265,8 @@ export const batchClaims = pgTable(
     claimToken: text("claim_token").notNull(),
     claimLink: text("claim_link").notNull(),
     position: integer("position").notNull().default(0),
+    reminderCount: integer("reminder_count").notNull().default(0),
+    lastRemindedAt: timestamp("last_reminded_at", { withTimezone: true, mode: "date" }),
   },
   (table) => [
     uniqueIndex("batch_claims_batch_invoice_unique").on(
