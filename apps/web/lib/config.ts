@@ -35,6 +35,7 @@ const StellarSchema = z
     horizonUrl: z.string().url(),
     verifierContractId: z.string(),
     escrowContractId: z.string(),
+    escrowDeployTxHash: z.string().default(""),
     usdcAssetIssuer: z.string(),
     deployerIdentity: z.string().min(1),
     deployerPublicKey: z.string(),
@@ -411,6 +412,10 @@ export function buildConfig(): AppConfig {
       escrowContractId: env(
         "STELLAR_ESCROW_CONTRACT_ID",
         get("stellar", "escrow_contract_id", ""),
+      ),
+      escrowDeployTxHash: env(
+        "STELLAR_ESCROW_DEPLOY_TX_HASH",
+        get("stellar", "escrow_deploy_tx_hash", ""),
       ),
       usdcAssetIssuer: env(
         "STELLAR_USDC_ASSET_ISSUER",

@@ -88,10 +88,15 @@ async function fundDeferredEscrowIfNeeded(
     fundTxHash: string;
     explorerUrl: string;
   },
+  batchId: string,
   totalUsdcStroops: string,
   escrowAdapter: ReturnType<typeof getEscrowAdapter>,
 ): Promise<typeof escrow> {
-  if (escrow.adapter !== "trustless-work-core-v2-testnet" || !escrowAdapter.fundEscrow) {
+  const deferredAdapters = new Set([
+    "trustless-work-core-v2-testnet",
+    "soroban-payout-escrow-testnet",
+  ]);
+  if (!deferredAdapters.has(escrow.adapter) || !escrowAdapter.fundEscrow) {
     return escrow;
   }
   const config = getConfig();
@@ -99,6 +104,7 @@ async function fundDeferredEscrowIfNeeded(
     escrowContractId: escrow.contractId,
     amountStroops: totalUsdcStroops,
     employerAddress: config.stellar.deployerPublicKey,
+    batchId,
   });
   return {
     ...escrow,
@@ -465,6 +471,7 @@ export async function lockBatch(
   if (transfer.status === "EXECUTED") {
     escrowRecord = await fundDeferredEscrowIfNeeded(
       escrowRecord,
+      batchId,
       fx.totalUsdcStroops,
       escrowAdapter,
     );
@@ -550,6 +557,7 @@ export async function refreshPendingBatchFunding(
   }
   const finalizedEscrow = await fundDeferredEscrowIfNeeded(
     updatedPending.escrow,
+    batchId,
     updatedPending.totalUsdcStroops,
     escrowAdapter,
   );

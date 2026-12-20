@@ -3,6 +3,7 @@ import { Keypair, StrKey, TransactionBuilder } from "@stellar/stellar-sdk";
 import { z } from "zod";
 import { getConfig } from "../config";
 import { getTreasuryWallet } from "../fystack/service";
+import { createSorobanPayoutEscrowAdapter } from "./soroban-payout-escrow-adapter";
 import { formatStroops, parseDecimal } from "../fx/math";
 
 export type EscrowDeployInput = {
@@ -26,6 +27,7 @@ export type EscrowFundInput = {
   escrowContractId: string;
   amountStroops: string;
   employerAddress: string;
+  batchId?: string;
 };
 
 export type EscrowFundResult = {
@@ -540,6 +542,17 @@ export function createLiveTrustlessWorkAdapter(options: {
 
 export function getEscrowAdapter(): EscrowAdapter {
   const config = getConfig();
+  if (config.stellar.adapterMode === "live" && config.stellar.escrowContractId.trim() !== "") {
+    return createSorobanPayoutEscrowAdapter({
+      rpcUrl: config.stellar.rpcUrl,
+      networkPassphrase: config.stellar.networkPassphrase,
+      contractId: config.stellar.escrowContractId,
+      deployTxHash: config.stellar.escrowDeployTxHash,
+      employerAddress: config.stellar.deployerPublicKey,
+      deployerPublicKey: config.stellar.deployerPublicKey,
+      deployerSecretKey: config.stellar.deployerSecretKey,
+    });
+  }
   if (config.trustlessWork.adapterMode === "live") {
     return createLiveTrustlessWorkAdapter({
       apiUrl: config.trustlessWork.apiUrl,
