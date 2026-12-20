@@ -2,6 +2,7 @@
 
 import { Check, Link2, ShieldCheck } from "lucide-react";
 import { useSceneProgress } from "./useSceneProgress";
+import { DoodleDottedArc, DoodleSparkle, DoodleSquiggle } from "./Doodles";
 
 const privateRows: ReadonlyArray<{
   readonly initial: string;
@@ -44,9 +45,14 @@ export default function LedgerScene() {
       ref={ref}
       id="ledger"
       aria-labelledby="ledger-heading"
-      className="relative bg-white lg:h-[210vh]"
+      className="relative overflow-hidden bg-white lg:h-[210vh]"
     >
-      <div className="lg:sticky lg:top-[68px] lg:flex lg:h-[calc(100vh-68px)] lg:items-center">
+      <div aria-hidden="true" className="pointer-events-none absolute inset-0 select-none">
+        <DoodleSparkle className="absolute left-[4%] top-[18%] hidden w-6 text-[#EFCF9A] xl:block" />
+        <DoodleSquiggle className="absolute bottom-[14%] left-[5%] hidden w-24 text-[#B9CDF3] xl:block" />
+        <DoodleDottedArc className="absolute right-[2%] top-[10%] hidden w-24 text-[#92D2E0] xl:block" />
+      </div>
+      <div className="relative z-10 lg:sticky lg:top-[68px] lg:flex lg:h-[calc(100vh-68px)] lg:items-center">
         <div className="mx-auto grid w-full max-w-[1320px] items-center gap-12 px-6 py-20 sm:px-10 lg:grid-cols-[minmax(0,0.86fr)_minmax(0,1.14fr)] lg:gap-12 lg:py-8 xl:px-14">
           <div className="max-w-[480px]">
             <p className="m-0 text-[12px] font-semibold tracking-[0.01em] text-ds-blue">

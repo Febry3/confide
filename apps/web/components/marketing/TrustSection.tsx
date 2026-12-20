@@ -7,6 +7,7 @@ import {
   Zap,
 } from "lucide-react";
 import ContractTrustStrip from "./ContractTrustStrip";
+import { DoodleRings, DoodleSparkle, DoodleSquiggle } from "./Doodles";
 
 interface CustodyNode {
   readonly order: string;
@@ -98,9 +99,15 @@ export default function TrustSection() {
     <section
       id="security"
       aria-labelledby="security-heading"
-      className="scroll-mt-16 border-y border-ds-line bg-white"
+      className="relative scroll-mt-16 overflow-hidden border-y border-ds-line bg-white"
     >
-      <div className="mx-auto max-w-[1320px] px-6 py-20 sm:px-10 lg:py-28 xl:px-14">
+      <div aria-hidden="true" className="pointer-events-none absolute inset-0 select-none">
+        <DoodleSquiggle className="absolute left-[9%] top-[92px] hidden w-20 text-[#B9CDF3] lg:block" />
+        <DoodleSparkle className="absolute right-[10%] top-[104px] hidden w-6 text-[#C9BFF0] lg:block" />
+        <DoodleRings className="absolute right-[4%] top-[40%] hidden w-20 text-[#92D2E0] xl:block" />
+        <DoodleSparkle className="absolute bottom-[12%] left-[5%] hidden w-5 text-[#EFCF9A] xl:block" />
+      </div>
+      <div className="relative mx-auto max-w-[1320px] px-6 py-20 sm:px-10 lg:py-28 xl:px-14">
         <div className="mx-auto max-w-[640px] text-center">
           <p className="m-0 text-[12px] font-semibold tracking-[0.01em] text-ds-blue">
             Security &amp; custody

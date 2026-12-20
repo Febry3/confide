@@ -1,5 +1,11 @@
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
+import {
+  DoodleLoop,
+  DoodlePlusCluster,
+  DoodleSparkle,
+  DoodleSquiggle,
+} from "@/components/marketing/Doodles";
 import LandingHero from "@/components/marketing/LandingHero";
 import LedgerScene from "@/components/marketing/LedgerScene";
 import ProofChapters from "@/components/marketing/ProofChapters";
@@ -9,8 +15,18 @@ import BuilderBand from "@/components/marketing/BuilderBand";
 
 function FinalCta() {
   return (
-    <section aria-labelledby="cta-heading" className="border-t border-ds-line bg-white">
-      <div className="mx-auto flex max-w-[960px] flex-col items-center px-6 py-24 text-center sm:px-10 lg:py-32">
+    <section
+      aria-labelledby="cta-heading"
+      className="relative overflow-hidden border-t border-ds-line bg-white"
+    >
+      <div aria-hidden="true" className="pointer-events-none absolute inset-0 select-none">
+        <DoodleLoop className="absolute left-[7%] top-[26%] hidden w-24 text-[#B9CDF3] lg:block" />
+        <DoodleSparkle className="absolute right-[9%] top-[20%] w-8 text-[#92D2E0]" />
+        <DoodleSparkle className="absolute left-[14%] bottom-[22%] hidden w-5 text-[#EFCF9A] lg:block" />
+        <DoodlePlusCluster className="absolute bottom-[18%] right-[11%] hidden w-14 text-[#C9BFF0] lg:block" />
+        <DoodleSquiggle className="absolute right-[6%] top-[46%] hidden w-20 text-[#EFCF9A] xl:block" />
+      </div>
+      <div className="relative mx-auto flex max-w-[960px] flex-col items-center px-6 py-24 text-center sm:px-10 lg:py-32">
         <h2
           id="cta-heading"
           className="m-0 max-w-[820px] text-balance text-[clamp(38px,5.6vw,72px)] font-[600] leading-[1.0] tracking-[-0.045em] text-ds-ink"

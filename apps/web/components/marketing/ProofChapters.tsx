@@ -10,6 +10,7 @@ import {
   Waypoints,
 } from "lucide-react";
 import ProductFrame from "./ProductFrame";
+import { DoodleDottedArc, DoodleLoop, DoodlePlusCluster, DoodleSparkle, DoodleSquiggle } from "./Doodles";
 
 interface AuditRow {
   readonly initial: string;
@@ -328,7 +329,29 @@ export default function ProofChapters() {
                 </Link>
               </div>
 
-              <div className={isReversed ? "lg:order-1" : ""}>{visual}</div>
+              <div className={`relative ${isReversed ? "lg:order-1" : ""}`}>
+                <div aria-hidden="true" className="pointer-events-none absolute inset-0 select-none">
+                  {index === 0 ? (
+                    <>
+                      <DoodleDottedArc className="absolute -right-8 -top-10 hidden w-28 rotate-12 text-[#B9CDF3] lg:block" />
+                      <DoodlePlusCluster className="absolute -bottom-10 -left-8 hidden w-16 text-[#92D2E0] lg:block" />
+                    </>
+                  ) : null}
+                  {index === 1 ? (
+                    <>
+                      <DoodleLoop className="absolute -left-12 -top-10 hidden w-28 text-[#92D2E0] lg:block" />
+                      <DoodleSparkle className="absolute -bottom-8 -right-6 hidden w-7 text-[#EFCF9A] lg:block" />
+                    </>
+                  ) : null}
+                  {index === 2 ? (
+                    <>
+                      <DoodleSquiggle className="absolute -right-8 -top-9 hidden w-24 text-[#C9BFF0] lg:block" />
+                      <DoodleSparkle className="absolute -bottom-7 -left-5 hidden w-6 text-[#B9CDF3] lg:block" />
+                    </>
+                  ) : null}
+                </div>
+                <div className="relative z-10">{visual}</div>
+              </div>
             </div>
           </div>
         );

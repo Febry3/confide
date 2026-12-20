@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { ArrowRight, Code2 } from "lucide-react";
+import { DoodleDottedArc, DoodleSparkle } from "./Doodles";
 
 const snippetLines: ReadonlyArray<ReadonlyArray<{ readonly text: string; readonly tone?: string }>> = [
   [
@@ -38,8 +39,13 @@ const snippetLines: ReadonlyArray<ReadonlyArray<{ readonly text: string; readonl
 export default function BuilderBand() {
   return (
     <section aria-labelledby="builder-heading" className="bg-white px-4 py-10 sm:px-6 lg:py-16">
-      <div className="mx-auto overflow-hidden rounded-[28px] bg-[#0B1626] text-[#EAF1FA] sm:rounded-[36px]">
-        <div className="grid gap-10 px-6 py-12 sm:px-10 lg:grid-cols-[minmax(0,0.95fr)_minmax(0,1.05fr)] lg:items-center lg:gap-14 lg:px-14 lg:py-16">
+      <div className="relative mx-auto overflow-hidden rounded-[28px] bg-[#0B1626] text-[#EAF1FA] sm:rounded-[36px]">
+        <div aria-hidden="true" className="pointer-events-none absolute inset-0 select-none">
+          <DoodleDottedArc className="absolute -right-6 -top-8 w-36 text-white/[0.12]" />
+          <DoodleSparkle className="absolute bottom-8 left-8 w-8 text-white/[0.12]" />
+          <DoodleSparkle className="absolute left-[46%] top-8 hidden w-4 text-white/10 lg:block" />
+        </div>
+        <div className="relative grid gap-10 px-6 py-12 sm:px-10 lg:grid-cols-[minmax(0,0.95fr)_minmax(0,1.05fr)] lg:items-center lg:gap-14 lg:px-14 lg:py-16">
           <div>
             <span className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/5 px-3 py-1.5 text-[12px] font-medium text-[#A9BCD4]">
               <Code2 size={13} aria-hidden="true" />

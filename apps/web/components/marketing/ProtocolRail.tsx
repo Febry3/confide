@@ -1,4 +1,5 @@
 import { FileSearch, LineChart, LockKeyhole, ShieldCheck } from "lucide-react";
+import { DoodleLoop, DoodlePlusCluster, DoodleSparkle } from "./Doodles";
 
 interface ProtocolStep {
   readonly index: string;
@@ -42,9 +43,15 @@ export default function ProtocolRail() {
     <section
       id="how-it-works"
       aria-labelledby="protocol-heading"
-      className="scroll-mt-16 border-y border-ds-line bg-white"
+      className="relative scroll-mt-16 overflow-hidden border-y border-ds-line bg-white"
     >
-      <div className="mx-auto max-w-[1320px] px-6 py-20 sm:px-10 lg:py-28 xl:px-14">
+      <div aria-hidden="true" className="pointer-events-none absolute inset-0 select-none">
+        <DoodlePlusCluster className="absolute left-[8%] top-[88px] hidden w-14 text-[#B9CDF3] lg:block" />
+        <DoodleLoop className="absolute right-[7%] top-[92px] hidden w-24 text-[#92D2E0] lg:block" />
+        <DoodleSparkle className="absolute right-[15%] top-[210px] hidden w-5 text-[#EFCF9A] lg:block" />
+        <DoodleSparkle className="absolute bottom-[20%] left-[3%] hidden w-4 text-[#C9BFF0] xl:block" />
+      </div>
+      <div className="relative mx-auto max-w-[1320px] px-6 py-20 sm:px-10 lg:py-28 xl:px-14">
         <div className="mx-auto max-w-[640px] text-center">
           <p className="m-0 text-[12px] font-semibold tracking-[0.01em] text-ds-blue">How it works</p>
           <h2
