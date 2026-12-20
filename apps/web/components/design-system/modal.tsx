@@ -11,8 +11,9 @@ const focusableSelector =
 
 const modalSizes = {
   sm: "max-w-[400px]",
-  md: "max-w-[520px]",
-  lg: "max-w-[680px]",
+  md: "max-w-[560px]",
+  lg: "max-w-[760px]",
+  xl: "max-w-[1040px]",
 } as const;
 
 export type ModalSize = keyof typeof modalSizes;
@@ -112,11 +113,11 @@ export function Modal({ open, onClose, title, description, children, footer, siz
         aria-describedby={description ? descriptionId : undefined}
         tabIndex={-1}
         className={cn(
-          "relative z-10 w-full animate-ds-toast overflow-hidden rounded-[16px] border border-ds-line bg-ds-surface text-ds-ink shadow-ds-overlay outline-none",
+          "relative z-10 flex max-h-[calc(100dvh-2rem)] w-full animate-ds-toast flex-col overflow-hidden rounded-[16px] border border-ds-line bg-ds-surface text-ds-ink shadow-ds-overlay outline-none",
           modalSizes[size],
         )}
       >
-        <div className="flex items-start justify-between gap-4 px-5 pb-2 pt-5 sm:px-6 sm:pt-6">
+        <div className="flex shrink-0 items-start justify-between gap-4 px-5 pb-2 pt-5 sm:px-6 sm:pt-6">
           <div className="min-w-0">
             <h2
               id={titleId}
@@ -140,10 +141,14 @@ export function Modal({ open, onClose, title, description, children, footer, siz
           </button>
         </div>
 
-        {children ? <div className="px-5 pb-5 pt-2 sm:px-6 sm:pb-6">{children}</div> : <div className="pb-5 sm:pb-6" />}
+        {children ? (
+          <div className="min-h-0 overflow-y-auto px-5 pb-5 pt-2 sm:px-6 sm:pb-6">{children}</div>
+        ) : (
+          <div className="pb-5 sm:pb-6" />
+        )}
 
         {footer ? (
-          <div className="flex flex-wrap items-center justify-end gap-2 border-t border-ds-line bg-ds-surface-soft/70 px-5 py-4 sm:px-6">
+          <div className="flex shrink-0 flex-wrap items-center justify-end gap-2 border-t border-ds-line bg-ds-surface-soft/70 px-5 py-4 sm:px-6">
             {footer}
           </div>
         ) : null}

@@ -9,13 +9,14 @@ test.describe("Maker/Checker approval workflow browser journey", () => {
     await makerPage.getByTestId("demo-login-maker").click();
     await makerPage.waitForURL(/\/dashboard\/payees/);
     await makerPage.locator('main[data-ready="true"]').waitFor();
+    await makerPage.getByRole("button", { name: "New payee" }).click();
     await makerPage.getByLabel("Name").fill(`Approval Payee ${unique}`);
     await makerPage.getByLabel("Email").fill(`approval-${unique}@example.com`);
     await makerPage.getByLabel("Tax ID / KYC Reference").fill(`TX-${unique}`);
     await makerPage.getByLabel("Payout Currency").fill("USD");
     await makerPage.getByLabel("Default Gross Amount").fill("120.00");
     await makerPage.getByRole("button", { name: "Add payee" }).click();
-    await expect(makerPage.getByRole("status")).toContainText(`Approval Payee ${unique}`);
+    await expect(makerPage.locator("[data-sonner-toast]").filter({ hasText: `Approval Payee ${unique}` })).toBeVisible();
 
     await makerPage.getByLabel(`Select Approval Payee ${unique}`).check();
     await makerPage.getByTestId("start-payroll-run").click();
@@ -59,7 +60,7 @@ test.describe("Maker/Checker approval workflow browser journey", () => {
     await expect(checkerCard.getByTestId("draft-anomalies")).toContainText("0 errors");
 
     await checkerCard.getByRole("button", { name: "Approve draft" }).click();
-    await expect(checkerPage.getByRole("status").filter({ hasText: /Approved draft/ })).toBeVisible();
+    await expect(checkerPage.locator("[data-sonner-toast]").filter({ hasText: /Approved draft/ })).toBeVisible();
 
     const approvedCard = checkerPage
       .locator("section[aria-labelledby='approved-heading'] article")

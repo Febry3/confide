@@ -45,7 +45,7 @@ export default function LedgerScene() {
       ref={ref}
       id="ledger"
       aria-labelledby="ledger-heading"
-      className="relative overflow-hidden bg-white lg:h-[210vh]"
+      className="relative bg-white lg:h-[210vh]"
     >
       <div aria-hidden="true" className="pointer-events-none absolute inset-0 select-none">
         <DoodleSparkle className="absolute left-[4%] top-[18%] hidden w-6 text-[#EFCF9A] xl:block" />

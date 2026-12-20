@@ -1,15 +1,16 @@
 import { expect, test } from "@playwright/test";
+import { registerWorkspace } from "./register-workspace";
 
 async function registerFreshOrg(page: import("@playwright/test").Page, label: string) {
   const stamp = `${Date.now()}-${Math.floor(Math.random() * 100000)}`;
   const orgName = `${label} Org ${stamp}`;
   await page.goto("/login");
-  await page.getByRole("button", { name: "Register" }).click();
-  await page.getByLabel("Full Name").fill("Email Journey Tester");
-  await page.getByLabel("Work Email").fill(`${label.toLowerCase()}-${stamp}@confide.test`);
-  await page.getByLabel("Password (min 8 characters)").fill("EmailPass!2026");
-  await page.getByLabel("Organization Name").fill(orgName);
-  await page.getByRole("button", { name: "Create Organization" }).click();
+  await registerWorkspace(page, {
+    fullName: "Email Journey Tester",
+    email: `${label.toLowerCase()}-${stamp}@confide.test`,
+    password: "EmailPass!2026",
+    organizationName: orgName,
+  });
   await expect(page).toHaveURL(/\/dashboard$/);
   return orgName;
 }
@@ -41,6 +42,7 @@ test.describe("Private email dispatch & Contractor Inbox Preview browser journey
     await registerFreshOrg(page, "InvoiceMail");
     await page.goto("/dashboard/invoices");
     await page.locator('main[data-ready="true"]').waitFor();
+    await page.getByRole("button", { name: "New invoice" }).click();
     await page.getByRole("button", { name: "Generate AI Draft" }).click();
     await expect(page.getByLabel("Recipient Name")).toHaveValue("Ana Rojas");
     await page.getByRole("button", { name: "Save Invoice" }).click();
@@ -55,6 +57,9 @@ test.describe("Private email dispatch & Contractor Inbox Preview browser journey
     await expect(log).toContainText("Ana Rojas");
     await expect(log).toContainText("ana.rojas@example.com");
     await expect(log).toContainText("delivered_sandbox");
+    await page.getByRole("button", { name: "Preview email to ana.rojas@example.com" }).click();
+    const previewDialog = page.getByRole("dialog", { name: "Contractor Inbox Preview" });
+    await expect(previewDialog).toBeVisible();
     const preview = page.getByTestId("email-preview");
     await expect(preview).toContainText("Ana Rojas");
     await expect(preview).toContainText("Invoice / Payslip Notification");
@@ -88,6 +93,7 @@ test.describe("Private email dispatch & Contractor Inbox Preview browser journey
     await expect(log).toContainText("emre@example.com");
     await expect(log).toContainText("siti@example.com");
     await expect(log).toContainText("claim");
+    await page.getByRole("button", { name: /Preview email to/ }).first().click();
     const preview = page.getByTestId("email-preview");
     await expect(preview).toContainText("Your private USDC payout is ready");
     await expect(preview).toContainText("Claim USDC Privately with Passkey");

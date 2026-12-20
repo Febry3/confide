@@ -1,15 +1,16 @@
 import { expect, test } from "@playwright/test";
+import { registerWorkspace } from "./register-workspace";
 
 async function registerFreshOrg(page: import("@playwright/test").Page, label: string) {
   const stamp = `${Date.now()}-${Math.floor(Math.random() * 100000)}`;
   const orgName = `${label} Org ${stamp}`;
   await page.goto("/login");
-  await page.getByRole("button", { name: "Register" }).click();
-  await page.getByLabel("Full Name").fill("Governance Tester");
-  await page.getByLabel("Work Email").fill(`${label.toLowerCase()}-${stamp}@confide.test`);
-  await page.getByLabel("Password (min 8 characters)").fill("GovernancePass!2026");
-  await page.getByLabel("Organization Name").fill(orgName);
-  await page.getByRole("button", { name: "Create Organization" }).click();
+  await registerWorkspace(page, {
+    fullName: "Governance Tester",
+    email: `${label.toLowerCase()}-${stamp}@confide.test`,
+    password: "GovernancePass!2026",
+    organizationName: orgName,
+  });
   await expect(page).toHaveURL(/\/dashboard$/);
   return orgName;
 }
@@ -126,6 +127,7 @@ test.describe("Privacy Explorer, MPC Treasury Console & Settings browser journey
     await expect(page.getByText("MPC Approver", { exact: true })).toBeVisible();
     await expect(page.getByText("Compliance Auditor", { exact: true })).toBeVisible();
 
+    await page.getByRole("button", { name: "Edit organization" }).click();
     await page.getByLabel("Organization Name").fill(`${orgName} Holding`);
     await page.getByLabel("Legal Entity Name").fill("Settings Holdings S.A.");
     await page.getByLabel("Tax ID").fill("CL-777000");

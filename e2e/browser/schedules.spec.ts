@@ -13,18 +13,20 @@ test.describe("Recurring Payroll Schedules browser flow", () => {
     await makerPage.waitForURL(/\/dashboard\/payees/);
     await makerPage.locator('main[data-ready="true"]').waitFor();
 
+    await makerPage.getByRole("button", { name: "New payee" }).click();
     await makerPage.getByLabel("Name").fill(payeeName);
     await makerPage.getByLabel("Email").fill(`recurring-${unique}@example.com`);
     await makerPage.getByLabel("Tax ID / KYC Reference").fill(`ID-${unique}`);
     await makerPage.getByLabel("Payout Currency").fill("USD");
     await makerPage.getByLabel("Default Gross Amount").fill("75.00");
     await makerPage.getByRole("button", { name: "Add payee" }).click();
-    await expect(makerPage.getByRole("status")).toContainText(payeeName);
+    await expect(makerPage.locator("[data-sonner-toast]").filter({ hasText: payeeName })).toBeVisible();
 
     await makerPage.getByRole("link", { name: "Recurring Payroll" }).click();
     await makerPage.waitForURL(/\/dashboard\/schedules/);
     await makerPage.locator('main[data-ready="true"]').waitFor();
 
+    await makerPage.getByRole("button", { name: "New schedule" }).click();
     await makerPage.getByPlaceholder("Monthly IDR payroll").fill(scheduleName);
     await makerPage.getByLabel("Schedule cadence").selectOption("monthly");
     await makerPage.getByLabel("Schedule anchor day").fill("25");
@@ -32,13 +34,13 @@ test.describe("Recurring Payroll Schedules browser flow", () => {
     await makerPage.getByLabel(`Schedule payee ${payeeName}`).check();
     await makerPage.getByLabel(`Schedule amount for ${payeeName}`).fill("75.00");
     await makerPage.getByTestId("create-schedule").click();
-    await expect(makerPage.getByRole("status").filter({ hasText: `Created schedule "${scheduleName}"` })).toBeVisible();
+    await expect(makerPage.locator("[data-sonner-toast]").filter({ hasText: `Created schedule "${scheduleName}"` })).toBeVisible();
 
     const card = makerPage.getByTestId(`schedule-card-${scheduleName}`);
     await expect(card).toBeVisible();
     await card.getByRole("button", { name: "Simulate next period" }).click();
     await expect(
-      makerPage.getByRole("status").filter({ hasText: /Simulated next period.*submitted for approval/ }),
+      makerPage.locator("[data-sonner-toast]").filter({ hasText: /Simulated next period.*submitted for approval/ }),
     ).toBeVisible();
     await expect(card.getByText(/Last run succeeded/)).toBeVisible();
     await expect(card.getByText(/draft draft_/)).toBeVisible();
@@ -61,7 +63,7 @@ test.describe("Recurring Payroll Schedules browser flow", () => {
     await expect(draftCard).toBeVisible();
     await expect(draftCard.getByTestId("draft-solvency")).toContainText("100% balanced");
     await draftCard.getByRole("button", { name: "Approve draft" }).click();
-    await expect(checkerPage.getByRole("status").filter({ hasText: /Approved draft/ })).toBeVisible();
+    await expect(checkerPage.locator("[data-sonner-toast]").filter({ hasText: /Approved draft/ })).toBeVisible();
     const approvedCard = checkerPage
       .locator("section[aria-labelledby='approved-heading'] article")
       .filter({ hasText: payeeName });

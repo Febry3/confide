@@ -1,4 +1,14 @@
 import { z } from "zod";
+import {
+  DEMO_AUDITOR_EMAIL,
+  DEMO_AUDITOR_USER_ID,
+  DEMO_CHECKER_EMAIL,
+  DEMO_CHECKER_USER_ID,
+  DEMO_MAKER_EMAIL,
+  DEMO_MAKER_USER_ID,
+  DEMO_USER_EMAIL,
+  DEMO_USER_ID,
+} from "./constants";
 
 export const UserRoleSchema = z.enum([
   "finance_admin",
@@ -50,4 +60,25 @@ export function roleLabel(role: UserRole): string {
 export function parseStoredRole(value: string): UserRole {
   const parsed = UserRoleSchema.safeParse(value);
   return parsed.success ? parsed.data : "finance_admin";
+}
+
+const DEMO_USER_IDS = new Set([
+  DEMO_USER_ID,
+  DEMO_MAKER_USER_ID,
+  DEMO_CHECKER_USER_ID,
+  DEMO_AUDITOR_USER_ID,
+]);
+
+const DEMO_USER_EMAILS = new Set([
+  DEMO_USER_EMAIL,
+  DEMO_MAKER_EMAIL,
+  DEMO_CHECKER_EMAIL,
+  DEMO_AUDITOR_EMAIL,
+]);
+
+export function isDemoUser(
+  user: { id: string; email: string } | null | undefined,
+): boolean {
+  if (!user) return false;
+  return DEMO_USER_IDS.has(user.id) || DEMO_USER_EMAILS.has(user.email.toLowerCase());
 }

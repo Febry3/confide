@@ -11,14 +11,16 @@ import {
   RefreshCw,
   ShieldCheck,
   XCircle,
-} from "lucide-react";
+} from "@/components/design-system/icon-compat";
 import { PayrollDraftSchema, PayrollDraftListResponseSchema } from "@/lib/drafts/schema";
 import type { PayrollDraft } from "@/lib/drafts/schema";
 import { SessionResponseSchema } from "@/lib/auth/schema";
 import { isApproverRole, isMakerRole, roleLabel } from "@/lib/auth/roles";
 import type { UserRole } from "@/lib/auth/roles";
 import { formatStroopsExact, formatTimestamp, formatUsdcHeadline } from "@/lib/design-system/format";
-import { ui } from "@/lib/ui";
+import { toast } from "@/components/design-system/sonner";
+import { ui } from "@/lib/ds-ui";
+import { PageSkeleton, PanelRowsSkeleton } from "@/components/design-system/page-skeletons";
 
 function extractError(payload: unknown, fallback: string): string {
   if (
@@ -53,8 +55,6 @@ export default function ApprovalQueue() {
   const [drafts, setDrafts] = useState<PayrollDraft[]>([]);
   const [role, setRole] = useState<UserRole | null>(null);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const [feedback, setFeedback] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [rejectReasons, setRejectReasons] = useState<Record<string, string>>({});
   const [lockedBatch, setLockedBatch] = useState<{ batchId: string; draftId: string } | null>(null);
@@ -67,12 +67,12 @@ export default function ApprovalQueue() {
       ]);
       const draftsPayload: unknown = await draftsResponse.json();
       if (!draftsResponse.ok) {
-        setError(extractError(draftsPayload, `Draft list failed with HTTP ${draftsResponse.status}`));
+        toast.error(extractError(draftsPayload, `Draft list failed with HTTP ${draftsResponse.status}`));
         return;
       }
       const parsedDrafts = PayrollDraftListResponseSchema.safeParse(draftsPayload);
       if (!parsedDrafts.success) {
-        setError("Payroll draft list failed schema validation");
+        toast.error("Payroll draft list failed schema validation");
         return;
       }
       setDrafts(parsedDrafts.data.drafts);
@@ -82,9 +82,8 @@ export default function ApprovalQueue() {
           setRole(parsedSession.data.activeOrgRole ?? null);
         }
       }
-      setError(null);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Network error loading approval queue");
+      toast.error(err instanceof Error ? err.message : "Network error loading approval queue");
     } finally {
       setLoading(false);
     }
@@ -124,26 +123,24 @@ export default function ApprovalQueue() {
 
   async function handleSubmit(draftId: string) {
     setBusyId(draftId);
-    setError(null);
-    setFeedback(null);
     try {
       const response = await fetch(`/api/drafts/${encodeURIComponent(draftId)}/submit`, {
         method: "POST",
       });
       const payload: unknown = await response.json();
       if (!response.ok) {
-        setError(extractError(payload, `Submit failed with HTTP ${response.status}`));
+        toast.error(extractError(payload, `Submit failed with HTTP ${response.status}`));
         return;
       }
       const parsed = PayrollDraftSchema.safeParse(payload);
-      setFeedback(
+      toast.success(
         parsed.success
           ? `Submitted draft ${draftId} for approval (${parsed.data.totalUsdc} USDC)`
           : `Submitted draft ${draftId}`,
       );
       await load();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Network error submitting draft");
+      toast.error(err instanceof Error ? err.message : "Network error submitting draft");
     } finally {
       setBusyId(null);
     }
@@ -151,21 +148,19 @@ export default function ApprovalQueue() {
 
   async function handleApprove(draftId: string) {
     setBusyId(draftId);
-    setError(null);
-    setFeedback(null);
     try {
       const response = await fetch(`/api/drafts/${encodeURIComponent(draftId)}/approve`, {
         method: "POST",
       });
       const payload: unknown = await response.json();
       if (!response.ok) {
-        setError(extractError(payload, `Approval failed with HTTP ${response.status}`));
+        toast.error(extractError(payload, `Approval failed with HTTP ${response.status}`));
         return;
       }
-      setFeedback(`Approved draft ${draftId}`);
+      toast.success(`Approved draft ${draftId}`);
       await load();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Network error approving draft");
+      toast.error(err instanceof Error ? err.message : "Network error approving draft");
     } finally {
       setBusyId(null);
     }
@@ -174,12 +169,10 @@ export default function ApprovalQueue() {
   async function handleReject(draftId: string) {
     const reason = (rejectReasons[draftId] ?? "").trim();
     if (reason === "") {
-      setError("A rejection reason is required");
+      toast.error("A rejection reason is required");
       return;
     }
     setBusyId(draftId);
-    setError(null);
-    setFeedback(null);
     try {
       const response = await fetch(`/api/drafts/${encodeURIComponent(draftId)}/reject`, {
         method: "POST",
@@ -188,14 +181,14 @@ export default function ApprovalQueue() {
       });
       const payload: unknown = await response.json();
       if (!response.ok) {
-        setError(extractError(payload, `Rejection failed with HTTP ${response.status}`));
+        toast.error(extractError(payload, `Rejection failed with HTTP ${response.status}`));
         return;
       }
-      setFeedback(`Rejected draft ${draftId}`);
+      toast.success(`Rejected draft ${draftId}`);
       setRejectReasons((current) => ({ ...current, [draftId]: "" }));
       await load();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Network error rejecting draft");
+      toast.error(err instanceof Error ? err.message : "Network error rejecting draft");
     } finally {
       setBusyId(null);
     }
@@ -203,8 +196,6 @@ export default function ApprovalQueue() {
 
   async function handleLock(draftId: string) {
     setBusyId(draftId);
-    setError(null);
-    setFeedback(null);
     setLockedBatch(null);
     try {
       const response = await fetch(`/api/drafts/${encodeURIComponent(draftId)}/lock`, {
@@ -212,7 +203,7 @@ export default function ApprovalQueue() {
       });
       const payload: unknown = await response.json();
       if (!response.ok) {
-        setError(extractError(payload, `Lock failed with HTTP ${response.status}`));
+        toast.error(extractError(payload, `Lock failed with HTTP ${response.status}`));
         await load();
         return;
       }
@@ -229,10 +220,10 @@ export default function ApprovalQueue() {
         batchId = payload.batch.batchId;
       }
       setLockedBatch({ batchId, draftId });
-      setFeedback(`Locked draft ${draftId} as batch ${batchId}`);
+      toast.success(`Locked draft ${draftId} as batch ${batchId}`);
       await load();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Network error locking draft");
+      toast.error(err instanceof Error ? err.message : "Network error locking draft");
     } finally {
       setBusyId(null);
     }
@@ -243,49 +234,49 @@ export default function ApprovalQueue() {
       <article
         key={draft.id}
         data-testid={`draft-card-${draft.id}`}
-        className="rounded-[13px] border border-white/[0.08] bg-white/[0.02] p-4"
+        className="rounded-[12px] border border-ds-line bg-ds-surface-soft p-4"
       >
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
-              <span className="font-mono text-[11.5px] text-ink">{draft.id}</span>
+              <span className="text-[11.5px] text-ds-ink">{draft.id}</span>
               <span className={statusClass(draft.status)}>{draft.status}</span>
               <span className={ui.chip}>{draft.source}</span>
               {!draft.approvalValid && draft.approvedContentHash ? (
                 <span className={ui.badgeError}>Approval invalidated</span>
               ) : null}
             </div>
-            <div className="mt-1 text-[11px] text-dim">
+            <div className="mt-1 text-[11px] text-ds-faint">
               Drafted by {draft.draftedBy.name} ({draft.draftedBy.email}) ·{" "}
               {formatTimestamp(draft.createdAt)}
             </div>
           </div>
           <div className="text-right">
-            <div className="text-[20px] font-semibold tracking-[-0.04em] tabular-nums text-ink">
+            <div className="text-[20px] font-semibold tracking-[-0.04em] tabular-nums text-ds-ink">
               {formatUsdcHeadline(draft.totalUsdcStroops)}
             </div>
-            <div className="font-mono text-[10px] text-dim">
+            <div className="text-[10px] text-ds-faint">
               {formatStroopsExact(draft.totalUsdcStroops)} · {draft.totalUsdcStroops} stroops
             </div>
           </div>
         </div>
 
         <div className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
-          <div className="rounded-[10px] border border-white/[0.07] bg-white/[0.02] px-3 py-2">
-            <div className="font-mono text-[9px] uppercase tracking-[0.07em] text-dim">Currencies</div>
-            <div className="mt-0.5 font-mono text-[11.5px] text-ink" data-testid="draft-currencies">
-              {draft.currencies.length > 0 ? draft.currencies.join(", ") : "—"}
+          <div className="rounded-[10px] border border-ds-line bg-ds-surface-soft px-3 py-2">
+            <div className="text-[9px] text-ds-faint">Currencies</div>
+            <div className="mt-0.5 text-[11.5px] text-ds-ink" data-testid="draft-currencies">
+              {draft.currencies.length > 0 ? draft.currencies.join(", ") : "-"}
             </div>
           </div>
-          <div className="rounded-[10px] border border-white/[0.07] bg-white/[0.02] px-3 py-2">
-            <div className="font-mono text-[9px] uppercase tracking-[0.07em] text-dim">FX quote age</div>
-            <div className="mt-0.5 font-mono text-[11.5px] text-ink" data-testid="draft-fx-age">
+          <div className="rounded-[10px] border border-ds-line bg-ds-surface-soft px-3 py-2">
+            <div className="text-[9px] text-ds-faint">FX quote age</div>
+            <div className="mt-0.5 text-[11.5px] text-ds-ink" data-testid="draft-fx-age">
               {draft.fxQuoteAgeSeconds === null ? "Not priced" : `${draft.fxQuoteAgeSeconds}s old`}
             </div>
           </div>
-          <div className="rounded-[10px] border border-white/[0.07] bg-white/[0.02] px-3 py-2">
-            <div className="font-mono text-[9px] uppercase tracking-[0.07em] text-dim">Solvency result</div>
-            <div className="mt-0.5 font-mono text-[11.5px] text-ink" data-testid="draft-solvency">
+          <div className="rounded-[10px] border border-ds-line bg-ds-surface-soft px-3 py-2">
+            <div className="text-[9px] text-ds-faint">Solvency result</div>
+            <div className="mt-0.5 text-[11.5px] text-ds-ink" data-testid="draft-solvency">
               {draft.solvencyBalanced === null
                 ? "Not priced"
                 : draft.solvencyBalanced
@@ -293,9 +284,9 @@ export default function ApprovalQueue() {
                   : "Mismatch"}
             </div>
           </div>
-          <div className="rounded-[10px] border border-white/[0.07] bg-white/[0.02] px-3 py-2">
-            <div className="font-mono text-[9px] uppercase tracking-[0.07em] text-dim">Audit anomalies</div>
-            <div className="mt-0.5 font-mono text-[11.5px] text-ink" data-testid="draft-anomalies">
+          <div className="rounded-[10px] border border-ds-line bg-ds-surface-soft px-3 py-2">
+            <div className="text-[9px] text-ds-faint">Audit anomalies</div>
+            <div className="mt-0.5 text-[11.5px] text-ds-ink" data-testid="draft-anomalies">
               {draft.auditSummary.errorCount} errors · {draft.auditSummary.warningCount} warnings
             </div>
           </div>
@@ -304,51 +295,51 @@ export default function ApprovalQueue() {
         {draft.taxSummary ? (
           <div
             data-testid="draft-tax-summary"
-            className="mt-3 rounded-[11px] border border-amber-glow/25 bg-amber-glow/[0.06] px-3 py-2.5 text-[11.5px] text-amber-100"
+            className="mt-3 rounded-[10px] border border-ds-amber/15 bg-ds-amber-soft px-3 py-2.5 text-[11.5px] text-ds-amber"
           >
-            <div className="font-mono text-[9.5px] uppercase tracking-[0.07em]">
+            <div className="text-[9.5px]">
               PPh 21 estimate only · off-chain tax liability · not filed or remitted
             </div>
             <div className="mt-1.5 grid gap-2 sm:grid-cols-3">
               <div>
-                <span className="text-dim">Gross (local): </span>
-                <span className="font-mono">{draft.taxSummary.totalGrossLocalAmount}</span>
+                <span className="text-ds-faint">Gross (local): </span>
+                <span className="">{draft.taxSummary.totalGrossLocalAmount}</span>
               </div>
               <div>
-                <span className="text-dim">Estimated PPh 21 withheld: </span>
-                <span className="font-mono">{draft.taxSummary.totalWithheldLocalAmount}</span>
+                <span className="text-ds-faint">Estimated PPh 21 withheld: </span>
+                <span className="">{draft.taxSummary.totalWithheldLocalAmount}</span>
               </div>
               <div>
-                <span className="text-dim">Net → Payout Leaves: </span>
-                <span className="font-mono">{draft.taxSummary.totalNetLocalAmount}</span>
+                <span className="text-ds-faint">Net → Payout Leaves: </span>
+                <span className="">{draft.taxSummary.totalNetLocalAmount}</span>
               </div>
             </div>
-            <div className="mt-1.5 text-[10.5px] text-muted">
+            <div className="mt-1.5 text-[10.5px] text-ds-muted">
               Basis: {draft.taxSummary.basis} · Source: {draft.taxSummary.source}
             </div>
           </div>
         ) : null}
 
-        <div className="mt-3 overflow-x-auto rounded-[10px] border border-white/[0.07]">
+        <div className="mt-3 overflow-x-auto rounded-[10px] border border-ds-line">
           <table className="w-full min-w-[560px] border-collapse text-[11.5px]">
             <thead>
               <tr>
-                <th className="border-b border-white/[0.07] bg-white/[0.02] px-2.5 py-1.5 text-left font-mono text-[9px] uppercase tracking-[0.06em] text-dim">Item</th>
-                <th className="border-b border-white/[0.07] bg-white/[0.02] px-2.5 py-1.5 text-left font-mono text-[9px] uppercase tracking-[0.06em] text-dim">Recipient</th>
-                <th className="border-b border-white/[0.07] bg-white/[0.02] px-2.5 py-1.5 text-left font-mono text-[9px] uppercase tracking-[0.06em] text-dim">
+                <th className="border-b border-ds-line bg-ds-surface-soft px-2.5 py-1.5 text-left text-[9px] text-ds-faint">Item</th>
+                <th className="border-b border-ds-line bg-ds-surface-soft px-2.5 py-1.5 text-left text-[9px] text-ds-faint">Recipient</th>
+                <th className="border-b border-ds-line bg-ds-surface-soft px-2.5 py-1.5 text-left text-[9px] text-ds-faint">
                   {draft.taxSummary ? "Gross" : "Local"}
                 </th>
                 {draft.taxSummary ? (
                   <>
-                    <th className="border-b border-white/[0.07] bg-white/[0.02] px-2.5 py-1.5 text-left font-mono text-[9px] uppercase tracking-[0.06em] text-dim">
+                    <th className="border-b border-ds-line bg-ds-surface-soft px-2.5 py-1.5 text-left text-[9px] text-ds-faint">
                       Est. PPh 21
                     </th>
-                    <th className="border-b border-white/[0.07] bg-white/[0.02] px-2.5 py-1.5 text-left font-mono text-[9px] uppercase tracking-[0.06em] text-dim">
+                    <th className="border-b border-ds-line bg-ds-surface-soft px-2.5 py-1.5 text-left text-[9px] text-ds-faint">
                       Net → Leaf
                     </th>
                   </>
                 ) : null}
-                <th className="border-b border-white/[0.07] bg-white/[0.02] px-2.5 py-1.5 text-left font-mono text-[9px] uppercase tracking-[0.06em] text-dim">KYC</th>
+                <th className="border-b border-ds-line bg-ds-surface-soft px-2.5 py-1.5 text-left text-[9px] text-ds-faint">KYC</th>
               </tr>
             </thead>
             <tbody>
@@ -358,34 +349,34 @@ export default function ApprovalQueue() {
                 );
                 return (
                   <tr key={`${draft.id}-${item.id}`}>
-                    <td className="border-b border-white/[0.06] px-2.5 py-1.5 font-mono text-ink">{item.id}</td>
-                    <td className="border-b border-white/[0.06] px-2.5 py-1.5 text-ink">
+                    <td className="border-b border-ds-line px-2.5 py-1.5 text-ds-ink">{item.id}</td>
+                    <td className="border-b border-ds-line px-2.5 py-1.5 text-ds-ink">
                       {item.recipientLabel}
                       {taxEntry ? (
-                        <div className="mt-0.5 font-mono text-[9px] text-dim">
+                        <div className="mt-0.5 text-[9px] text-ds-faint">
                           {taxEntry.category} · estimate only
                         </div>
                       ) : null}
                     </td>
                     {draft.taxSummary ? (
                       <>
-                        <td className="border-b border-white/[0.06] px-2.5 py-1.5 font-mono text-ink">
+                        <td className="border-b border-ds-line px-2.5 py-1.5 text-ds-ink">
                           {taxEntry?.grossLocalAmount ?? item.grossLocalAmount ?? item.localAmount}{" "}
                           {item.localCurrency}
                         </td>
-                        <td className="border-b border-white/[0.06] px-2.5 py-1.5 font-mono text-amber-100">
+                        <td className="border-b border-ds-line px-2.5 py-1.5 text-ds-amber">
                           {taxEntry?.withheldLocalAmount ?? item.taxWithheldLocalAmount ?? "0.00"}
                         </td>
-                        <td className="border-b border-white/[0.06] px-2.5 py-1.5 font-mono text-emerald-200">
+                        <td className="border-b border-ds-line px-2.5 py-1.5 text-ds-green">
                           {taxEntry?.netLocalAmount ?? item.localAmount} {item.localCurrency}
                         </td>
                       </>
                     ) : (
-                      <td className="border-b border-white/[0.06] px-2.5 py-1.5 font-mono text-ink">
+                      <td className="border-b border-ds-line px-2.5 py-1.5 text-ds-ink">
                         {item.localAmount} {item.localCurrency}
                       </td>
                     )}
-                    <td className="border-b border-white/[0.06] px-2.5 py-1.5">
+                    <td className="border-b border-ds-line px-2.5 py-1.5">
                       <span className={item.kycVerified ? ui.badgeOk : ui.badgeError}>
                         {item.kycVerified ? "verified" : "missing"}
                       </span>
@@ -398,15 +389,15 @@ export default function ApprovalQueue() {
         </div>
 
         {draft.rejectionReason ? (
-          <p className="mb-0 mt-2 text-[11.5px] text-red-200">Rejection reason: {draft.rejectionReason}</p>
+          <p className="mb-0 mt-2 text-[11.5px] text-ds-red">Rejection reason: {draft.rejectionReason}</p>
         ) : null}
         {draft.approver ? (
-          <p className="mb-0 mt-2 font-mono text-[10.5px] text-dim">
-            Approver: {draft.approver.email} · approved {draft.approvedAt ? formatTimestamp(draft.approvedAt) : "—"}
+          <p className="mb-0 mt-2 text-[10.5px] text-ds-faint">
+            Approver: {draft.approver.email} · approved {draft.approvedAt ? formatTimestamp(draft.approvedAt) : "-"}
           </p>
         ) : null}
         {draft.batchId ? (
-          <p className="mb-0 mt-2 text-[11.5px] text-emerald-200">
+          <p className="mb-0 mt-2 text-[11.5px] text-ds-green">
             Locked batch:{" "}
             <Link href={`/dashboard/batches/${encodeURIComponent(draft.batchId)}`} className={ui.explorerLink}>
               {draft.batchId}
@@ -450,9 +441,9 @@ export default function ApprovalQueue() {
                 </button>
               </>
             ) : (
-              <span className="text-[11.5px] text-dim">
+              <span className="text-[11.5px] text-ds-faint">
                 {role === "compliance_auditor"
-                  ? "Read-only auditor view — approval actions are restricted."
+                  ? "Read-only auditor view, so approval actions are restricted."
                   : "Waiting for an MPC Approver (checker) to review."}
               </span>
             )}
@@ -472,7 +463,7 @@ export default function ApprovalQueue() {
                 <LockKeyhole size={14} /> Lock Batch Escrow
               </button>
             ) : (
-              <span className="text-[11.5px] text-dim">
+              <span className="text-[11.5px] text-ds-faint">
                 Only an MPC Approver (checker) can lock this approved draft.
               </span>
             )}
@@ -509,20 +500,32 @@ export default function ApprovalQueue() {
     );
   }
 
+  if (loading) {
+    return (
+      <PageSkeleton label="Loading approval queue">
+        <div className="grid gap-4">
+          <PanelRowsSkeleton rows={2} />
+          <PanelRowsSkeleton rows={2} />
+          <PanelRowsSkeleton rows={3} />
+        </div>
+      </PageSkeleton>
+    );
+  }
+
   return (
     <main
-      data-ready={!loading ? "true" : "false"}
+      data-ready="true"
       className="mx-auto max-w-[1320px] px-4 pb-16 pt-7 sm:px-7"
     >
       <div className="flex flex-wrap items-end justify-between gap-4 pb-6">
         <div>
-          <p className="m-0 font-mono text-[10.5px] uppercase tracking-[0.12em] text-acid">
+          <p className="m-0 text-[10.5px] text-ds-blue">
             Maker/Checker approval queue · Payroll Draft lifecycle
           </p>
-          <h1 className="mb-2 mt-2 text-[clamp(28px,3.6vw,42px)] font-[620] leading-[1.02] tracking-[-0.05em]">
+          <h1 className="mb-2 mt-2 text-[clamp(28px,3.6vw,42px)] font-[560] leading-[1.02] tracking-[-0.05em]">
             Approvals &amp; Payroll Drafts
           </h1>
-          <p className="m-0 max-w-[720px] text-[13.5px] text-muted">
+          <p className="m-0 max-w-[720px] text-[13.5px] text-ds-muted">
             Finance Admin (maker) drafts and submits; a different MPC Approver (checker) approves or
             rejects; only a checker can lock an approved draft whose content hash still matches.
           </p>
@@ -534,25 +537,15 @@ export default function ApprovalQueue() {
         </div>
       </div>
 
-      {error ? (
-        <p role="alert" className={`${ui.alertBase} ${ui.alertError} mb-4 mt-0`}>
-          {error}
-        </p>
-      ) : null}
-      {feedback ? (
-        <p role="status" className={`${ui.alertBase} ${ui.alertSuccess} mb-4 mt-0`}>
-          {feedback}
-        </p>
-      ) : null}
       {lockedBatch ? (
-        <div className="mb-4 rounded-[12px] border border-emerald-glow/25 bg-emerald-glow/[0.08] px-4 py-3 text-[12.5px] text-emerald-100">
+        <div className="mb-4 rounded-[12px] border border-ds-green/15 bg-ds-green-soft px-4 py-3 text-[12.5px] text-ds-green">
           <div className="flex flex-wrap items-center gap-2">
-            <ShieldCheck size={15} /> Draft <span className="font-mono">{lockedBatch.draftId}</span> locked as
-            batch <span className="font-mono">{lockedBatch.batchId}</span>
+            <ShieldCheck size={15} /> Draft <span className="">{lockedBatch.draftId}</span> locked as
+            batch <span className="">{lockedBatch.batchId}</span>
           </div>
           <Link
             href={`/dashboard/batches/${encodeURIComponent(lockedBatch.batchId)}`}
-            className="mt-1 inline-flex items-center gap-1 text-acid hover:underline"
+            className="mt-1 inline-flex items-center gap-1 text-ds-blue hover:underline"
           >
             Open batch detail <ExternalLink size={12} />
           </Link>
@@ -575,9 +568,8 @@ export default function ApprovalQueue() {
             </div>
           </div>
         </div>
-        {loading ? <p className="text-[12.5px] text-muted">Loading approval queue…</p> : null}
         {!loading && submitted.length === 0 ? (
-          <p className="m-0 rounded-[12px] border border-dashed border-white/15 p-5 text-center text-[12.5px] text-muted">
+          <p className="m-0 rounded-[12px] border border-dashed border-ds-line-strong/80 p-5 text-center text-[12.5px] text-ds-muted">
             No submitted drafts waiting for approval.
           </p>
         ) : (
@@ -602,7 +594,7 @@ export default function ApprovalQueue() {
           </div>
         </div>
         {approved.length === 0 ? (
-          <p className="m-0 rounded-[12px] border border-dashed border-white/15 p-5 text-center text-[12.5px] text-muted">
+          <p className="m-0 rounded-[12px] border border-dashed border-ds-line-strong/80 p-5 text-center text-[12.5px] text-ds-muted">
             No approved drafts ready to lock.
           </p>
         ) : (
@@ -633,7 +625,7 @@ export default function ApprovalQueue() {
           </div>
         </div>
         {history.length === 0 ? (
-          <p className="m-0 rounded-[12px] border border-dashed border-white/15 p-5 text-center text-[12.5px] text-muted">
+          <p className="m-0 rounded-[12px] border border-dashed border-ds-line-strong/80 p-5 text-center text-[12.5px] text-ds-muted">
             No other payroll drafts yet.
           </p>
         ) : (

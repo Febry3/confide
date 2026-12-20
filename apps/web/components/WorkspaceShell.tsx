@@ -7,24 +7,83 @@ import { usePathname, useRouter } from "next/navigation";
 import { SessionResponseSchema } from "@/lib/auth/schema";
 import type { SessionResponse } from "@/lib/auth/schema";
 import { DEMO_ORG_NAME } from "@/lib/auth/constants";
+import { isDemoUser, roleLabel } from "@/lib/auth/roles";
 import { Badge, Button, Input, buttonClassName, cn } from "@/components/design-system/primitives";
 import { BrandMark, Icon, type IconName } from "@/components/design-system/icons";
 import { Modal } from "@/components/design-system/modal";
+import { toast } from "@/components/design-system/sonner";
 
-const navItems: ReadonlyArray<{ href: string; label: string; icon: IconName }> = [
-  { href: "/dashboard", label: "Overview", icon: "grid" },
-  { href: "/dashboard/payees", label: "Payee Directory", icon: "users" },
-  { href: "/dashboard/approvals", label: "Approval Queue", icon: "check-circle" },
-  { href: "/dashboard/schedules", label: "Recurring Payroll", icon: "clock" },
-  { href: "/dashboard/analytics", label: "Payroll Analytics", icon: "activity" },
-  { href: "/dashboard/batches", label: "Batches & Escrows", icon: "layers" },
-  { href: "/dashboard/invoices", label: "Invoice Studio", icon: "receipt" },
-  { href: "/dashboard/emails", label: "Email Inbox Preview", icon: "mail" },
-  { href: "/dashboard/privacy", label: "Privacy & ZK Explorer", icon: "shield" },
-  { href: "/dashboard/treasury", label: "MPC Treasury", icon: "bank" },
-  { href: "/dashboard/settings", label: "Org & Compliance", icon: "settings" },
-  { href: "/employer", label: "Payroll Run", icon: "card" },
+type NavItem = { href: string; label: string; icon: IconName };
+
+const overviewNavItem: NavItem = { href: "/dashboard", label: "Overview", icon: "grid" };
+
+const navGroups: ReadonlyArray<{ id: string; label: string; items: ReadonlyArray<NavItem> }> = [
+  {
+    id: "nav-group-payroll",
+    label: "Payroll",
+    items: [
+      { href: "/dashboard/payees", label: "Payee Directory", icon: "users" },
+      { href: "/employer", label: "Payroll Run", icon: "card" },
+      { href: "/dashboard/schedules", label: "Recurring Payroll", icon: "clock" },
+      { href: "/dashboard/approvals", label: "Approval Queue", icon: "check-circle" },
+      { href: "/dashboard/batches", label: "Batches & Escrows", icon: "layers" },
+      { href: "/dashboard/analytics", label: "Payroll Analytics", icon: "activity" },
+    ],
+  },
+  {
+    id: "nav-group-invoicing",
+    label: "Invoicing",
+    items: [
+      { href: "/dashboard/invoices", label: "Invoice Studio", icon: "receipt" },
+      { href: "/dashboard/emails", label: "Email Inbox Preview", icon: "mail" },
+    ],
+  },
+  {
+    id: "nav-group-compliance",
+    label: "Compliance & treasury",
+    items: [
+      { href: "/dashboard/privacy", label: "Privacy & ZK Explorer", icon: "shield" },
+      { href: "/dashboard/treasury", label: "MPC Treasury", icon: "bank" },
+      { href: "/dashboard/settings", label: "Org & Compliance", icon: "settings" },
+    ],
+  },
 ];
+
+function SandboxModeBanner() {
+  return (
+    <div
+      role="note"
+      aria-label="Sandbox mode"
+      data-testid="sandbox-mode-banner"
+      className="ds sticky top-0 z-50 flex h-9 w-full items-center justify-center gap-2 border-b border-ds-amber/15 bg-ds-amber-soft px-4 text-[12px] text-ds-amber"
+    >
+      <Icon name="info" size={14} />
+      <span className="font-semibold">Sandbox mode</span>
+      <span className="hidden opacity-80 sm:inline">
+        Stellar Testnet sandbox · no real funds move
+      </span>
+      <span className="opacity-80 sm:hidden">Stellar Testnet sandbox</span>
+    </div>
+  );
+}
+
+function DemoModeBanner() {
+  return (
+    <div
+      role="note"
+      aria-label="Demo mode"
+      data-testid="demo-mode-banner"
+      className="ds sticky top-0 z-50 flex h-9 w-full items-center justify-center gap-2 border-b border-ds-blue/15 bg-ds-blue-soft px-4 text-[12px] text-ds-blue"
+    >
+      <Icon name="sparkles" size={14} />
+      <span className="font-semibold">Demo mode</span>
+      <span className="hidden opacity-80 sm:inline">
+        Sample workspace with demo data · no login required
+      </span>
+      <span className="opacity-80 sm:hidden">Sample data only</span>
+    </div>
+  );
+}
 
 function extractError(payload: unknown, fallback: string): string {
   if (
@@ -50,13 +109,12 @@ export default function WorkspaceShell({
 }) {
   const pathname = usePathname();
   const router = useRouter();
-  const light = pathname === "/dashboard";
+  const light = pathname === "/dashboard" || pathname.startsWith("/dashboard/") || pathname === "/employer" || pathname.startsWith("/employer/");
   const [mounted, setMounted] = useState(false);
   const [session, setSession] = useState<SessionResponse | null>(initialSession);
   const [showCreateOrg, setShowCreateOrg] = useState(false);
   const [switching, setSwitching] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
   const [newOrgName, setNewOrgName] = useState("");
   const [newOrgLegalName, setNewOrgLegalName] = useState("");
   const [newOrgTaxId, setNewOrgTaxId] = useState("");
@@ -96,6 +154,8 @@ export default function WorkspaceShell({
   }, [initialSession?.authenticated]);
 
   const authenticated = Boolean(session?.authenticated && session.user);
+  const demoMode = !authenticated || isDemoUser(session?.user);
+  const activeRole = session?.activeOrgRole;
   const activeOrg = session?.activeOrg ?? null;
   const orgName = activeOrg?.name ?? `${DEMO_ORG_NAME} (Demo Preview)`;
   const organizations = session?.organizations ?? [];
@@ -103,7 +163,6 @@ export default function WorkspaceShell({
   async function handleSwitchOrg(orgId: string) {
     if (!authenticated || !orgId || orgId === activeOrg?.id) return;
     setSwitching(true);
-    setError(null);
     try {
       const response = await fetch("/api/orgs/switch", {
         method: "POST",
@@ -112,7 +171,7 @@ export default function WorkspaceShell({
       });
       const payload: unknown = await response.json();
       if (!response.ok) {
-        setError(extractError(payload, "Could not switch organization"));
+        toast.error(extractError(payload, "Could not switch organization"));
         return;
       }
       const parsed = SessionResponseSchema.safeParse(payload);
@@ -122,7 +181,7 @@ export default function WorkspaceShell({
       window.dispatchEvent(new Event("confide:org-switch"));
       router.refresh();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Network error switching organization");
+      toast.error(err instanceof Error ? err.message : "Network error switching organization");
     } finally {
       setSwitching(false);
     }
@@ -131,7 +190,6 @@ export default function WorkspaceShell({
   async function handleCreateOrg(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setBusy(true);
-    setError(null);
     try {
       const response = await fetch("/api/orgs", {
         method: "POST",
@@ -146,7 +204,7 @@ export default function WorkspaceShell({
       });
       const payload: unknown = await response.json();
       if (!response.ok) {
-        setError(extractError(payload, "Could not create organization"));
+        toast.error(extractError(payload, "Could not create organization"));
         return;
       }
       const parsed = SessionResponseSchema.safeParse(payload);
@@ -157,7 +215,7 @@ export default function WorkspaceShell({
       window.dispatchEvent(new Event("confide:org-switch"));
       router.refresh();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Network error creating organization");
+      toast.error(err instanceof Error ? err.message : "Network error creating organization");
     } finally {
       setBusy(false);
     }
@@ -176,23 +234,24 @@ export default function WorkspaceShell({
   }
 
   function openCreateOrg() {
-    setError(null);
     setShowCreateOrg(true);
   }
 
   return (
     <div
       className={cn(
-        "flex min-h-screen text-[14px]",
+        "min-h-screen text-[14px]",
         light
           ? "ds bg-ds-canvas font-ds-sans leading-[1.55] text-ds-ink"
           : "app-shell bg-canvas text-ink",
       )}
       data-workspace-ready={mounted ? "true" : "false"}
     >
+      {demoMode ? <DemoModeBanner /> : <SandboxModeBanner />}
+      <div className="flex min-h-[calc(100vh-2.25rem)]">
       <aside
         className={cn(
-          "sticky top-0 hidden h-screen w-[258px] shrink-0 flex-col px-3.5 py-4 lg:flex",
+          "sticky top-9 hidden h-[calc(100vh-2.25rem)] w-[258px] shrink-0 flex-col px-3.5 py-3 lg:flex",
           light
             ? "border-r border-ds-line bg-ds-surface"
             : "border-r border-white/[0.08] bg-[#0b0c0f]/95",
@@ -231,7 +290,7 @@ export default function WorkspaceShell({
 
         <div
           className={cn(
-            "mt-5 rounded-[12px] p-3",
+            "mt-4 rounded-[12px] p-2.5",
             light
               ? "border border-ds-line bg-ds-surface-soft"
               : "rounded-[13px] border border-white/[0.08] bg-white/[0.025]",
@@ -247,7 +306,7 @@ export default function WorkspaceShell({
           </div>
           <div
             className={cn(
-              "mt-1.5 truncate text-[13px] font-medium",
+              "mt-1 truncate text-[13px] font-medium",
               light ? "text-ds-ink" : "text-ink",
             )}
             data-testid="active-org-name"
@@ -255,13 +314,13 @@ export default function WorkspaceShell({
             {orgName}
           </div>
           {authenticated ? (
-            <div className="relative mt-2">
+            <div className="relative mt-1.5">
               <select
                 aria-label="Organization switcher"
                 className={cn(
                   "w-full appearance-none rounded-[10px] border px-2.5 pr-7 text-[12px] focus:outline-none",
                   light
-                    ? "h-9 border-ds-line-strong/75 bg-ds-surface text-ds-ink shadow-[inset_0_1px_2px_rgba(15,28,46,0.035)] focus:border-ds-blue focus:ring-4 focus:ring-ds-blue/15"
+                    ? "h-8 border-ds-line-strong/75 bg-ds-surface text-ds-ink shadow-[inset_0_1px_2px_rgba(15,28,46,0.035)] focus:border-ds-blue focus:ring-4 focus:ring-ds-blue/15"
                     : "border-white/15 bg-elevated py-1.5 text-ink focus:ring-2 focus:ring-acid/40",
                 )}
                 value={activeOrg?.id ?? ""}
@@ -286,7 +345,7 @@ export default function WorkspaceShell({
                 <Button
                   variant="secondary"
                   size="sm"
-                  className="mt-2 w-full"
+                  className="mt-1.5 w-full"
                   leadingIcon={<Icon name="plus" size={14} />}
                   disabled={!mounted}
                   onClick={openCreateOrg}
@@ -303,11 +362,6 @@ export default function WorkspaceShell({
                   <Icon name="plus" size={12} /> New organization
                 </button>
               )}
-              {error && !showCreateOrg && light ? (
-                <p role="alert" className="mb-0 mt-2 text-[11.5px] leading-snug text-ds-red">
-                  {error}
-                </p>
-              ) : null}
             </div>
           ) : (
             <div className="mt-2">
@@ -335,57 +389,92 @@ export default function WorkspaceShell({
           )}
         </div>
 
-        <nav className="mt-4 flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto" aria-label="Workspace navigation">
-          {navItems.map((item) => {
-            const active =
-              item.href === "/dashboard"
-                ? pathname === "/dashboard"
-                : pathname === item.href || pathname.startsWith(`${item.href}/`);
+        <nav
+          className={cn(
+            "mt-3 flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto",
+            light && "ds-scrollbar-none",
+          )}
+          aria-label="Workspace navigation"
+        >
+          {(() => {
+            const renderItem = (item: NavItem) => {
+              const active =
+                item.href === "/dashboard"
+                  ? pathname === "/dashboard"
+                  : pathname === item.href || pathname.startsWith(`${item.href}/`);
+              return (
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  aria-current={active ? "page" : undefined}
+                  className={cn(
+                    "flex items-center gap-2.5 rounded-[10px] px-2.5 py-1.5 text-[12.5px] transition-colors",
+                    light
+                      ? active
+                        ? "bg-ds-blue-soft font-medium text-ds-blue"
+                        : "text-ds-muted hover:bg-ds-surface-muted/70 hover:text-ds-ink"
+                      : active
+                        ? "bg-white/[0.08] font-medium text-ink"
+                        : "text-muted hover:bg-white/[0.04] hover:text-ink",
+                  )}
+                >
+                  <Icon
+                    name={item.icon}
+                    size={15}
+                    className={
+                      light ? (active ? "text-ds-blue" : "text-ds-faint") : active ? "text-acid" : "text-dim"
+                    }
+                  />
+                  <span>{item.label}</span>
+                </Link>
+              );
+            };
+
             return (
-              <Link
-                key={item.href}
-                href={item.href}
-                className={cn(
-                  "flex items-center gap-2.5 rounded-[10px] px-2.5 py-2 text-[12.5px] transition-colors",
-                  light
-                    ? active
-                      ? "bg-ds-blue-soft font-medium text-ds-blue"
-                      : "text-ds-muted hover:bg-ds-surface-muted/70 hover:text-ds-ink"
-                    : active
-                      ? "bg-white/[0.08] font-medium text-ink"
-                      : "text-muted hover:bg-white/[0.04] hover:text-ink",
-                )}
-              >
-                <Icon
-                  name={item.icon}
-                  size={15}
-                  className={
-                    light ? (active ? "text-ds-blue" : "text-ds-faint") : active ? "text-acid" : "text-dim"
-                  }
-                />
-                <span>{item.label}</span>
-              </Link>
+              <>
+                {renderItem(overviewNavItem)}
+                {navGroups.map((group) => (
+                  <div
+                    key={group.id}
+                    role="group"
+                    aria-labelledby={group.id}
+                    className="mt-2 flex flex-col gap-0.5"
+                  >
+                    <p
+                      id={group.id}
+                      className={cn(
+                        "mb-0.5 px-2.5 text-[10.5px] font-medium",
+                        light ? "text-ds-faint" : "font-mono text-[9px] uppercase tracking-[0.09em] text-dim",
+                      )}
+                    >
+                      {group.label}
+                    </p>
+                    {group.items.map(renderItem)}
+                  </div>
+                ))}
+              </>
             );
-          })}
+          })()}
         </nav>
 
         <div
           className={cn(
-            "mt-4 p-3",
+            "mt-3 p-2.5",
             light
               ? "rounded-[12px] border border-ds-line bg-ds-surface-soft"
               : "rounded-[13px] border border-white/[0.08] bg-white/[0.02]",
           )}
         >
-          <div className="flex flex-wrap gap-1.5">
+          <div className="flex flex-wrap gap-1">
             {light ? (
               <>
-                <Badge tone="green" dot className="px-2 py-0.5 text-[10.5px]">
+                <span className="inline-flex items-center gap-1 whitespace-nowrap rounded-full border border-ds-green/15 bg-ds-green-soft px-1.5 py-0.5 text-[10px] font-medium leading-none text-ds-green">
+                  <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-ds-green" />
                   Stellar Testnet
-                </Badge>
-                <Badge tone="blue" className="gap-1 px-2 py-0.5 text-[10.5px]">
-                  <Icon name="wallet" size={12} /> Fystack Sandbox
-                </Badge>
+                </span>
+                <span className="inline-flex items-center gap-1 whitespace-nowrap rounded-full border border-ds-blue/15 bg-ds-blue-soft px-1.5 py-0.5 text-[10px] font-medium leading-none text-ds-blue">
+                  <Icon name="wallet" size={11} /> Fystack Sandbox
+                </span>
               </>
             ) : (
               <>
@@ -402,7 +491,7 @@ export default function WorkspaceShell({
           {authenticated && session?.user ? (
             <div
               className={cn(
-                "mt-3 pt-3",
+                "mt-2 pt-2",
                 light ? "border-t border-ds-line/70" : "border-t border-white/[0.08]",
               )}
             >
@@ -421,11 +510,26 @@ export default function WorkspaceShell({
               >
                 {session.user.email}
               </div>
+              {activeRole ? (
+                <span
+                  data-testid="workspace-user-role"
+                  title={roleLabel(activeRole)}
+                  className={cn(
+                    "mt-1.5 inline-flex max-w-full items-center gap-1.5 rounded-[8px] border px-2 py-1 text-[10.5px] font-medium leading-[1.25]",
+                    light
+                      ? "border-ds-blue/15 bg-ds-blue-soft text-ds-blue"
+                      : "border-indigo-glow/25 bg-indigo-glow/[0.08] text-indigo-200",
+                  )}
+                >
+                  <Icon name="shield" size={11} className="shrink-0" />
+                  <span className="min-w-0 break-words text-left">{roleLabel(activeRole)}</span>
+                </span>
+              ) : null}
               {light ? (
                 <Button
                   variant="ghost"
                   size="sm"
-                  className="mt-2 w-full"
+                  className="mt-1.5 w-full"
                   leadingIcon={<Icon name="logout" size={14} />}
                   onClick={() => void handleSignOut()}
                   disabled={busy || !mounted}
@@ -461,8 +565,8 @@ export default function WorkspaceShell({
       <div className="min-w-0 flex-1">
         <header
           className={cn(
-            "sticky top-0 z-30 flex h-14 items-center justify-between gap-3 border-b px-4 backdrop-blur-xl sm:px-7",
-            light ? "border-ds-line/80 bg-ds-canvas/85" : "border-white/[0.08] bg-[#07080a]/85",
+            "sticky top-9 z-30 flex h-14 items-center justify-between gap-3 border-b px-4 backdrop-blur-xl sm:px-7",
+            light ? "border-ds-line/80 bg-ds-canvas" : "border-white/[0.08] bg-[#07080a]/85",
           )}
         >
           <div
@@ -481,7 +585,7 @@ export default function WorkspaceShell({
                 light ? "text-ds-muted" : "font-mono text-[10.5px] uppercase tracking-[0.07em] text-dim",
               )}
             >
-              {light ? "Overview" : authenticated ? "Authenticated workspace" : "Public demo preview"}
+              {light ? (pathname === "/dashboard" ? "Overview" : pathname.startsWith("/employer") ? "Payroll run" : "Workspace") : authenticated ? "Authenticated workspace" : "Public demo preview"}
             </span>
           </div>
           <div className="flex items-center gap-2">
@@ -511,6 +615,7 @@ export default function WorkspaceShell({
           </div>
         </header>
         {children}
+      </div>
       </div>
 
       <Modal
@@ -594,15 +699,6 @@ export default function WorkspaceShell({
               onChange={(event) => setNewOrgCap(event.target.value)}
             />
           </div>
-          {error ? (
-            <p
-              role="alert"
-              className="m-0 flex items-start gap-2 rounded-[12px] border border-ds-red/15 bg-ds-red-soft px-3.5 py-3 text-[12.5px] leading-relaxed text-ds-red"
-            >
-              <Icon name="alert" size={16} className="mt-0.5 shrink-0" />
-              <span>{error}</span>
-            </p>
-          ) : null}
         </form>
       </Modal>
     </div>

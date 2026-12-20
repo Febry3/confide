@@ -42,13 +42,15 @@ test.describe("Batch expiry, cancellation & refund browser flow", () => {
 
     await checkerPage.locator('input[aria-label="Batch expiry"]').fill("2020-01-01T00:00");
     await checkerPage.getByTestId("set-batch-expiry").click();
-    await expect(checkerPage.getByTestId("lifecycle-feedback")).toContainText("Batch expiry set");
+    await expect(checkerPage.locator("[data-sonner-toast]").filter({ hasText: "Batch expiry set" })).toBeVisible();
     await expect(checkerPage.getByTestId("batch-lifecycle-status")).toContainText("Expired");
 
     await checkerPage.getByTestId("cancel-expired-batch").click();
-    await expect(checkerPage.getByTestId("lifecycle-feedback")).toContainText(
-      "cancelled on-chain; unclaimed escrow refund status: refunded",
-    );
+    await expect(
+      checkerPage
+        .locator("[data-sonner-toast]")
+        .filter({ hasText: "cancelled on-chain; unclaimed escrow refund status: refunded" }),
+    ).toBeVisible();
     await expect(checkerPage.getByTestId("batch-lifecycle-status")).toContainText("Cancelled");
     const details = checkerPage.getByTestId("batch-cancellation-details");
     await expect(details).toBeVisible();

@@ -42,9 +42,9 @@ test.describe("Claim Reminders & local My Payouts browser flow", () => {
       "Reminders: 0",
     );
     await makerPage.getByTestId("send-reminder-INV-UI-REM-001").click();
-    await expect(makerPage.getByTestId("reminder-feedback")).toContainText(
-      "Sent 1 reminder for INV-UI-REM-001",
-    );
+    await expect(
+      makerPage.locator("[data-sonner-toast]").filter({ hasText: "Sent 1 reminder for INV-UI-REM-001" }),
+    ).toBeVisible();
     await expect(makerPage.getByTestId("claim-reminder-count-INV-UI-REM-001")).toContainText(
       "Reminders: 1",
     );

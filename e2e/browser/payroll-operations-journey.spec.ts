@@ -111,19 +111,21 @@ test.describe("Payroll Operations end-to-end journey", () => {
       [payeeA, `journey-a-${unique}@example.com`],
       [payeeB, `journey-b-${unique}@example.com`],
     ] as const) {
+      await makerPage.getByRole("button", { name: "New payee" }).click();
       await makerPage.getByLabel("Name").fill(label);
       await makerPage.getByLabel("Email").fill(emailLocal);
       await makerPage.getByLabel("Tax ID / KYC Reference").fill(`TX-${unique}`);
       await makerPage.getByLabel("Payout Currency").fill("USD");
       await makerPage.getByLabel("Default Gross Amount").fill("120.00");
       await makerPage.getByRole("button", { name: "Add payee" }).click();
-      await expect(makerPage.getByRole("status").filter({ hasText: label })).toBeVisible();
+      await expect(makerPage.locator("[data-sonner-toast]").filter({ hasText: label })).toBeVisible();
     }
 
     await makerPage.getByRole("link", { name: "Recurring Payroll" }).click();
     await makerPage.waitForURL(/\/dashboard\/schedules/);
     await makerPage.locator('main[data-ready="true"]').waitFor();
     const scheduleName = `Journey Schedule ${unique}`;
+    await makerPage.getByRole("button", { name: "New schedule" }).click();
     await makerPage.getByPlaceholder("Monthly IDR payroll").fill(scheduleName);
     await makerPage.getByLabel("Schedule cadence").selectOption("monthly");
     await makerPage.getByLabel("Schedule anchor day").fill("25");
@@ -133,11 +135,11 @@ test.describe("Payroll Operations end-to-end journey", () => {
       await makerPage.getByLabel(`Schedule amount for ${label}`).fill("120.00");
     }
     await makerPage.getByTestId("create-schedule").click();
-    await expect(makerPage.getByRole("status").filter({ hasText: `Created schedule "${scheduleName}"` })).toBeVisible();
+    await expect(makerPage.locator("[data-sonner-toast]").filter({ hasText: `Created schedule "${scheduleName}"` })).toBeVisible();
     const scheduleCard = makerPage.getByTestId(`schedule-card-${scheduleName}`);
     await scheduleCard.getByRole("button", { name: "Simulate next period" }).click();
     await expect(
-      makerPage.getByRole("status").filter({ hasText: /Simulated next period.*submitted for approval/ }),
+      makerPage.locator("[data-sonner-toast]").filter({ hasText: /Simulated next period.*submitted for approval/ }),
     ).toBeVisible();
 
     const draftsResponse = await request.get("/api/drafts?status=submitted", {

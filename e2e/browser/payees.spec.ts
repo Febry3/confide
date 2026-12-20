@@ -11,6 +11,7 @@ test.describe("Payee Directory browser flow", () => {
     await page.locator('main[data-ready="true"]').waitFor();
 
     const unique = Date.now();
+    await page.getByRole("button", { name: "New payee" }).click();
     await page.getByLabel("Name").fill("Rin Prasetyo");
     await page.getByLabel("Email").fill(`rin-${unique}@example.com`);
     await page.getByLabel("Payee Type").selectOption("employee");
@@ -18,7 +19,7 @@ test.describe("Payee Directory browser flow", () => {
     await page.getByLabel("Payout Currency").fill("USD");
     await page.getByLabel("Default Gross Amount").fill("150.00");
     await page.getByRole("button", { name: "Add payee" }).click();
-    await expect(page.getByRole("status")).toContainText("Added payee Rin Prasetyo");
+    await expect(page.locator("[data-sonner-toast]").filter({ hasText: "Added payee Rin Prasetyo" })).toBeVisible();
 
     const table = page.getByRole("table", { name: "Payee directory" });
     await expect(table.getByText("Rin Prasetyo")).toBeVisible();
@@ -33,6 +34,7 @@ test.describe("Payee Directory browser flow", () => {
     await table.getByRole("button", { name: "Reactivate" }).first().click();
     await expect(table.getByText("Active").first()).toBeVisible();
 
+    await page.getByRole("button", { name: "Import from CSV" }).click();
     await page
       .getByLabel("Payee CSV text")
       .fill(
@@ -42,10 +44,11 @@ test.describe("Payee Directory browser flow", () => {
         ].join("\n"),
       );
     await page.getByRole("button", { name: "Import CSV" }).click();
-    await expect(page.getByRole("alert").filter({ hasText: "CSV import failed" })).toContainText(
-      "Row 1",
-    );
+    await expect(
+      page.locator("[data-sonner-toast]").filter({ hasText: "CSV import failed" }),
+    ).toContainText("Row 1");
     await expect(page.getByRole("table", { name: "Payee directory" }).getByText("Broken Row")).toHaveCount(0);
+    await page.getByRole("dialog").getByRole("button", { name: "Cancel" }).click();
 
     await page.getByLabel("Select Rin Prasetyo").check();
     await page.getByTestId("start-payroll-run").click();

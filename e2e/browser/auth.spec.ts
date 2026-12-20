@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { registerWorkspace } from "./register-workspace";
 
 test.describe("SaaS auth, workspace shell & multi-organization journeys", () => {
   test("unauthenticated /dashboard redirects to /login with safe next and demo login lands in the workspace shell", async ({ page }) => {
@@ -39,12 +40,12 @@ test.describe("SaaS auth, workspace shell & multi-organization journeys", () => 
     const orgName = `Browser Org ${stamp}`;
 
     await page.goto("/login?next=%2Fdashboard");
-    await page.getByRole("button", { name: "Register" }).click();
-    await page.getByLabel("Full Name").fill("Camila Torres");
-    await page.getByLabel("Work Email").fill(email);
-    await page.getByLabel("Password (min 8 characters)").fill(password);
-    await page.getByLabel("Organization Name").fill(orgName);
-    await page.getByRole("button", { name: "Create Organization" }).click();
+    await registerWorkspace(page, {
+      fullName: "Camila Torres",
+      email,
+      password,
+      organizationName: orgName,
+    });
     await expect(page).toHaveURL(/\/dashboard$/);
     await expect(page.getByTestId("active-org-name")).toHaveText(orgName);
     await page.locator('[data-workspace-ready="true"]').waitFor();
@@ -60,5 +61,38 @@ test.describe("SaaS auth, workspace shell & multi-organization journeys", () => 
     await page.getByRole("button", { name: "Sign In" }).click();
     await expect(page).toHaveURL(/\/dashboard$/);
     await expect(page.getByTestId("active-org-name")).toHaveText(orgName);
+  });
+
+  test("multi-step registration validates each step, updates the live preview, and supports editing", async ({ page }) => {
+    await page.goto("/login");
+    await page.getByRole("button", { name: "Register" }).click();
+    await expect(page.getByText("Step 1 of 3 · Account")).toBeVisible();
+
+    await page.getByRole("button", { name: "Continue to organization" }).click();
+    await expect(page.getByText("Enter your full name.")).toBeVisible();
+    await expect(page.getByText("Enter a valid work email.")).toBeVisible();
+    await expect(page.getByText("Use at least 8 characters.")).toBeVisible();
+    await expect(page.getByText("Step 1 of 3 · Account")).toBeVisible();
+
+    await page.getByLabel("Full Name").fill("Camila Torres");
+    await page.getByLabel("Work Email").fill("camila@confide.test");
+    await page.getByLabel("Password (min 8 characters)").fill("StrongPass!2026");
+    await expect(page.getByText("Strong", { exact: true })).toBeVisible();
+    await page.getByRole("button", { name: "Continue to organization" }).click();
+    await expect(page.getByText("Step 2 of 3 · Organization")).toBeVisible();
+
+    await page.getByRole("button", { name: "Review workspace" }).click();
+    await expect(page.getByText("Enter your organization name.")).toBeVisible();
+
+    await page.getByLabel("Organization Name").fill("Northwind Payroll Ltd.");
+    await expect(page.getByText("northwind-payroll-ltd").first()).toBeVisible();
+    await page.getByRole("button", { name: "Review workspace" }).click();
+    await expect(page.getByText("Step 3 of 3 · Review")).toBeVisible();
+    await expect(page.getByText("Camila Torres").first()).toBeVisible();
+    await expect(page.getByText("Northwind Payroll Ltd.").first()).toBeVisible();
+
+    await page.getByRole("button", { name: "Edit account" }).click();
+    await expect(page.getByText("Step 1 of 3 · Account")).toBeVisible();
+    await expect(page.getByLabel("Full Name")).toHaveValue("Camila Torres");
   });
 });

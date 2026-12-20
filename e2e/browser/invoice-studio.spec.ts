@@ -1,15 +1,16 @@
 import { expect, test } from "@playwright/test";
+import { registerWorkspace } from "./register-workspace";
 
 async function registerFreshOrg(page: import("@playwright/test").Page, label: string) {
   const stamp = `${Date.now()}-${Math.floor(Math.random() * 100000)}`;
   const orgName = `${label} Org ${stamp}`;
   await page.goto("/login");
-  await page.getByRole("button", { name: "Register" }).click();
-  await page.getByLabel("Full Name").fill("Invoice Studio Tester");
-  await page.getByLabel("Work Email").fill(`${label.toLowerCase()}-${stamp}@confide.test`);
-  await page.getByLabel("Password (min 8 characters)").fill("InvoicePass!2026");
-  await page.getByLabel("Organization Name").fill(orgName);
-  await page.getByRole("button", { name: "Create Organization" }).click();
+  await registerWorkspace(page, {
+    fullName: "Invoice Studio Tester",
+    email: `${label.toLowerCase()}-${stamp}@confide.test`,
+    password: "InvoicePass!2026",
+    organizationName: orgName,
+  });
   await expect(page).toHaveURL(/\/dashboard$/);
   return orgName;
 }
@@ -25,6 +26,8 @@ test.describe("Invoice & Payslip Template Studio browser journeys", () => {
     await page.goto("/dashboard/invoices");
     await page.locator('main[data-ready="true"]').waitFor();
     await expect(page.getByRole("heading", { name: "Invoice & Payslip Studio" })).toBeVisible();
+    await expect(page.getByTestId("invoice-preview")).toHaveCount(0);
+    await page.getByRole("button", { name: "New invoice" }).click();
 
     await page.getByRole("button", { name: "Generate AI Draft" }).click();
     await expect(page.getByLabel("Recipient Name")).toHaveValue("Ana Rojas");
@@ -32,8 +35,15 @@ test.describe("Invoice & Payslip Template Studio browser journeys", () => {
     await expect(page.getByLabel("Currency")).toHaveValue("CLP");
     await expect(page.getByLabel("Tax ID")).toHaveValue("CL-771234");
     await expect(page.getByTestId("invoice-total")).toHaveText("CLP 1,200,000.00");
+
+    const editorDialog = page.getByRole("dialog", { name: "New Invoice & Payslip" });
+    await editorDialog.getByRole("button", { name: "Preview document" }).click();
+    const previewDialog = page.getByRole("dialog", { name: "Document Preview" });
+    await expect(previewDialog).toBeVisible();
     await expect(page.getByTestId("invoice-preview")).toContainText("Ana Rojas");
     await expect(page.getByTestId("invoice-preview")).toContainText("CLP 1,200,000.00");
+    await previewDialog.getByRole("button", { name: "Back to editor" }).click();
+    await expect(editorDialog).toBeVisible();
 
     await page.getByRole("button", { name: "Manual Builder" }).click();
     await page.getByLabel("Recipient Name").fill("Manual Studio Vendor");
@@ -49,7 +59,9 @@ test.describe("Invoice & Payslip Template Studio browser journeys", () => {
     await page.getByLabel("Line item description 2").fill("Prototype");
     await page.getByLabel("Line item amount 2").fill("500");
     await expect(page.getByTestId("invoice-total")).toHaveText("USD 1,500.00");
+    await editorDialog.getByRole("button", { name: "Preview document" }).click();
     await expect(page.getByTestId("invoice-preview")).toContainText("USD 1,500.00");
+    await previewDialog.getByRole("button", { name: "Back to editor" }).click();
 
     await page.getByLabel("Invoice Template").selectOption({ label: "Corporate Ledger" });
     await page.getByRole("button", { name: "New custom template" }).click();
@@ -59,14 +71,24 @@ test.describe("Invoice & Payslip Template Studio browser journeys", () => {
     await page.getByLabel("Footer").fill("Confidential B2B settlement");
     await page.getByRole("button", { name: "Create Template" }).click();
     await expect(page.getByLabel("Invoice Template")).toHaveValue(/tpl_/);
+    await editorDialog.getByRole("button", { name: "Preview document" }).click();
     await expect(page.getByTestId("invoice-preview")).toContainText("Manual Studio Vendor Agency");
+    await previewDialog.getByRole("button", { name: "Back to editor" }).click();
 
     await page.getByRole("button", { name: "Print / Export PDF" }).click();
     await page.getByRole("button", { name: "Save Invoice" }).click();
-    await expect(page.getByRole("status")).toContainText(/Invoice INV-.* saved/);
+    await expect(page.locator("[data-sonner-toast]").filter({ hasText: /Invoice INV-.* saved/ })).toBeVisible();
     const savedTable = page.getByRole("table", { name: "Saved invoices" });
     await expect(savedTable).toContainText("Manual Studio Vendor");
     await expect(savedTable).toContainText("USD 1,500.00");
+
+    await page.getByRole("button", { name: /Preview invoice/ }).first().click();
+    const savedPreviewDialog = page.getByRole("dialog", { name: "Document Preview" });
+    await expect(savedPreviewDialog).toBeVisible();
+    await expect(page.getByTestId("invoice-preview")).toContainText("Manual Studio Vendor Agency");
+    await expect(page.getByTestId("invoice-preview")).toContainText("USD 1,500.00");
+    await savedPreviewDialog.getByRole("button", { name: "Close preview" }).click();
+    await expect(savedPreviewDialog).toBeHidden();
 
     await page.goto("/employer");
     await page.locator('main[data-ready="true"]').waitFor();

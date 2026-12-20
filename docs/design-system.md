@@ -112,7 +112,7 @@ Located in `apps/web/components/design-system/`.
 
 ### Overlay components (`modal.tsx`, `sonner.tsx`)
 
-- `Modal`: portal dialog with `role="dialog"`, `aria-modal`, labelled title and description. Traps Tab and Shift+Tab inside the panel, closes on Escape or backdrop click, locks body scroll during open and restores focus to the trigger on close.
+- `Modal`: portal dialog with `role="dialog"`, `aria-modal`, labelled title and description. Supports `sm | md | lg | xl` widths with a scrollable body and pinned header and footer, traps Tab and Shift+Tab inside the panel, closes on Escape or backdrop click, locks body scroll during open and restores focus to the trigger on close.
 - `DesignSystemToaster` and `toast`: Sonner wrapper using an unstyled base and `.ds-sonner-*` classes mapped to the trust palette. It supplies Hugeicons state icons, a top-right stack limit of three, swipe dismissal, action and cancel buttons, and promise toasts.
 
 ### Icons (`icons.tsx`)
@@ -173,8 +173,10 @@ Located in `apps/web/components/design-system/`.
 - `/dashboard` and every `/dashboard/*` route render inside the light trust shell in `WorkspaceShell`.
 - `apps/web/lib/ds-ui.ts` provides the light design-system equivalent of the legacy `ui` class map for workspace screens.
 - `apps/web/components/design-system/icon-compat.tsx` maps legacy icon names to Hugeicons so migrated workspace screens share one icon family.
-- Migrated workspace screens: Overview, Payee Directory, Approval Queue, Recurring Payroll, Payroll Analytics and report, Batches and batch detail, Invoice Studio, Email Inbox Preview, Privacy and ZK Explorer, MPC Treasury, and Org and Compliance.
-- The workspace shell keeps its legacy dark styling only for `/employer`.
+- Migrated workspace screens: Overview, Payee Directory, Approval Queue, Recurring Payroll, Payroll Analytics and report, Batches and batch detail, Invoice Studio, Email Inbox Preview, Privacy and ZK Explorer, MPC Treasury, Org and Compliance, and the `/employer` Payroll Run workspace.
+- Migrated contractor screens: the `/claim/[token]` Claim Portal and `/my-payouts` local payout history, with light public header and footer on non-landing routes.
+- The workspace shell uses the light trust theme for every `/dashboard/*` route and `/employer`.
+- Creation and edit flows live in modals so the page keeps space for bento statistics cards: Payee Directory (payee form and CSV import), Recurring Payroll (schedule builder), Org and Compliance (organization profile and invite member), and Invoice Studio (AI draft and manual invoice editor).
 
 ## Adoption path
 
@@ -183,7 +185,8 @@ Located in `apps/web/components/design-system/`.
 - [x] Charts: `DotMatrix`, `RadialRing`, `CapacityBar`
 - [x] Migrate landing page to the light system (cool editorial skin + parallax scenes, see below)
 - [x] Migrate `/dashboard` and all `/dashboard/*` workspace routes to the light trust shell
-- [ ] Reskin `/employer` payroll run and Claim Portal
+- [x] Reskin the `/employer` payroll run to the light system
+- [x] Reskin the Claim Portal and My Payouts to the light system
 - [ ] Add visual regression snapshots per story
 
 ## Landing page skin
@@ -193,4 +196,4 @@ The marketing landing page lives inside `.landing-root` and reuses the cool trus
 - **Sections:** centered white hero with scroll-scrubbed payroll dossier (redacted sheet -> Merkle tree -> public ledger root), sticky "public chain sees a root" ledger scene, three white product chapters, four-column protocol steps, custody map and live contract strip, deep navy builder band, centered final CTA, minimal footer.
 - **Parallax:** `.landing-scene` carries `--p`, `--mx`, `--my`, driven by `components/marketing/useSceneProgress.ts` (IntersectionObserver + rAF, pointer parallax on fine pointers only). Layer transforms stay in `globals.css` (`.parallax-layer`, `.hero-stage-*`, `.ledger-*`, `.chapter-parallax`). Only `transform` and `opacity` animate; no scroll-jacking.
 - **Reduced motion:** `prefers-reduced-motion: reduce` forces `.landing-scene` to `--p: 1`, disables pointer/scroll parallax and idle floats, and renders the final composed state.
-- **Constraints:** no monospace, no forced uppercase, sentence-case labels, tabular numbers, pure white page background with flat accents (no gradients or glows), and shared header/footer keep the dark shell for claim and my-payouts routes.
+- **Constraints:** no monospace, no forced uppercase, sentence-case labels, tabular numbers, pure white page background with flat accents (no gradients or glows). Shared public header and footer use the light trust theme on landing, claim and my-payouts routes.

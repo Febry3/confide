@@ -1,10 +1,11 @@
 import type { ReactNode } from "react";
 import type { Metadata } from "next";
 import "./globals.css";
+import { DesignSystemToaster } from "@/components/design-system/sonner";
 
 export const metadata: Metadata = {
   title: {
-    default: "Confide — Confidential Payroll & Vendor Escrow on Stellar",
+    default: "Confide · Confidential Payroll & Vendor Escrow on Stellar",
     template: "%s · Confide",
   },
   description:
@@ -14,7 +15,10 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="en">
-      <body>{children}</body>
+      <body>
+        {children}
+        <DesignSystemToaster />
+      </body>
     </html>
   );
 }

@@ -9,11 +9,17 @@ import {
   FileText,
   Printer,
   ShieldCheck,
-} from "lucide-react";
+} from "@/components/design-system/icon-compat";
 import { PayrollAnalyticsSchema } from "@/lib/analytics/schema";
 import type { PayrollAnalytics } from "@/lib/analytics/schema";
 import { formatStroopsExact, formatTimestamp, formatUsdcHeadline } from "@/lib/design-system/format";
-import { ui } from "@/lib/ui";
+import { ui } from "@/lib/ds-ui";
+import {
+  PageSkeleton,
+  PanelRowsSkeleton,
+  StatsCardsSkeleton,
+  TablePanelSkeleton,
+} from "@/components/design-system/page-skeletons";
 
 function extractError(payload: unknown, fallback: string): string {
   if (
@@ -74,6 +80,18 @@ export default function AnalyticsDashboard() {
   if (toDate) rangeQuery.set("to", toDate);
   const canExportRange = fromDate !== "" || toDate !== "";
 
+  if (!analytics && loading) {
+    return (
+      <PageSkeleton label="Loading payroll analytics">
+        <StatsCardsSkeleton />
+        <div className="mt-4 grid gap-4 xl:grid-cols-[minmax(0,1.5fr)_minmax(0,0.5fr)]">
+          <TablePanelSkeleton rows={4} columns={3} />
+          <PanelRowsSkeleton rows={3} />
+        </div>
+      </PageSkeleton>
+    );
+  }
+
   return (
     <main
       data-ready={!loading && analytics ? "true" : "false"}
@@ -81,13 +99,13 @@ export default function AnalyticsDashboard() {
     >
       <div className="flex flex-wrap items-end justify-between gap-4 pb-6">
         <div>
-          <p className="m-0 font-mono text-[10.5px] uppercase tracking-[0.12em] text-acid">
+          <p className="m-0 text-[10.5px] text-ds-blue">
             Payroll Analytics &amp; Report Export · {analytics?.organization.name ?? "Organization"}
           </p>
-          <h1 className="mb-2 mt-2 text-[clamp(28px,3.6vw,42px)] font-[620] leading-[1.02] tracking-[-0.05em]">
+          <h1 className="mb-2 mt-2 text-[clamp(28px,3.6vw,42px)] font-[560] leading-[1.02] tracking-[-0.05em]">
             Payroll Analytics
           </h1>
-          <p className="m-0 max-w-[720px] text-[13.5px] text-muted">
+          <p className="m-0 max-w-[720px] text-[13.5px] text-ds-muted">
             Spend by currency, month-over-month totals, claim rates, unclaimed balances and AI
             Auditor anomaly counts computed from persisted batches with exact integer Stroops.
           </p>
@@ -112,21 +130,17 @@ export default function AnalyticsDashboard() {
         </p>
       ) : null}
 
-      {!analytics && loading ? (
-        <p className="text-[13px] text-muted">Computing payroll analytics…</p>
-      ) : null}
-
       {analytics?.emptyState ? (
         <section
-          className="rounded-[15px] border border-dashed border-white/15 bg-white/[0.02] p-8 text-center"
+          className="rounded-[16px] border border-dashed border-ds-line-strong/80 bg-ds-surface-soft p-8 text-center"
           data-testid="analytics-empty-state"
           aria-labelledby="analytics-empty-heading"
         >
-          <Activity size={26} className="mx-auto text-dim" aria-hidden="true" />
+          <Activity size={26} className="mx-auto text-ds-faint" aria-hidden="true" />
           <h2 id="analytics-empty-heading" className="mb-1 mt-3 text-[18px] font-semibold tracking-[-0.03em]">
             No payroll data to analyze yet
           </h2>
-          <p className="mx-auto mb-4 mt-0 max-w-[520px] text-[13px] text-muted">
+          <p className="mx-auto mb-4 mt-0 max-w-[520px] text-[13px] text-ds-muted">
             Add payees, create a payroll draft, have a checker approve and lock it, then claims,
             reminders and anomaly totals will appear here automatically.
           </p>
@@ -170,7 +184,7 @@ export default function AnalyticsDashboard() {
               <span className={ui.metricSub}>
                 Avg time to claim:{" "}
                 {analytics.totals.averageTimeToClaimSeconds === null
-                  ? "—"
+                  ? "-"
                   : `${analytics.totals.averageTimeToClaimSeconds}s`}
               </span>
             </div>
@@ -210,8 +224,8 @@ export default function AnalyticsDashboard() {
                   <tbody>
                     {analytics.spendByCurrency.map((entry) => (
                       <tr key={entry.currency}>
-                        <td className={`${ui.td} font-mono`}>{entry.currency}</td>
-                        <td className={`${ui.td} font-mono`}>{entry.localAmount}</td>
+                        <td className={`${ui.td}`}>{entry.currency}</td>
+                        <td className={`${ui.td}`}>{entry.localAmount}</td>
                         <td className={ui.td}>{formatUsdcHeadline(entry.totalUsdcStroops)}</td>
                         <td className={ui.td}>{entry.batchCount}</td>
                       </tr>
@@ -246,11 +260,11 @@ export default function AnalyticsDashboard() {
                   <tbody>
                     {analytics.monthly.map((entry) => (
                       <tr key={entry.month}>
-                        <td className={`${ui.td} font-mono`}>{entry.month}</td>
+                        <td className={`${ui.td}`}>{entry.month}</td>
                         <td className={ui.td}>{formatUsdcHeadline(entry.totalUsdcStroops)}</td>
-                        <td className={`${ui.td} font-mono`}>
+                        <td className={`${ui.td}`}>
                           {entry.momChangePercent === null
-                            ? "—"
+                            ? "-"
                             : `${entry.momChangePercent >= 0 ? "+" : ""}${entry.momChangePercent.toFixed(1)}%`}
                         </td>
                         <td className={ui.td}>{entry.batchCount}</td>
@@ -275,7 +289,7 @@ export default function AnalyticsDashboard() {
                   </p>
                 </div>
               </div>
-              <ShieldCheck size={16} className="text-acid" aria-hidden="true" />
+              <ShieldCheck size={16} className="text-ds-blue" aria-hidden="true" />
             </div>
             <div className={ui.tableWrap}>
               <table className={ui.table} aria-label="Batch claim analytics">
@@ -297,18 +311,18 @@ export default function AnalyticsDashboard() {
                           href={`/dashboard/batches/${encodeURIComponent(batch.batchId)}`}
                           className={ui.explorerLink}
                         >
-                          <span className="font-mono text-[11px]">{batch.batchId}</span>
+                          <span className="text-[11px]">{batch.batchId}</span>
                         </Link>
-                        <div className="mt-0.5 text-[10px] text-dim">{formatTimestamp(batch.createdAt)}</div>
+                        <div className="mt-0.5 text-[10px] text-ds-faint">{formatTimestamp(batch.createdAt)}</div>
                       </td>
                       <td className={ui.td}>{formatUsdcHeadline(batch.totalUsdcStroops)}</td>
-                      <td className={`${ui.td} font-mono`}>
+                      <td className={`${ui.td}`}>
                         {batch.claimedClaims}/{batch.totalClaims} · {batch.claimRatePercent.toFixed(1)}%
                       </td>
                       <td className={ui.td}>{formatUsdcHeadline(batch.unclaimedStroops)}</td>
-                      <td className={`${ui.td} font-mono`}>
+                      <td className={`${ui.td}`}>
                         {batch.averageTimeToClaimSeconds === null
-                          ? "—"
+                          ? "-"
                           : `${batch.averageTimeToClaimSeconds}s`}
                       </td>
                       <td className={ui.td}>
@@ -342,16 +356,16 @@ export default function AnalyticsDashboard() {
                 </div>
               </div>
               {analytics.totals.anomalies.byCode.length === 0 ? (
-                <p className="m-0 text-[12.5px] text-muted">No audit anomalies recorded yet.</p>
+                <p className="m-0 text-[12.5px] text-ds-muted">No audit anomalies recorded yet.</p>
               ) : (
                 <div className="grid gap-2">
                   {analytics.totals.anomalies.byCode.map((item) => (
                     <div
                       key={item.code}
-                      className="flex items-center justify-between rounded-[10px] border border-white/[0.07] bg-white/[0.02] px-3 py-2 font-mono text-[11.5px]"
+                      className="flex items-center justify-between rounded-[10px] border border-ds-line bg-ds-surface-soft px-3 py-2 text-[11.5px]"
                     >
-                      <span className="text-ink">{item.code}</span>
-                      <span className="text-muted">{item.count}</span>
+                      <span className="text-ds-ink">{item.code}</span>
+                      <span className="text-ds-muted">{item.count}</span>
                     </div>
                   ))}
                 </div>
@@ -359,7 +373,7 @@ export default function AnalyticsDashboard() {
               {analytics.anomaliesOverTime.length > 0 ? (
                 <div className="mt-3 grid gap-1.5">
                   {analytics.anomaliesOverTime.map((entry) => (
-                    <div key={entry.month} className="font-mono text-[10.5px] text-dim">
+                    <div key={entry.month} className="text-[10.5px] text-ds-faint">
                       {entry.month}: {entry.total} finding(s)
                     </div>
                   ))}
@@ -381,10 +395,10 @@ export default function AnalyticsDashboard() {
                     </p>
                   </div>
                 </div>
-                <FileText size={16} className="text-acid" aria-hidden="true" />
+                <FileText size={16} className="text-ds-blue" aria-hidden="true" />
               </div>
               <div className="grid gap-3 sm:grid-cols-2">
-                <label className="grid gap-1 text-[11.5px] text-muted">
+                <label className="grid gap-1 text-[11.5px] text-ds-muted">
                   From date
                   <input
                     type="date"
@@ -394,7 +408,7 @@ export default function AnalyticsDashboard() {
                     className={ui.input}
                   />
                 </label>
-                <label className="grid gap-1 text-[11.5px] text-muted">
+                <label className="grid gap-1 text-[11.5px] text-ds-muted">
                   To date
                   <input
                     type="date"
@@ -415,7 +429,7 @@ export default function AnalyticsDashboard() {
                     <Download size={14} /> Export date-range CSV
                   </a>
                 ) : (
-                  <span className="text-[11.5px] text-dim">
+                  <span className="text-[11.5px] text-ds-faint">
                     Choose a date range to export, or download a single batch CSV above.
                   </span>
                 )}

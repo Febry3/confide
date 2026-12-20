@@ -2,7 +2,6 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { CheckCircle2, ShieldCheck, Wallet } from "lucide-react";
 import { ClaimCredentialError, parseClaimCredential } from "@payroll/zk-compliance/claim";
 import type { ClaimCredential } from "@payroll/zk-compliance/claim";
 import { computeNullifierHash } from "@payroll/zk-compliance/merkle";
@@ -18,16 +17,19 @@ import { connectFreighterWallet } from "@/lib/claim/freighter-adapter";
 import { appendLocalPayout } from "@/lib/my-payouts/storage";
 import { formatStroops } from "@/lib/fx/math";
 import { formatUsdFromStroops } from "@/lib/design-system/format";
-import { ui } from "@/lib/ui";
+import { CheckCircle2, ShieldCheck, Wallet } from "@/components/design-system/icon-compat";
+import { Skeleton } from "@/components/design-system/primitives";
+import { PageSkeleton, PanelRowsSkeleton } from "@/components/design-system/page-skeletons";
+import { ui } from "@/lib/ds-ui";
 import { toast } from "@/components/design-system/sonner";
 
 type ClaimStage = "idle" | "proving" | "submitting" | "claimed" | "already_claimed" | "error";
 
 const stepPillBase =
-  "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1.5 font-mono text-[9.5px] uppercase tracking-[0.05em]";
-const stepPillIdle = `${stepPillBase} border-white/[0.08] bg-white/[0.025] text-dim`;
-const stepPillActive = `${stepPillBase} border-white/15 bg-white/5 text-ink`;
-const stepPillDone = `${stepPillBase} border-acid/25 bg-acid/[0.07] text-acid`;
+  "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1.5 text-[11px] font-medium";
+const stepPillIdle = `${stepPillBase} border-ds-line bg-ds-surface-soft text-ds-muted`;
+const stepPillActive = `${stepPillBase} border-ds-blue/20 bg-ds-blue-soft text-ds-blue`;
+const stepPillDone = `${stepPillBase} border-ds-green/15 bg-ds-green-soft text-ds-green`;
 
 export default function ClaimPortal({ token }: { token: string }) {
   const [hydrated, setHydrated] = useState(false);
@@ -225,8 +227,8 @@ export default function ClaimPortal({ token }: { token: string }) {
         if (code === "ALREADY_CLAIMED") {
           setAlreadyClaimed(true);
           setStage("already_claimed");
-          setClaimError("Already claimed — this nullifier has already been spent");
-          toast.info("Already claimed — this nullifier has already been spent");
+          setClaimError("Already claimed · this nullifier has already been spent");
+          toast.info("Already claimed · this nullifier has already been spent");
           return;
         }
         setClaimError(message);
@@ -291,18 +293,27 @@ export default function ClaimPortal({ token }: { token: string }) {
         ? stepPillActive
         : stepPillIdle;
 
+  if (!hydrated) {
+    return (
+      <PageSkeleton label="Loading private claim portal" maxWidth="max-w-[1040px]">
+        <PanelRowsSkeleton rows={2} />
+        <PanelRowsSkeleton rows={3} className="mt-4" />
+      </PageSkeleton>
+    );
+  }
+
   return (
     <main
       data-ready={hydrated ? "true" : "false"}
-      className="mx-auto max-w-[1040px] px-4 pb-14 pt-[34px] sm:px-7"
+      className="mx-auto max-w-[1040px] px-4 pb-16 pt-10 sm:px-7"
     >
-      <div className="flex flex-wrap items-end justify-between gap-[18px] pb-[26px] pt-2.5">
+      <div className="flex flex-wrap items-end justify-between gap-4 pb-6">
         <div>
           <p className={ui.eyebrow}>Contractor claim portal · Stellar Testnet</p>
-          <h1 className="mb-2 mt-2 text-[clamp(28px,3.6vw,42px)] font-[620] leading-[1.02] tracking-[-0.05em]">
+          <h1 className="mb-2 mt-2 text-[clamp(28px,3.6vw,42px)] font-[560] leading-[1.02] tracking-[-0.05em] text-ds-ink">
             Private ZK Payout Claim
           </h1>
-          <p className="m-0 max-w-[620px] text-[13.5px] text-muted">
+          <p className="m-0 max-w-[620px] text-[13.5px] text-ds-muted">
             No Freighter or seed phrase required. Your claim secret stays in this browser and never
             touches a server or the chain.
           </p>
@@ -312,7 +323,7 @@ export default function ClaimPortal({ token }: { token: string }) {
             <span className={stepProofClass}>03 ZK proof &amp; payout</span>
           </div>
         </div>
-        <div className="flex flex-wrap justify-end gap-[7px]">
+        <div className="flex flex-wrap justify-end gap-2">
           <span className={ui.chip}>Groth16 · BN254</span>
           <span className={ui.chip}>Client-side proving</span>
           <span className={ui.chipAccent}>Nullifier anti-replay</span>
@@ -321,12 +332,12 @@ export default function ClaimPortal({ token }: { token: string }) {
 
       {tokenError ? (
         <section
-          className={`${ui.card} !border-red-glow/30 bg-[linear-gradient(180deg,rgba(255,107,122,0.07),transparent_55%),#0e1014]`}
+          className={`${ui.card} border-ds-red/15 bg-ds-red-soft`}
           role="alert"
         >
-          <p className={`${ui.eyebrow} !text-red-glow`}>Invalid credential</p>
-          <h2 className="mb-2 mt-2 text-[22px] font-semibold tracking-[-0.03em]">Invalid Claim Link</h2>
-          <p className="text-[13px] text-red-200">Invalid claim link: {tokenError}</p>
+          <p className="m-0 text-xs font-medium text-ds-red">Invalid credential</p>
+          <h2 className="mb-2 mt-2 text-[22px] font-[560] tracking-[-0.03em] text-ds-ink">Invalid Claim Link</h2>
+          <p className="text-[13px] text-ds-red">Invalid claim link: {tokenError}</p>
           <p className={`${ui.muted} mb-0`}>
             Ask your employer for a fresh private claim link. Claim links cannot be recovered from the
             chain.
@@ -338,15 +349,15 @@ export default function ClaimPortal({ token }: { token: string }) {
         <section
           role="alert"
           data-testid="claim-cancelled-message"
-          className={`${ui.card} !border-red-glow/30 bg-[linear-gradient(180deg,rgba(255,107,122,0.08),transparent_55%),#0e1014]`}
+          className={`${ui.card} border-ds-red/15 bg-ds-red-soft`}
         >
-          <p className={`${ui.eyebrow} !text-red-glow`}>Batch cancelled</p>
-          <h2 className="mb-2 mt-2 text-[22px] font-semibold tracking-[-0.03em]">
+          <p className="m-0 text-xs font-medium text-ds-red">Batch cancelled</p>
+          <h2 className="mb-2 mt-2 text-[22px] font-[560] tracking-[-0.03em] text-ds-ink">
             This batch was cancelled by the employer
           </h2>
-          <p className="m-0 text-[13px] text-red-200">
+          <p className="m-0 text-[13px] text-ds-red">
             This Private Claim Link is no longer valid for claims. Unclaimed escrow for batch{" "}
-            <span className="font-mono">{batch.batchId}</span> has been returned to the employer;
+            <span className="tabular-nums">{batch.batchId}</span> has been returned to the employer;
             already-completed payouts remain final.
           </p>
         </section>
@@ -354,18 +365,20 @@ export default function ClaimPortal({ token }: { token: string }) {
 
       {credential && batch && !batchCancelled ? (
         <section
-          className="mb-4 rounded-[15px] border border-emerald-glow/25 bg-[linear-gradient(135deg,rgba(57,230,162,0.1),rgba(255,255,255,0.02)_58%)] p-4 sm:p-5"
+          className="mb-4 rounded-[16px] border border-ds-green/15 bg-ds-green-soft p-4 shadow-ds-card sm:p-5"
           aria-label="Escrow trust banner"
           data-testid="claim-trust-banner"
         >
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div className="flex items-start gap-2.5">
-              <ShieldCheck size={19} className="mt-0.5 shrink-0 text-emerald-glow" aria-hidden="true" />
+              <span className="grid h-9 w-9 shrink-0 place-items-center rounded-[10px] border border-ds-green/15 bg-ds-surface text-ds-green">
+                <ShieldCheck size={18} aria-hidden="true" />
+              </span>
               <div>
-                <h2 className="m-0 text-[17px] font-semibold tracking-[-0.03em] text-emerald-100">
+                <h2 className="m-0 text-[17px] font-[560] tracking-[-0.03em] text-ds-green">
                   Escrow Verified · Funds Locked on Stellar
                 </h2>
-                <p className="m-0 mt-1 text-[12.5px] leading-relaxed text-emerald-200/85">
+                <p className="m-0 mt-1 text-[12.5px] leading-relaxed text-ds-ink-soft">
                   Your payout is already deposited in a non-custodial Trustless Work Escrow contract on
                   Stellar Testnet and verified against the committed batch Merkle root.
                 </p>
@@ -375,21 +388,21 @@ export default function ClaimPortal({ token }: { token: string }) {
               href={batch.escrowExplorerUrl}
               target="_blank"
               rel="noreferrer"
-              className="inline-flex items-center gap-1.5 rounded-lg border border-acid/30 bg-acid/[0.09] px-2.5 py-1.5 text-[11.5px] font-medium text-acid hover:bg-acid/[0.15]"
+              className="inline-flex items-center gap-1.5 rounded-[10px] border border-ds-green/20 bg-ds-surface px-2.5 py-1.5 text-[11.5px] font-medium text-ds-green hover:bg-ds-surface-soft"
             >
               Verify escrow proof on Stellar Explorer ↗
             </a>
           </div>
-          <div className="mt-4 grid gap-2 border-t border-white/[0.08] pt-3.5 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="mt-4 grid gap-2 border-t border-ds-green/15 pt-3.5 sm:grid-cols-2 lg:grid-cols-4">
             {[
               ["No browser extension", "No Freighter or wallet plugin needed"],
               ["No seed phrase", "Face ID / Touch ID / Windows Hello"],
               ["$0 gas fees", "Sponsored by OpenZeppelin Relayer"],
               ["Unlinkable fresh Passkey Smart Wallet", "Created just for this private claim"],
             ].map(([title, detail]) => (
-              <div key={title} className="rounded-[10px] border border-white/[0.08] bg-white/[0.025] px-3 py-2.5">
-                <div className="text-[12px] font-semibold text-ink">{title}</div>
-                <div className="mt-0.5 text-[10.5px] leading-relaxed text-muted">{detail}</div>
+              <div key={title} className="rounded-[12px] border border-ds-line bg-ds-surface px-3 py-2.5">
+                <div className="text-[12px] font-medium text-ds-ink">{title}</div>
+                <div className="mt-0.5 text-[11px] leading-relaxed text-ds-muted">{detail}</div>
               </div>
             ))}
           </div>
@@ -424,20 +437,23 @@ export default function ClaimPortal({ token }: { token: string }) {
                   Committed batch verified · KYC flag = 1
                 </span>
               ) : (
-                <span className={ui.badgeWarn}>Loading batch commitment…</span>
+                <span className="inline-flex items-center gap-2" role="status">
+                  <span className="sr-only">Loading batch commitment…</span>
+                  <Skeleton className="h-5 w-44 rounded-full" />
+                </span>
               )}
             </div>
           </div>
           <div className="grid items-stretch gap-[18px] lg:grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)]">
-            <div className="flex flex-col justify-center rounded-xl border border-white/[0.08] bg-[linear-gradient(135deg,rgba(200,241,105,0.09),rgba(255,255,255,0.015)_48%)] p-[18px]">
-              <span className="font-mono text-[9.5px] uppercase tracking-[0.08em] text-muted">
+            <div className="flex flex-col justify-center rounded-[12px] border border-ds-line bg-ds-surface-soft p-[18px]">
+              <span className="text-[11.5px] font-medium text-ds-muted">
                 Payout amount
               </span>
-              <div className="mt-1.5 text-[clamp(28px,4vw,40px)] font-[620] leading-none tracking-[-0.05em] tabular-nums">
+              <div className="mt-1.5 text-[clamp(28px,4vw,40px)] font-[560] leading-none tracking-[-0.05em] tabular-nums text-ds-ink">
                 {credential ? formatUsdFromStroops(credential.amountUsdcStroops) : "$0.00"}{" "}
-                <span className="text-[17px] font-normal tracking-[-0.02em] text-muted">USDC</span>
+                <span className="text-[17px] font-normal tracking-[-0.02em] text-ds-muted">USDC</span>
               </div>
-              <div className="mt-2 font-mono text-[11.5px] text-muted" data-testid="claim-exact-amount">
+              <div className="mt-2 text-[11.5px] tabular-nums text-ds-muted" data-testid="claim-exact-amount">
                 {amountUsdc} USDC · {credential.amountUsdcStroops} stroops
               </div>
               <div className={`${ui.muted} mt-1.5`}>
@@ -445,35 +461,35 @@ export default function ClaimPortal({ token }: { token: string }) {
               </div>
             </div>
             <div className="grid gap-2.5">
-              <div className="flex items-start justify-between gap-3.5 border-b border-white/[0.08] pb-2.5 text-xs">
-                <span className="whitespace-nowrap font-mono text-[10px] uppercase tracking-[0.05em] text-dim">
+              <div className="flex items-start justify-between gap-3.5 border-b border-ds-line/70 pb-2.5 text-xs">
+                <span className="whitespace-nowrap text-[11.5px] font-medium text-ds-muted">
                   Recipient
                 </span>
-                <span className="min-w-0 break-all text-right font-medium text-ink">
+                <span className="min-w-0 break-all text-right font-medium text-ds-ink">
                   {credential.recipientLabel}
                 </span>
               </div>
-              <div className="flex items-start justify-between gap-3.5 border-b border-white/[0.08] pb-2.5 text-xs">
-                <span className="whitespace-nowrap font-mono text-[10px] uppercase tracking-[0.05em] text-dim">
+              <div className="flex items-start justify-between gap-3.5 border-b border-ds-line/70 pb-2.5 text-xs">
+                <span className="whitespace-nowrap text-[11.5px] font-medium text-ds-muted">
                   Invoice
                 </span>
-                <span className="min-w-0 break-all text-right font-mono text-ink">
+                <span className="min-w-0 break-all text-right tabular-nums text-ds-ink">
                   {credential.invoiceId}
                 </span>
               </div>
-              <div className="flex items-start justify-between gap-3.5 border-b border-white/[0.08] pb-2.5 text-xs">
-                <span className="whitespace-nowrap font-mono text-[10px] uppercase tracking-[0.05em] text-dim">
+              <div className="flex items-start justify-between gap-3.5 border-b border-ds-line/70 pb-2.5 text-xs">
+                <span className="whitespace-nowrap text-[11.5px] font-medium text-ds-muted">
                   Batch reference:
                 </span>
-                <span className="min-w-0 break-all text-right font-mono text-ink">
+                <span className="min-w-0 break-all text-right tabular-nums text-ds-ink">
                   {credential.batchId}
                 </span>
               </div>
               <div className="flex items-start justify-between gap-3.5 text-xs">
-                <span className="whitespace-nowrap font-mono text-[10px] uppercase tracking-[0.05em] text-dim">
+                <span className="whitespace-nowrap text-[11.5px] font-medium text-ds-muted">
                   Merkle Root
                 </span>
-                <span className="min-w-0 break-all text-right font-mono text-ink">
+                <span className="min-w-0 break-all text-right tabular-nums text-ds-ink">
                   {credential.merkleRoot}
                 </span>
               </div>
@@ -487,7 +503,7 @@ export default function ClaimPortal({ token }: { token: string }) {
           {batch ? (
             <p className={`${ui.muted} mb-0 mt-3.5`}>
               Escrow funded total: {batch.totalUsdc} USDC · Verifier{" "}
-              <span className="font-mono">{batch.verifierContractId}</span>
+              <span className="tabular-nums">{batch.verifierContractId}</span>
             </p>
           ) : null}
         </section>
@@ -637,7 +653,7 @@ export default function ClaimPortal({ token }: { token: string }) {
               </div>
             </div>
           </div>
-          <div className="flex flex-wrap items-center justify-between gap-3.5 rounded-[11px] border border-white/[0.08] bg-white/5 p-[15px]">
+          <div className="flex flex-wrap items-center justify-between gap-3.5 rounded-[12px] border border-ds-line bg-ds-surface-soft p-[15px]">
             <div>
               <div className="flex flex-wrap items-center gap-2.5">
                 <button className={ui.btnAccent} onClick={handleGenerateProofAndClaim} disabled={!canClaim}>
@@ -667,29 +683,29 @@ export default function ClaimPortal({ token }: { token: string }) {
             </div>
           </div>
           {claimResult ? (
-            <div className="mt-3.5 rounded-xl border border-emerald-glow/25 bg-[linear-gradient(135deg,rgba(57,230,162,0.1),rgba(255,255,255,0.02))] p-4">
-              <h3 className="mb-2 mt-0 text-[15px] font-semibold text-emerald-100">
+            <div className="mt-3.5 rounded-[12px] border border-ds-green/15 bg-ds-green-soft p-4">
+              <h3 className="mb-2 mt-0 text-[15px] font-[560] text-ds-green">
                 Private Payout Confirmed
               </h3>
-              <p className="my-1 text-[12.5px] text-[#d9e5df]">
-                <strong>{claimResult.amountUsdc} USDC</strong> released to{" "}
-                <span className="font-mono">{claimResult.recipientAddress}</span>
+              <p className="my-1 text-[12.5px] text-ds-ink-soft">
+                <strong className="text-ds-green">{claimResult.amountUsdc} USDC</strong> released to{" "}
+                <span className="tabular-nums">{claimResult.recipientAddress}</span>
               </p>
-              <p className="my-1 text-[12.5px] text-[#d9e5df]">
-                Payout transaction: <span className="font-mono">{claimResult.payoutTxHash}</span>
+              <p className="my-1 break-all text-[12.5px] text-ds-ink-soft">
+                Payout transaction: <span className="tabular-nums">{claimResult.payoutTxHash}</span>
               </p>
               <a
                 href={claimResult.payoutExplorerUrl}
                 target="_blank"
                 rel="noreferrer"
-                className="mt-2 inline-block border-b border-acid/25 text-[12.5px] text-acid hover:border-acid"
+                className="mt-2 inline-block text-[12.5px] font-medium text-ds-blue underline decoration-ds-blue/30 underline-offset-2 hover:decoration-ds-blue"
               >
                 View payout on Stellar Explorer
               </a>
               <div className="mt-2">
                 <Link
                   href="/my-payouts"
-                  className="text-[12.5px] text-emerald-200 underline decoration-emerald-200/40 hover:decoration-emerald-200"
+                  className="text-[12.5px] font-medium text-ds-blue underline decoration-ds-blue/30 underline-offset-2 hover:decoration-ds-blue"
                 >
                   View this payout in My Payouts (stored only on this device) →
                 </Link>
@@ -732,33 +748,33 @@ export default function ClaimPortal({ token }: { token: string }) {
                     {stage === "claimed"
                       ? "Verified on-chain · USDC release triggered"
                       : stage === "already_claimed"
-                        ? "Already claimed — nullifier already spent"
+                        ? "Already claimed · nullifier already spent"
                         : stage === "error"
-                          ? `Rejected — ${claimError ?? "verification failed"}`
+                          ? `Rejected · ${claimError ?? "verification failed"}`
                           : "Proof generated · submitting to Soroban verifier…"}
                   </span>
                 </div>
                 <div className={ui.statusRow}>
                   <span className={ui.statusKey}>merkleRoot</span>
-                  <span className={`${ui.statusVal} font-mono`}>{proofBundle.publicSignals[0]}</span>
+                  <span className={`${ui.statusVal} tabular-nums`}>{proofBundle.publicSignals[0]}</span>
                 </div>
                 <div className={ui.statusRow}>
                   <span className={ui.statusKey}>nullifierHash</span>
-                  <span className={`${ui.statusVal} font-mono`}>
+                  <span className={`${ui.statusVal} tabular-nums`}>
                     <span data-testid="inspector-nullifier">{proofBundle.nullifierHash}</span>
                   </span>
                 </div>
                 <div className={ui.statusRow}>
                   <span className={ui.statusKey}>recipient field</span>
-                  <span className={`${ui.statusVal} font-mono`}>{proofBundle.publicSignals[2]}</span>
+                  <span className={`${ui.statusVal} tabular-nums`}>{proofBundle.publicSignals[2]}</span>
                 </div>
                 <div className={ui.statusRow}>
                   <span className={ui.statusKey}>Passkey wallet</span>
-                  <span className={`${ui.statusVal} font-mono`}>{wallet.address}</span>
+                  <span className={`${ui.statusVal} tabular-nums`}>{wallet.address}</span>
                 </div>
                 <div className={ui.statusRow}>
                   <span className={ui.statusKey}>amountUsdc</span>
-                  <span className={`${ui.statusVal} font-mono`}>
+                  <span className={`${ui.statusVal} tabular-nums`}>
                     <span data-testid="inspector-amount">{proofBundle.publicSignals[3]}</span>
                   </span>
                 </div>
@@ -772,14 +788,14 @@ export default function ClaimPortal({ token }: { token: string }) {
               <h3 className={ui.inspectorTitle}>Proof payload (Groth16 JSON)</h3>
               <pre
                 aria-label="Groth16 proof payload"
-                className="m-0 max-h-[300px] overflow-auto rounded-[10px] border border-white/[0.08] bg-elevated p-[13px] font-mono text-[10.5px] leading-[1.65] text-[#c7d0e0]"
+                className="m-0 max-h-[300px] overflow-auto rounded-[10px] border border-ds-line bg-ds-surface-soft p-[13px] text-[10.5px] leading-[1.65] text-ds-ink-soft"
               >
                 {JSON.stringify(proofBundle.proof, null, 2)}
               </pre>
               <h3 className={`${ui.inspectorTitle} mt-3`}>256-byte Soroban proof hex</h3>
               <pre
                 aria-label="Serialized 256-byte proof"
-                className="my-0 mt-3 overflow-auto break-all rounded-[10px] border border-white/[0.08] bg-elevated px-[13px] py-3 font-mono text-[10px] leading-[1.6] text-muted"
+                className="my-0 mt-3 overflow-auto break-all rounded-[10px] border border-ds-line bg-ds-surface-soft px-[13px] py-3 text-[10px] leading-[1.6] tabular-nums text-ds-muted"
               >
                 {proofHex}
               </pre>

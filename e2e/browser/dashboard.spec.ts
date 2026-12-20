@@ -1,6 +1,7 @@
 import path from "node:path";
 import { expect, test } from "@playwright/test";
 import { generateClaimProof, parseClaimCredential } from "@payroll/zk-compliance";
+import { registerWorkspace } from "./register-workspace";
 
 const recipientAddress = "CAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD2KM";
 const artifacts = {
@@ -13,12 +14,12 @@ async function registerFreshOrg(page: import("@playwright/test").Page, label: st
   const email = `${label.toLowerCase()}-${stamp}@confide.test`;
   const orgName = `${label} Org ${stamp}`;
   await page.goto("/login");
-  await page.getByRole("button", { name: "Register" }).click();
-  await page.getByLabel("Full Name").fill("Dashboard Tester");
-  await page.getByLabel("Work Email").fill(email);
-  await page.getByLabel("Password (min 8 characters)").fill("BrowserPass!2026");
-  await page.getByLabel("Organization Name").fill(orgName);
-  await page.getByRole("button", { name: "Create Organization" }).click();
+  await registerWorkspace(page, {
+    fullName: "Dashboard Tester",
+    email,
+    password: "BrowserPass!2026",
+    organizationName: orgName,
+  });
   await expect(page).toHaveURL(/\/dashboard$/);
   await expect(page.getByTestId("active-org-name")).toHaveText(orgName);
   return { email, orgName };

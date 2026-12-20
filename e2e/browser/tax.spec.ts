@@ -12,15 +12,17 @@ test.describe("PPh 21 estimator browser flow", () => {
     await makerPage.waitForURL(/\/dashboard\/settings/);
     await makerPage.locator('main[data-ready="true"]').waitFor();
 
+    await makerPage.getByRole("button", { name: "Edit organization" }).click();
     const toggle = makerPage.getByTestId("tax-estimator-toggle");
     if (!(await toggle.isChecked())) {
       await toggle.check();
     }
     await makerPage.getByRole("button", { name: /Save Organization Settings/ }).click();
-    await expect(makerPage.getByRole("status").filter({ hasText: /settings saved/i })).toBeVisible();
+    await expect(makerPage.locator("[data-sonner-toast]").filter({ hasText: /settings saved/i })).toBeVisible();
 
     await makerPage.goto("/dashboard/payees");
     await makerPage.locator('main[data-ready="true"]').waitFor();
+    await makerPage.getByRole("button", { name: "New payee" }).click();
     await makerPage.getByLabel("Name").fill(payeeName);
     await makerPage.getByLabel("Email").fill(`tax-ui-${unique}@example.com`);
     await makerPage.getByLabel("Payee Type").selectOption("employee");
@@ -32,7 +34,7 @@ test.describe("PPh 21 estimator browser flow", () => {
     await makerPage.getByLabel("Tax dependents").fill("0");
     await makerPage.getByLabel("Tax employment type").selectOption("employee");
     await makerPage.getByRole("button", { name: "Add payee" }).click();
-    await expect(makerPage.getByRole("status")).toContainText(payeeName);
+    await expect(makerPage.locator("[data-sonner-toast]").filter({ hasText: payeeName })).toBeVisible();
 
     await makerPage.getByLabel(`Select ${payeeName}`).check();
     await makerPage.getByTestId("start-payroll-run").click();
@@ -66,7 +68,7 @@ test.describe("PPh 21 estimator browser flow", () => {
     await expect(draftCard.getByText("TER_CATEGORY_A · estimate only")).toBeVisible();
 
     await draftCard.getByRole("button", { name: "Approve draft" }).click();
-    await expect(checkerPage.getByRole("status").filter({ hasText: /Approved draft/ })).toBeVisible();
+    await expect(checkerPage.locator("[data-sonner-toast]").filter({ hasText: /Approved draft/ })).toBeVisible();
     const approvedCard = checkerPage
       .locator("section[aria-labelledby='approved-heading'] article")
       .filter({ hasText: payeeName });

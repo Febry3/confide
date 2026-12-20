@@ -10,7 +10,6 @@ import { ModalSection } from "./ModalSection";
 import { MotionSection } from "./MotionSection";
 import { DashboardPattern } from "./Patterns";
 import { SkeletonsSection } from "./SkeletonsSection";
-import { DesignSystemToaster } from "./sonner";
 import { SonnerSection } from "./SonnerSection";
 import { Badge, Card, buttonClassName, cn } from "./primitives";
 import { DotMatrix } from "./charts";
@@ -700,7 +699,6 @@ export default function Storybook() {
         </main>
       </div>
 
-      <DesignSystemToaster />
 
       <div
         aria-live="polite"

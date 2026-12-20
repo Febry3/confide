@@ -125,7 +125,6 @@
     color-scheme: light;
   }
 
-  html:has(.site-shell),
   html:has(.app-shell),
   html:has(.login-shell) {
     color-scheme: dark;
@@ -136,7 +135,6 @@
     background-color: #f4f3f0;
   }
 
-  body:has(.site-shell),
   body:has(.app-shell),
   body:has(.login-shell) {
     background-color: #07080a;
@@ -158,7 +156,6 @@
     display: none;
   }
 
-  .site-shell,
   .app-shell,
   .login-shell {
     @apply bg-canvas text-ink;
@@ -426,7 +423,7 @@
 /* Sonner unstyled toast skin, mapped to the trust palette. */
 .ds-sonner-toast {
   display: flex !important;
-  align-items: flex-start !important;
+  align-items: center !important;
   gap: 12px !important;
   width: 100% !important;
   padding: 14px 16px !important;
@@ -443,6 +440,7 @@
   flex: 1;
   min-width: 0;
   flex-direction: column;
+  justify-content: center;
   gap: 2px;
 }
 
@@ -453,7 +451,7 @@
   flex-shrink: 0;
   width: 32px;
   height: 32px;
-  margin-top: 1px;
+  margin-top: 0;
   border-radius: 9px;
   background: var(--color-ds-surface-muted);
   color: var(--color-ds-blue);
@@ -567,5 +565,15 @@
     animation-iteration-count: 1 !important;
     transition-duration: 0.001ms !important;
     scroll-behavior: auto !important;
+  }
+}
+
+@keyframes float {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-10px);
   }
 }

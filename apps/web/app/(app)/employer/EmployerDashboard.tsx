@@ -29,7 +29,9 @@ import { StartPayrollRunResponseSchema } from "@/lib/payees/schema";
 import { InvoiceListResponseSchema } from "@/lib/invoices/schema";
 import type { StoredInvoice } from "@/lib/invoices/schema";
 import { invoiceToPayoutItem } from "@/lib/invoices/mapping";
-import { ui } from "@/lib/ui";
+import { toast } from "@/components/design-system/sonner";
+import { Skeleton } from "@/components/design-system/primitives";
+import { ui } from "@/lib/ds-ui";
 
 type RowState = AuditedPayoutItem & { rowKey: string };
 
@@ -85,14 +87,11 @@ export default function EmployerDashboard() {
   const [auditResponse, setAuditResponse] = useState<AuditResponse | null>(null);
   const [rows, setRows] = useState<RowState[]>([]);
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
   const [approved, setApproved] = useState(false);
   const [policyCapUsd, setPolicyCapUsd] = useState(10000);
   const [fx, setFx] = useState<FxQuoteResponse | null>(null);
   const [fxLoading, setFxLoading] = useState(false);
-  const [fxError, setFxError] = useState<string | null>(null);
   const [locking, setLocking] = useState(false);
-  const [lockError, setLockError] = useState<string | null>(null);
   const [lockedBatch, setLockedBatch] = useState<BatchLockResponse | null>(null);
   const [pendingBatch, setPendingBatch] = useState<BatchLockPendingResponse | null>(null);
   const [refreshingFunding, setRefreshingFunding] = useState(false);
@@ -100,22 +99,16 @@ export default function EmployerDashboard() {
   const [treasury, setTreasury] = useState<TreasuryWalletSummary | null>(null);
   const [treasuryLoading, setTreasuryLoading] = useState(false);
   const [treasuryProvisioning, setTreasuryProvisioning] = useState(false);
-  const [treasuryError, setTreasuryError] = useState<string | null>(null);
   const [treasuryCheck, setTreasuryCheck] = useState<TreasuryCheckState | null>(null);
-  const [treasuryBlockError, setTreasuryBlockError] = useState<string | null>(null);
   const [showStudioImport, setShowStudioImport] = useState(false);
   const [studioInvoices, setStudioInvoices] = useState<StoredInvoice[]>([]);
   const [studioSelection, setStudioSelection] = useState<string[]>([]);
   const [studioImportLoading, setStudioImportLoading] = useState(false);
-  const [studioImportError, setStudioImportError] = useState<string | null>(null);
-  const [studioImportMessage, setStudioImportMessage] = useState<string | null>(null);
   const [intakeSource, setIntakeSource] = useState<
     "manual" | "payee-directory" | "invoice-import"
   >("manual");
   const [draftId, setDraftId] = useState<string | null>(null);
   const [draftBusy, setDraftBusy] = useState(false);
-  const [draftFeedback, setDraftFeedback] = useState<string | null>(null);
-  const [draftError, setDraftError] = useState<string | null>(null);
 
   const counts = useMemo(() => countAnomalies(rows), [rows]);
   const approveDisabled = rows.length === 0 || counts.hasBlockingErrors || loading;
@@ -154,20 +147,14 @@ export default function EmployerDashboard() {
   function invalidateApproval() {
     setApproved(false);
     setFx(null);
-    setFxError(null);
-    setLockError(null);
     setLockedBatch(null);
     setPendingBatch(null);
     setTreasuryCheck(null);
-    setTreasuryBlockError(null);
     setDraftId(null);
-    setDraftFeedback(null);
-    setDraftError(null);
   }
 
   async function handleLoadTreasury() {
     setTreasuryLoading(true);
-    setTreasuryError(null);
     try {
       const response = await fetch("/api/treasury");
       const payload: unknown = await response.json();
@@ -176,17 +163,17 @@ export default function EmployerDashboard() {
         return;
       }
       if (!response.ok) {
-        setTreasuryError(apiErrorMessage(payload, `Treasury read failed with HTTP ${response.status}`));
+        toast.error(apiErrorMessage(payload, `Treasury read failed with HTTP ${response.status}`));
         return;
       }
       const parsed = TreasuryWalletSummarySchema.safeParse(payload);
       if (!parsed.success) {
-        setTreasuryError("Treasury wallet response failed schema validation");
+        toast.error("Treasury wallet response failed schema validation");
         return;
       }
       setTreasury(parsed.data);
     } catch (err) {
-      setTreasuryError(err instanceof Error ? err.message : "Network error reading MPC treasury");
+      toast.error(err instanceof Error ? err.message : "Network error reading MPC treasury");
     } finally {
       setTreasuryLoading(false);
     }
@@ -194,27 +181,27 @@ export default function EmployerDashboard() {
 
   async function handleProvisionTreasury() {
     setTreasuryProvisioning(true);
-    setTreasuryError(null);
     try {
       const response = await fetch("/api/treasury/provision", { method: "POST" });
       const payload: unknown = await response.json();
       if (!response.ok) {
-        setTreasuryError(
+        toast.error(
           apiErrorMessage(payload, `Treasury provisioning failed with HTTP ${response.status}`),
         );
         return;
       }
       const parsed = TreasuryWalletSummarySchema.safeParse(payload);
       if (!parsed.success) {
-        setTreasuryError("Treasury provisioning response failed schema validation");
+        toast.error("Treasury provisioning response failed schema validation");
         return;
       }
       setTreasury(parsed.data);
+      toast.success("Fystack MPC Treasury wallet provisioned on Stellar Testnet");
       if (approved && fx?.valid && fx.solvency.balanced) {
         await handleCheckTreasurySolvency(fx.totalUsdcStroops);
       }
     } catch (err) {
-      setTreasuryError(err instanceof Error ? err.message : "Network error provisioning MPC treasury");
+      toast.error(err instanceof Error ? err.message : "Network error provisioning MPC treasury");
     } finally {
       setTreasuryProvisioning(false);
     }
@@ -222,27 +209,27 @@ export default function EmployerDashboard() {
 
   async function handleRefreshTreasury() {
     setTreasuryLoading(true);
-    setTreasuryError(null);
     try {
       const response = await fetch("/api/treasury/refresh", { method: "POST" });
       const payload: unknown = await response.json();
       if (!response.ok) {
-        setTreasuryError(
+        toast.error(
           apiErrorMessage(payload, `Treasury refresh failed with HTTP ${response.status}`),
         );
         return;
       }
       const parsed = TreasuryWalletSummarySchema.safeParse(payload);
       if (!parsed.success) {
-        setTreasuryError("Treasury refresh response failed schema validation");
+        toast.error("Treasury refresh response failed schema validation");
         return;
       }
       setTreasury(parsed.data);
+      toast.success("Fystack MPC Treasury balances refreshed");
       if (approved && fx?.valid && fx.solvency.balanced) {
         await handleCheckTreasurySolvency(fx.totalUsdcStroops);
       }
     } catch (err) {
-      setTreasuryError(err instanceof Error ? err.message : "Network error refreshing MPC treasury");
+      toast.error(err instanceof Error ? err.message : "Network error refreshing MPC treasury");
     } finally {
       setTreasuryLoading(false);
     }
@@ -260,7 +247,7 @@ export default function EmployerDashboard() {
       });
       const payload: unknown = await response.json();
       if (!response.ok) {
-        setTreasuryBlockError(
+        toast.error(
           apiErrorMessage(payload, `Treasury solvency check failed with HTTP ${response.status}`),
         );
         const parsedError = FxErrorResponseSchema.safeParse(payload);
@@ -280,7 +267,7 @@ export default function EmployerDashboard() {
       }
       const parsed = SolvencyCheckResponseSchema.safeParse(payload);
       if (!parsed.success) {
-        setTreasuryBlockError("Treasury solvency response failed schema validation");
+        toast.error("Treasury solvency response failed schema validation");
         return;
       }
       setTreasury(parsed.data.treasury);
@@ -290,9 +277,8 @@ export default function EmployerDashboard() {
         shortfallStroops: parsed.data.solvency.shortfallStroops ?? "0",
         treasuryTrustlineActive: parsed.data.solvency.treasuryTrustlineActive === true,
       });
-      setTreasuryBlockError(null);
     } catch (err) {
-      setTreasuryBlockError(
+      toast.error(
         err instanceof Error ? err.message : "Network error checking MPC treasury reserves",
       );
     }
@@ -301,8 +287,6 @@ export default function EmployerDashboard() {
   async function handleSaveDraft() {
     if (rows.length === 0) return;
     setDraftBusy(true);
-    setDraftError(null);
-    setDraftFeedback(null);
     try {
       const response = await fetch("/api/drafts", {
         method: "POST",
@@ -314,18 +298,18 @@ export default function EmployerDashboard() {
       });
       const payload: unknown = await response.json();
       if (!response.ok) {
-        setDraftError(apiErrorMessage(payload, `Saving payroll draft failed with HTTP ${response.status}`));
+        toast.error(apiErrorMessage(payload, `Saving payroll draft failed with HTTP ${response.status}`));
         return;
       }
       const parsed = PayrollDraftSchema.safeParse(payload);
       if (!parsed.success) {
-        setDraftError("Payroll draft response failed schema validation");
+        toast.error("Payroll draft response failed schema validation");
         return;
       }
       setDraftId(parsed.data.id);
-      setDraftFeedback(`Saved payroll draft ${parsed.data.id} (${parsed.data.auditSummary.errorCount} error(s))`);
+      toast.success(`Saved payroll draft ${parsed.data.id} (${parsed.data.auditSummary.errorCount} error(s))`);
     } catch (err) {
-      setDraftError(err instanceof Error ? err.message : "Network error saving payroll draft");
+      toast.error(err instanceof Error ? err.message : "Network error saving payroll draft");
     } finally {
       setDraftBusy(false);
     }
@@ -333,30 +317,28 @@ export default function EmployerDashboard() {
 
   async function handleSubmitDraft() {
     if (!draftId) {
-      setDraftError("Save the payroll draft before submitting it for approval");
+      toast.error("Save the payroll draft before submitting it for approval");
       return;
     }
     setDraftBusy(true);
-    setDraftError(null);
-    setDraftFeedback(null);
     try {
       const response = await fetch(`/api/drafts/${encodeURIComponent(draftId)}/submit`, {
         method: "POST",
       });
       const payload: unknown = await response.json();
       if (!response.ok) {
-        setDraftError(apiErrorMessage(payload, `Submitting payroll draft failed with HTTP ${response.status}`));
+        toast.error(apiErrorMessage(payload, `Submitting payroll draft failed with HTTP ${response.status}`));
         return;
       }
       const parsed = PayrollDraftSchema.safeParse(payload);
       if (!parsed.success) {
-        setDraftError("Payroll draft submit response failed schema validation");
+        toast.error("Payroll draft submit response failed schema validation");
         return;
       }
-      setDraftFeedback(`Payroll draft ${parsed.data.id} submitted for approval (${parsed.data.totalUsdc} USDC)`);
+      toast.success(`Payroll draft ${parsed.data.id} submitted for approval (${parsed.data.totalUsdc} USDC)`);
       setFx(parsed.data.quoteSnapshot);
     } catch (err) {
-      setDraftError(err instanceof Error ? err.message : "Network error submitting payroll draft");
+      toast.error(err instanceof Error ? err.message : "Network error submitting payroll draft");
     } finally {
       setDraftBusy(false);
     }
@@ -365,7 +347,6 @@ export default function EmployerDashboard() {
   async function handleLockBatch() {
     if (!fx || !fx.valid || !fx.solvency.balanced || !treasuryReady) return;
     setLocking(true);
-    setLockError(null);
     try {
       const response = await fetch("/api/batches/lock", {
         method: "POST",
@@ -377,13 +358,13 @@ export default function EmployerDashboard() {
       });
       const payload: unknown = await response.json();
       if (!response.ok) {
-        setLockError(apiErrorMessage(payload, `Batch lock failed with HTTP ${response.status}`));
+        toast.error(apiErrorMessage(payload, `Batch lock failed with HTTP ${response.status}`));
         return;
       }
       if (response.status === 202) {
         const parsedPending = BatchLockPendingResponseSchema.safeParse(payload);
         if (!parsedPending.success) {
-          setLockError("Batch funding pending response failed schema validation");
+          toast.error("Batch funding pending response failed schema validation");
           return;
         }
         setPendingBatch(parsedPending.data);
@@ -392,14 +373,14 @@ export default function EmployerDashboard() {
       }
       const parsed = BatchLockResponseSchema.safeParse(payload);
       if (!parsed.success) {
-        setLockError("Batch lock response failed schema validation");
+        toast.error("Batch lock response failed schema validation");
         return;
       }
       setLockedBatch(parsed.data);
       setPendingBatch(null);
       await handleLoadTreasury();
     } catch (err) {
-      setLockError(err instanceof Error ? err.message : "Network error locking batch");
+      toast.error(err instanceof Error ? err.message : "Network error locking batch");
     } finally {
       setLocking(false);
     }
@@ -408,7 +389,6 @@ export default function EmployerDashboard() {
   async function handleRefreshFunding() {
     if (!pendingBatch || refreshingFunding) return;
     setRefreshingFunding(true);
-    setLockError(null);
     try {
       const response = await fetch(
         `/api/batches/${encodeURIComponent(pendingBatch.batchId)}/funding/refresh`,
@@ -418,7 +398,7 @@ export default function EmployerDashboard() {
       if (response.status === 202) {
         const parsedPending = BatchLockPendingResponseSchema.safeParse(payload);
         if (!parsedPending.success) {
-          setLockError("Fystack funding refresh response failed schema validation");
+          toast.error("Fystack funding refresh response failed schema validation");
           return;
         }
         setPendingBatch(parsedPending.data);
@@ -426,7 +406,7 @@ export default function EmployerDashboard() {
       }
       if (!response.ok) {
         const code = apiErrorCode(payload);
-        setLockError(apiErrorMessage(payload, `Fystack funding refresh failed with HTTP ${response.status}`));
+        toast.error(apiErrorMessage(payload, `Fystack funding refresh failed with HTTP ${response.status}`));
         if (code === "FSTACK_TRANSFER_FAILED" || code === "FSTACK_TRANSFER_CANCELLED") {
           setPendingBatch(null);
         }
@@ -434,14 +414,14 @@ export default function EmployerDashboard() {
       }
       const parsed = BatchLockResponseSchema.safeParse(payload);
       if (!parsed.success) {
-        setLockError("Fystack funding completion response failed schema validation");
+        toast.error("Fystack funding completion response failed schema validation");
         return;
       }
       setLockedBatch(parsed.data);
       setPendingBatch(null);
       await handleLoadTreasury();
     } catch (err) {
-      setLockError(err instanceof Error ? err.message : "Network error refreshing Fystack funding");
+      toast.error(err instanceof Error ? err.message : "Network error refreshing Fystack funding");
     } finally {
       setRefreshingFunding(false);
     }
@@ -472,7 +452,7 @@ export default function EmployerDashboard() {
       setIntakeSource("payee-directory");
       invalidateApproval();
       applyAuditedItems(parsed.data.items);
-      setStudioImportMessage(
+      toast.success(
         `Loaded ${parsed.data.items.length} payee row(s) from the Payee Directory`,
       );
     } catch {
@@ -484,19 +464,18 @@ export default function EmployerDashboard() {
   async function handleOpenStudioImport() {
     setShowStudioImport(true);
     setStudioImportLoading(true);
-    setStudioImportError(null);
     try {
       const response = await fetch("/api/invoices");
       const payload: unknown = await response.json();
       if (!response.ok) {
-        setStudioImportError(apiErrorMessage(payload, `Could not load Studio invoices (HTTP ${response.status})`));
+        toast.error(apiErrorMessage(payload, `Could not load Studio invoices (HTTP ${response.status})`));
         setStudioInvoices([]);
         setStudioSelection([]);
         return;
       }
       const parsed = InvoiceListResponseSchema.safeParse(payload);
       if (!parsed.success) {
-        setStudioImportError("Studio invoice list failed schema validation");
+        toast.error("Studio invoice list failed schema validation");
         setStudioInvoices([]);
         setStudioSelection([]);
         return;
@@ -505,7 +484,7 @@ export default function EmployerDashboard() {
       setStudioInvoices(saved);
       setStudioSelection(saved.map((invoice) => invoice.id));
     } catch (err) {
-      setStudioImportError(err instanceof Error ? err.message : "Network error loading Studio invoices");
+      toast.error(err instanceof Error ? err.message : "Network error loading Studio invoices");
     } finally {
       setStudioImportLoading(false);
     }
@@ -514,7 +493,7 @@ export default function EmployerDashboard() {
   function handleImportStudioInvoices() {
     const selected = studioInvoices.filter((invoice) => studioSelection.includes(invoice.id));
     if (selected.length === 0) {
-      setStudioImportError("Select at least one saved Studio invoice to import");
+      toast.error("Select at least one saved Studio invoice to import");
       return;
     }
     invalidateApproval();
@@ -525,7 +504,7 @@ export default function EmployerDashboard() {
       ),
     );
     setAuditResponse(null);
-    setStudioImportMessage(
+    toast.success(
       `Imported ${selected.length} invoice${selected.length === 1 ? "" : "s"} from Invoice Studio`,
     );
     setIntakeSource("invoice-import");
@@ -542,7 +521,6 @@ export default function EmployerDashboard() {
 
   async function uploadFiles(selected: File[]) {
     setLoading(true);
-    setError(null);
     invalidateApproval();
     try {
       const formData = new FormData();
@@ -562,14 +540,14 @@ export default function EmployerDashboard() {
           typeof payload.error.message === "string"
             ? payload.error.message
             : `Audit failed with HTTP ${response.status}`;
-        setError(message);
+        toast.error(message);
         setRows([]);
         setAuditResponse(null);
         return;
       }
       const parsedAudit = AuditResponseSchema.safeParse(payload);
       if (!parsedAudit.success) {
-        setError("Audit response failed schema validation");
+        toast.error("Audit response failed schema validation");
         setRows([]);
         setAuditResponse(null);
         return;
@@ -579,8 +557,11 @@ export default function EmployerDashboard() {
       setPolicyCapUsd(audit.summary.policyCapUsd);
       setIntakeSource("manual");
       applyAuditedItems(audit.items);
+      toast.success(
+        `Extracted ${audit.summary.count} item(s) from ${audit.document.fileName} via ${audit.document.adapter}`,
+      );
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Network error during audit");
+      toast.error(err instanceof Error ? err.message : "Network error during audit");
     } finally {
       setLoading(false);
     }
@@ -593,7 +574,7 @@ export default function EmployerDashboard() {
 
   async function handleRunAudit() {
     if (files.length === 0) {
-      setError("Choose a CSV payroll file or vendor invoice PDF/image first");
+      toast.error("Choose a CSV payroll file or vendor invoice PDF/image first");
       return;
     }
     await uploadFiles(files);
@@ -601,7 +582,6 @@ export default function EmployerDashboard() {
 
   async function handleLoadSample() {
     setLoading(true);
-    setError(null);
     try {
       const response = await fetch("/sample_payroll_q4.csv");
       const blob = await response.blob();
@@ -609,7 +589,7 @@ export default function EmployerDashboard() {
       setFiles([sample]);
       await uploadFiles([sample]);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not load sample CSV");
+      toast.error(err instanceof Error ? err.message : "Could not load sample CSV");
       setLoading(false);
     }
   }
@@ -627,7 +607,6 @@ export default function EmployerDashboard() {
 
   async function handleFetchFxQuotes() {
     setFxLoading(true);
-    setFxError(null);
     try {
       const response = await fetch("/api/fx/quote", {
         method: "POST",
@@ -646,24 +625,28 @@ export default function EmployerDashboard() {
           typeof payload.error.message === "string"
             ? payload.error.message
             : `FX pricing failed with HTTP ${response.status}`;
-        setFxError(message);
+        toast.error(message);
         setFx(null);
         return;
       }
       const parsedFx = FxQuoteResponseSchema.safeParse(payload);
       if (!parsedFx.success) {
-        setFxError("FX quote response failed schema validation");
+        toast.error("FX quote response failed schema validation");
         setFx(null);
         return;
       }
       setFx(parsedFx.data);
       setTreasuryCheck(null);
-      setTreasuryBlockError(null);
+      toast.success(
+        parsedFx.data.valid && parsedFx.data.solvency.balanced
+          ? "Reflector FX quotes fetched · 100% solvent"
+          : "Reflector FX quotes fetched · review blocking anomalies",
+      );
       if (parsedFx.data.valid && parsedFx.data.solvency.balanced) {
         await handleCheckTreasurySolvency(parsedFx.data.totalUsdcStroops);
       }
     } catch (err) {
-      setFxError(err instanceof Error ? err.message : "Network error fetching FX quotes");
+      toast.error(err instanceof Error ? err.message : "Network error fetching FX quotes");
     } finally {
       setFxLoading(false);
     }
@@ -733,10 +716,10 @@ export default function EmployerDashboard() {
           : 1;
 
   const barColors = [
-    "bg-[linear-gradient(90deg,#7c7cf8,#a6a6ff)]",
-    "bg-[linear-gradient(90deg,#ffd166,#ffe6a1)]",
-    "bg-[linear-gradient(90deg,#39e6a2,#9df3d4)]",
-    "bg-[linear-gradient(90deg,#c8f169,#e3fca6)]",
+    "bg-ds-blue",
+    "bg-ds-teal",
+    "bg-ds-green",
+    "bg-ds-violet",
   ];
 
   return (
@@ -747,10 +730,10 @@ export default function EmployerDashboard() {
       <div className="flex flex-wrap items-end justify-between gap-[18px] pb-[26px] pt-2.5">
         <div>
           <p className={ui.eyebrow}>Employer workspace · Stellar Testnet</p>
-          <h1 className="mb-2 mt-2 text-[clamp(28px,3.6vw,42px)] font-[620] leading-[1.02] tracking-[-0.05em]">
+          <h1 className="mb-2 mt-2 text-[clamp(28px,3.6vw,42px)] font-[560] leading-[1.02] tracking-[-0.05em]">
             Confidential Payroll &amp; Vendor Escrow
           </h1>
-          <p className="m-0 max-w-[620px] text-[13.5px] text-muted">
+          <p className="m-0 max-w-[620px] text-[13.5px] text-ds-muted">
             Upload a payroll CSV or vendor invoice PDF/image. The AI auditor is strictly read-only and
             deterministic checks gate approval, FX pricing and on-chain commitment.
           </p>
@@ -779,29 +762,29 @@ export default function EmployerDashboard() {
             <li
               key={step.index}
               data-state={state}
-              className={`flex items-center gap-2.5 rounded-[11px] border px-3 py-2.5 ${
-                state === "current"
-                  ? "border-acid/35 bg-acid/[0.08]"
-                  : state === "complete"
-                    ? "border-emerald-glow/25 bg-emerald-glow/[0.06]"
-                    : "border-white/[0.08] bg-white/[0.02]"
-              }`}
+              className={`flex items-center gap-2.5 rounded-[10px] border px-3 py-2.5 ${
+ state === "current"
+ ? "border-ds-blue/20 bg-ds-blue-soft"
+ : state === "complete"
+ ? "border-ds-green/15 bg-ds-green-soft"
+ : "border-ds-line bg-ds-surface-soft"
+ }`}
             >
               <span
-                className={`grid h-6 w-6 shrink-0 place-items-center rounded-[7px] font-mono text-[10px] ${
-                  state === "current"
-                    ? "bg-acid text-black"
-                    : state === "complete"
-                      ? "bg-emerald-glow/20 text-emerald-200"
-                      : "border border-white/12 text-dim"
-                }`}
+                className={`grid h-6 w-6 shrink-0 place-items-center rounded-[7px] text-[10px] ${
+ state === "current"
+ ? "bg-ds-blue text-white"
+ : state === "complete"
+ ? "bg-ds-green/20 text-ds-green"
+ : "border border-ds-line text-ds-faint"
+ }`}
               >
                 {step.index}
               </span>
               <span
                 className={`text-[12px] font-medium ${
-                  state === "upcoming" ? "text-muted" : "text-ink"
-                }`}
+ state === "upcoming" ? "text-ds-muted" : "text-ds-ink"
+ }`}
               >
                 {step.label}
               </span>
@@ -819,7 +802,7 @@ export default function EmployerDashboard() {
         <div className={ui.metricCard}>
           <span className={ui.metricLabel}>Unresolved errors</span>
           <span
-            className={`${ui.metricValue} ${counts.errors > 0 ? "text-red-glow" : "text-emerald-glow"}`}
+            className={`${ui.metricValue} ${counts.errors > 0 ? "text-ds-red" : "text-ds-green"}`}
           >
             {counts.errors}
           </span>
@@ -827,7 +810,7 @@ export default function EmployerDashboard() {
         </div>
         <div className={ui.metricCard}>
           <span className={ui.metricLabel}>Oracle quotes</span>
-          <span className={ui.metricValue}>{fx ? `${fx.quotes.length}/${rows.length}` : "—"}</span>
+          <span className={ui.metricValue}>{fx ? `${fx.quotes.length}/${rows.length}` : "-"}</span>
           <span className={ui.metricSub}>
             {fx ? (fx.valid ? "Fresh & solvent" : "Needs review") : "Awaiting FX fetch"}
           </span>
@@ -856,11 +839,11 @@ export default function EmployerDashboard() {
             </div>
           </div>
         </div>
-        <div className="mb-3 flex flex-wrap items-center justify-between gap-3.5 rounded-[11px] border border-dashed border-white/[0.18] bg-white/[0.018] p-4">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-3.5 rounded-[10px] border border-dashed border-ds-line-strong bg-ds-surface-soft p-4">
           <div>
-            <label htmlFor="audit-file" className="block text-[13px] font-medium text-ink">
+            <label htmlFor="audit-file" className="block text-[13px] font-medium text-ds-ink">
               Payroll CSV or vendor invoice (PDF/PNG/JPEG)
-              <span className="ml-1.5 font-mono text-[10px] text-dim">multi-file · read-only AI</span>
+              <span className="ml-1.5 text-[10px] text-ds-faint">multi-file · read-only AI</span>
             </label>
             <p className={`${ui.muted} mt-1`}>
               The AI auditor never receives keys or signs transactions.
@@ -869,7 +852,7 @@ export default function EmployerDashboard() {
           <input
             id="audit-file"
             ref={fileInputRef}
-            className="max-w-[260px] cursor-pointer rounded-lg border border-white/[0.08] bg-elevated p-[7px] text-[11.5px] text-muted"
+            className="max-w-[260px] cursor-pointer rounded-[10px] border border-ds-line bg-ds-surface p-[7px] text-[11.5px] text-ds-muted"
             type="file"
             multiple
             accept=".csv,text/csv,.pdf,application/pdf,image/png,image/jpeg"
@@ -887,19 +870,9 @@ export default function EmployerDashboard() {
             Import Invoices from Studio
           </button>
         </div>
-        {studioImportMessage ? (
-          <p className={`${ui.alertBase} ${ui.alertSuccess}`} role="status">
-            {studioImportMessage}
-          </p>
-        ) : null}
         {files.length > 0 ? (
-          <p className="mb-0 mt-2.5 font-mono text-[10.5px] text-muted">
+          <p className="mb-0 mt-2.5 text-[10.5px] text-ds-muted">
             Selected: {files.map((selected) => selected.name).join(", ")}
-          </p>
-        ) : null}
-        {error ? (
-          <p className={`${ui.alertBase} ${ui.alertError} mt-3`} role="alert">
-            {error}
           </p>
         ) : null}
         {auditResponse ? (
@@ -936,7 +909,7 @@ export default function EmployerDashboard() {
               onClick={() => {
                 setApproved(true);
                 setFx(null);
-                setFxError(null);
+                toast.success("Batch approved. Ready for Reflector FX pricing.");
               }}
             >
               Approve batch
@@ -948,13 +921,8 @@ export default function EmployerDashboard() {
             Approval is blocked while unresolved blocking errors remain.
           </p>
         ) : null}
-        {approved ? (
-          <p className={`${ui.alertBase} ${ui.alertSuccess} mt-3`} role="status">
-            Batch approved. Ready for Reflector FX pricing.
-          </p>
-        ) : null}
         {rows.length > 0 ? (
-          <div className="mt-3 rounded-[11px] border border-white/[0.08] bg-white/[0.02] p-3">
+          <div className="mt-3 rounded-[10px] border border-ds-line bg-ds-surface-soft p-3">
             <div className="flex flex-wrap items-center gap-2">
               <button
                 type="button"
@@ -974,20 +942,10 @@ export default function EmployerDashboard() {
               >
                 Submit draft for approval
               </button>
-              <Link href="/dashboard/approvals" className="text-[11.5px] text-acid hover:underline">
+              <Link href="/dashboard/approvals" className="text-[11.5px] text-ds-blue hover:underline">
                 Open Approval Queue →
               </Link>
             </div>
-            {draftFeedback ? (
-              <p className="mb-0 mt-2 text-[11.5px] text-emerald-200" role="status">
-                {draftFeedback}
-              </p>
-            ) : null}
-            {draftError ? (
-              <p className="mb-0 mt-2 text-[11.5px] text-red-200" role="alert">
-                {draftError}
-              </p>
-            ) : null}
           </div>
         ) : null}
         {rows.length === 0 ? (
@@ -1012,10 +970,10 @@ export default function EmployerDashboard() {
               <tbody>
                 {rows.map((row) => (
                   <tr key={row.rowKey}>
-                    <td className={`${ui.td} font-mono`}>{row.id}</td>
-                    <td className={`${ui.td} font-medium text-ink`}>{row.recipientLabel}</td>
+                    <td className={`${ui.td}`}>{row.id}</td>
+                    <td className={`${ui.td} font-medium text-ds-ink`}>{row.recipientLabel}</td>
                     <td className={ui.td}>
-                      <span className="inline-flex rounded-[5px] border border-white/[0.08] bg-white/[0.04] px-1.5 py-0.5 font-mono text-[10.5px] text-ink">
+                      <span className="inline-flex rounded-[5px] border border-ds-line bg-ds-surface-soft px-1.5 py-0.5 text-[10.5px] text-ds-ink">
                         {row.localCurrency}
                       </span>
                     </td>
@@ -1034,8 +992,8 @@ export default function EmployerDashboard() {
                     <td className={ui.td}>
                       <label
                         className={`mb-1.5 flex items-center gap-1.5 text-[11.5px] ${
-                          row.kycVerified ? "text-emerald-200" : "text-muted"
-                        }`}
+ row.kycVerified ? "text-ds-green" : "text-ds-muted"
+ }`}
                       >
                         <input
                           type="checkbox"
@@ -1056,7 +1014,7 @@ export default function EmployerDashboard() {
                     <td className={ui.td}>
                       <div className="flex flex-col gap-[3px]">
                         <span>{row.milestone}</span>
-                        <span className="text-[11px] text-dim">{row.dueDate ?? "No due date"}</span>
+                        <span className="text-[11px] text-ds-faint">{row.dueDate ?? "No due date"}</span>
                       </div>
                     </td>
                     <td className={ui.td}>
@@ -1067,11 +1025,11 @@ export default function EmployerDashboard() {
                           <span
                             key={`${anomaly.code}-${index}`}
                             className={`${ui.anomalyBase} ${
-                              anomaly.severity === "error" ? ui.anomalyError : ui.anomalyWarning
-                            }`}
+ anomaly.severity === "error" ? ui.anomalyError : ui.anomalyWarning
+ }`}
                             title={anomaly.message}
                           >
-                            {anomaly.severity}: {anomaly.code} — {anomaly.message}
+                            {anomaly.severity}: {anomaly.code}: {anomaly.message}
                           </span>
                         ))
                       )}
@@ -1127,17 +1085,17 @@ export default function EmployerDashboard() {
           </button>
         </div>
         <div
-          className="mt-4 rounded-[11px] border border-white/[0.08] bg-white/[0.025] px-4 py-4"
+          className="mt-4 rounded-[10px] border border-ds-line bg-ds-surface-soft px-4 py-4"
           aria-label="Fystack MPC Treasury"
         >
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
-              <div className="font-mono text-[9.5px] uppercase tracking-[0.08em] text-dim">
+              <div className="text-[9.5px] text-ds-faint">
                 Fystack MPC Treasury · Corporate custody · Stellar Testnet
               </div>
-              <p className="mb-0 mt-1 text-[12px] text-muted">
+              <p className="mb-0 mt-1 text-[12px] text-ds-muted">
                 Upstream enterprise MPC wallet for XLM gas and USDC reserves. Only the single aggregate
-                batch total is ever sent to Fystack — never individual salaries or identities.
+                batch total is ever sent to Fystack, never individual salaries or identities.
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-2">
@@ -1160,17 +1118,12 @@ export default function EmployerDashboard() {
               )}
             </div>
           </div>
-          {treasuryError ? (
-            <p className={`${ui.alertBase} ${ui.alertError} mt-3`} role="alert">
-              {treasuryError}
-            </p>
-          ) : null}
           {treasury ? (
             <div className="mt-3 grid grid-cols-1 gap-2.5 md:grid-cols-2 lg:grid-cols-4">
               <div className={ui.batchField}>
                 <div className={ui.batchFieldLabel}>MPC Treasury Stellar Address</div>
                 <div
-                  className={`${ui.batchFieldValue} break-all font-mono text-[11px]`}
+                  className={`${ui.batchFieldValue} break-all text-[11px]`}
                   data-testid="treasury-stellar-address"
                 >
                   {treasury.stellarAddress}
@@ -1180,7 +1133,7 @@ export default function EmployerDashboard() {
                 <div className={ui.batchFieldLabel}>XLM gas balance</div>
                 <div className={ui.batchFieldValue}>
                   {formatStroops(BigInt(treasury.xlmBalanceStroops))} XLM{" "}
-                  <span className="font-mono text-[11px] text-dim">
+                  <span className="text-[11px] text-ds-faint">
                     ({treasury.xlmBalanceStroops} stroops)
                   </span>
                 </div>
@@ -1189,7 +1142,7 @@ export default function EmployerDashboard() {
                 <div className={ui.batchFieldLabel}>USDC treasury balance</div>
                 <div className={ui.batchFieldValue} data-testid="treasury-usdc-balance">
                   {treasury.usdcBalance} USDC{" "}
-                  <span className="font-mono text-[11px] text-dim">
+                  <span className="text-[11px] text-ds-faint">
                     ({treasury.usdcBalanceStroops} stroops)
                   </span>
                 </div>
@@ -1205,15 +1158,26 @@ export default function EmployerDashboard() {
                       ? "USDC trustline active"
                       : "USDC trustline inactive"}
                   </span>
-                  <span className="font-mono text-[11px] text-dim">{treasury.adapter}</span>
+                  <span className="text-[11px] text-ds-faint">{treasury.adapter}</span>
                 </div>
               </div>
             </div>
+          ) : treasuryLoading ? (
+            <div
+              className="mt-3 grid grid-cols-1 gap-2.5 md:grid-cols-2 lg:grid-cols-4"
+              role="status"
+              aria-label="Loading Fystack MPC Treasury wallet"
+            >
+              {[0, 1, 2, 3].map((item) => (
+                <div key={item} className={ui.batchField}>
+                  <Skeleton className="h-2.5 w-24" />
+                  <Skeleton className="mt-2.5 h-3.5 w-3/4" />
+                </div>
+              ))}
+            </div>
           ) : (
-            <p className={`${ui.muted} mb-0 mt-3`} role="status">
-              {treasuryLoading
-                ? "Loading Fystack MPC Treasury wallet…"
-                : "No Fystack MPC Treasury wallet provisioned yet. Provision a Stellar Testnet MPC wallet to verify reserves."}
+            <p className={`${ui.muted} mb-0 mt-3`}>
+              No Fystack MPC Treasury wallet provisioned yet. Provision a Stellar Testnet MPC wallet to verify reserves.
             </p>
           )}
           {treasuryCheck && !treasuryCheck.treasuryTrustlineActive ? (
@@ -1231,20 +1195,10 @@ export default function EmployerDashboard() {
               with Testnet USDC and refresh balances.
             </p>
           ) : null}
-          {treasuryBlockError ? (
-            <p className={`${ui.alertBase} ${ui.alertError} mt-3`} role="alert">
-              {treasuryBlockError}
-            </p>
-          ) : null}
         </div>
         {!approved ? (
           <p className={`${ui.muted} m-0 mt-3`}>
             Approve the clean batch above to price every payout with live Reflector Oracle quotes.
-          </p>
-        ) : null}
-        {fxError ? (
-          <p className={`${ui.alertBase} ${ui.alertError} mt-3`} role="alert">
-            {fxError}
           </p>
         ) : null}
         {fx ? (
@@ -1259,21 +1213,21 @@ export default function EmployerDashboard() {
               </div>
             ) : null}
             <div className="mt-4 grid gap-3.5 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,0.8fr)]">
-              <div className="rounded-[11px] border border-white/[0.08] bg-white/[0.025] px-4 py-4">
-                <div className="font-mono text-[9.5px] uppercase tracking-[0.08em] text-dim">
+              <div className="rounded-[10px] border border-ds-line bg-ds-surface-soft px-4 py-4">
+                <div className="text-[9.5px] text-ds-faint">
                   Total batch USDC
                 </div>
                 <div className="mt-1 text-[26px] font-semibold tracking-[-0.045em] tabular-nums">
                   {fx.totalUsdc}{" "}
-                  <span className="text-sm font-normal text-muted">USDC</span>
+                  <span className="text-sm font-normal text-ds-muted">USDC</span>
                 </div>
-                <div className="mt-1 font-mono text-[10.5px] text-dim">
+                <div className="mt-1 text-[10.5px] text-ds-faint">
                   {fx.totalUsdcStroops} stroops · integer accounting
                 </div>
               </div>
-              <div className="flex flex-col justify-between gap-2.5 rounded-[11px] border border-white/[0.08] bg-white/[0.025] px-4 py-4">
+              <div className="flex flex-col justify-between gap-2.5 rounded-[10px] border border-ds-line bg-ds-surface-soft px-4 py-4">
                 <div>
-                  <div className="font-mono text-[9.5px] uppercase tracking-[0.08em] text-dim">
+                  <div className="text-[9.5px] text-ds-faint">
                     Solvency / reserve check
                   </div>
                   <div className="mt-2">
@@ -1292,7 +1246,7 @@ export default function EmployerDashboard() {
                     )}
                   </div>
                 </div>
-                <div className="text-[11px] text-muted">
+                <div className="text-[11px] text-ds-muted">
                   Oracle: {fx.oracle.adapter} · max age {fx.oracle.maxAgeSeconds}s · fetched{" "}
                   {new Date(fx.oracle.fetchedAt * 1000).toISOString()}
                 </div>
@@ -1314,14 +1268,14 @@ export default function EmployerDashboard() {
                 <tbody>
                   {fx.quotes.map((quote) => (
                     <tr key={quote.id}>
-                      <td className={`${ui.td} font-mono`}>{quote.id}</td>
-                      <td className={`${ui.td} font-medium text-ink`}>{quote.recipientLabel}</td>
+                      <td className={`${ui.td}`}>{quote.id}</td>
+                      <td className={`${ui.td} font-medium text-ds-ink`}>{quote.recipientLabel}</td>
                       <td className={ui.td}>
                         {quote.localAmount} {quote.localCurrency}
                       </td>
-                      <td className={`${ui.td} font-mono`}>{quote.rate}</td>
-                      <td className={`${ui.td} font-medium text-ink`}>{quote.amountUsdc}</td>
-                      <td className={`${ui.td} font-mono`}>{quote.amountUsdcStroops}</td>
+                      <td className={`${ui.td}`}>{quote.rate}</td>
+                      <td className={`${ui.td} font-medium text-ds-ink`}>{quote.amountUsdc}</td>
+                      <td className={`${ui.td}`}>{quote.amountUsdcStroops}</td>
                       <td className={ui.td}>
                         <div className="flex flex-col gap-[3px]">
                           <span>{new Date(quote.timestamp * 1000).toISOString()}</span>
@@ -1339,7 +1293,7 @@ export default function EmployerDashboard() {
             </div>
             {fx.quotes.length > 0 ? (
               <div
-                className="mt-3.5 grid gap-[7px] rounded-[11px] border border-white/[0.08] bg-[#07080a]/45 p-3.5"
+                className="mt-3.5 grid gap-[7px] rounded-[10px] border border-ds-line bg-ds-surface p-3.5"
                 aria-label="USDC payout distribution"
               >
                 {fx.quotes.map((quote, index) => (
@@ -1347,8 +1301,8 @@ export default function EmployerDashboard() {
                     className="grid grid-cols-[84px_minmax(0,1fr)_92px] items-center gap-2.5 text-[11px] sm:grid-cols-[110px_minmax(0,1fr)_120px]"
                     key={`bar-${quote.id}`}
                   >
-                    <span className="truncate font-mono text-[10px] text-muted">{quote.id}</span>
-                    <div className="h-[7px] overflow-hidden rounded-full bg-white/[0.06]">
+                    <span className="truncate text-[10px] text-ds-muted">{quote.id}</span>
+                    <div className="h-[7px] overflow-hidden rounded-full bg-ds-surface-muted">
                       <div
                         className={`h-full rounded-full ${barColors[index % barColors.length] ?? barColors[0]}`}
                         style={{
@@ -1359,14 +1313,14 @@ export default function EmployerDashboard() {
                         }}
                       />
                     </div>
-                    <span className="whitespace-nowrap text-right font-mono text-[10px] text-muted">
+                    <span className="whitespace-nowrap text-right text-[10px] text-ds-muted">
                       {quote.amountUsdc} USDC
                     </span>
                   </div>
                 ))}
               </div>
             ) : null}
-            <div className="mt-3.5 flex flex-wrap items-center justify-between gap-3 border-t border-white/[0.08] pt-3.5">
+            <div className="mt-3.5 flex flex-wrap items-center justify-between gap-3 border-t border-ds-line pt-3.5">
               <span className={ui.muted}>
                 Every approver leaf is priced in stroops; total must match leaf sum exactly.
               </span>
@@ -1387,11 +1341,6 @@ export default function EmployerDashboard() {
               </div>
             </div>
           </div>
-        ) : null}
-        {lockError ? (
-          <p className={`${ui.alertBase} ${ui.alertError} mt-3`} role="alert">
-            {lockError}
-          </p>
         ) : null}
       </section>
 
@@ -1421,31 +1370,31 @@ export default function EmployerDashboard() {
           >
             <div className={ui.batchField}>
               <div className={ui.batchFieldLabel}>Batch ID</div>
-              <div className={`${ui.batchFieldValue} font-mono`}>{pendingBatch.batchId}</div>
+              <div className={`${ui.batchFieldValue}`}>{pendingBatch.batchId}</div>
             </div>
             <div className={ui.batchField}>
               <div className={ui.batchFieldLabel}>Escrow · {pendingBatch.escrow.status}</div>
-              <div className={`${ui.batchFieldValue} font-mono`}>{pendingBatch.escrow.contractId}</div>
+              <div className={`${ui.batchFieldValue}`}>{pendingBatch.escrow.contractId}</div>
             </div>
             <div className={ui.batchField}>
               <div className={ui.batchFieldLabel}>Aggregate funding total</div>
               <div className={ui.batchFieldValue}>
                 {pendingBatch.totalUsdc} USDC{" "}
-                <span className="font-mono text-[11px] text-dim">
+                <span className="text-[11px] text-ds-faint">
                   ({pendingBatch.totalUsdcStroops} stroops)
                 </span>
               </div>
             </div>
             <div className={ui.batchField}>
               <div className={ui.batchFieldLabel}>Fystack transfer ID</div>
-              <div className={`${ui.batchFieldValue} font-mono`} data-testid="fystack-pending-transfer-id">
+              <div className={`${ui.batchFieldValue}`} data-testid="fystack-pending-transfer-id">
                 {pendingBatch.fystack.transferId}
               </div>
             </div>
             <div className={ui.batchField}>
               <div className={ui.batchFieldLabel}>Idempotency key</div>
               <div
-                className={`${ui.batchFieldValue} break-all font-mono text-[11px]`}
+                className={`${ui.batchFieldValue} break-all text-[11px]`}
                 data-testid="fystack-pending-idempotency-key"
               >
                 {pendingBatch.fystack.idempotencyKey}
@@ -1491,21 +1440,21 @@ export default function EmployerDashboard() {
 
       {showStudioImport ? (
         <div
-          className="fixed inset-0 z-50 grid place-items-center bg-black/70 p-4 backdrop-blur-sm"
+          className="fixed inset-0 z-50 grid place-items-center bg-ds-ink/40 p-4 backdrop-blur-sm"
           role="dialog"
           aria-modal="true"
           aria-labelledby="studio-import-heading"
         >
-          <div className="w-full max-w-[620px] rounded-[16px] border border-white/15 bg-panel p-5 shadow-2xl">
+          <div className="w-full max-w-[620px] rounded-[16px] border border-ds-line-strong/80 bg-ds-surface p-5 shadow-2xl">
             <div className="flex items-start justify-between gap-3">
               <div>
-                <p className="m-0 font-mono text-[9.5px] uppercase tracking-[0.1em] text-acid">
+                <p className="m-0 text-[9.5px] text-ds-blue">
                   Invoice &amp; Payslip Studio bridge
                 </p>
                 <h2 id="studio-import-heading" className="mb-1 mt-1 text-[19px] font-semibold tracking-[-0.03em]">
                   Import Invoices from Studio
                 </h2>
-                <p className="m-0 text-[12px] text-muted">
+                <p className="m-0 text-[12px] text-ds-muted">
                   Selected invoices load into the deterministic audit table and continue through
                   Reflector FX, Fystack MPC solvency and Trustless Work Escrow lock.
                 </p>
@@ -1514,35 +1463,38 @@ export default function EmployerDashboard() {
                 type="button"
                 aria-label="Close invoice import"
                 onClick={() => setShowStudioImport(false)}
-                className="rounded-lg border border-white/10 px-2 py-1 text-[12px] text-muted hover:text-ink"
+                className="rounded-[10px] border border-ds-line px-2 py-1 text-[12px] text-ds-muted hover:text-ds-ink"
               >
                 Close
               </button>
             </div>
-            {studioImportError ? (
-              <p role="alert" className="mt-3 rounded-lg border border-red-glow/25 bg-red-glow/[0.08] px-3 py-2 text-[12px] text-red-200">
-                {studioImportError}
-              </p>
-            ) : null}
             {studioImportLoading ? (
-              <p className="mt-4 text-[12.5px] text-muted">Loading saved Studio invoices…</p>
+              <div
+                className="mt-4 grid gap-2"
+                role="status"
+                aria-label="Loading saved Studio invoices"
+              >
+                <Skeleton className="h-12 w-full rounded-[10px]" />
+                <Skeleton className="h-12 w-full rounded-[10px]" />
+                <Skeleton className="h-12 w-full rounded-[10px]" />
+              </div>
             ) : studioInvoices.length === 0 ? (
-              <div className="mt-4 rounded-[11px] border border-dashed border-white/15 p-5 text-center">
-                <p className="m-0 text-[12.5px] text-muted">
+              <div className="mt-4 rounded-[10px] border border-dashed border-ds-line-strong/80 p-5 text-center">
+                <p className="m-0 text-[12.5px] text-ds-muted">
                   No saved Studio invoices yet for this organization.
                 </p>
-                <Link href="/dashboard/invoices" className="mt-2 inline-block text-[12px] text-acid hover:underline">
+                <Link href="/dashboard/invoices" className="mt-2 inline-block text-[12px] text-ds-blue hover:underline">
                   Open Invoice Studio →
                 </Link>
               </div>
             ) : (
-              <div className="mt-4 max-h-[320px] overflow-y-auto rounded-[11px] border border-white/[0.08]">
+              <div className="mt-4 max-h-[320px] overflow-y-auto rounded-[10px] border border-ds-line">
                 {studioInvoices.map((invoice) => {
                   const checked = studioSelection.includes(invoice.id);
                   return (
                     <label
                       key={invoice.id}
-                      className="flex cursor-pointer items-start gap-3 border-b border-white/[0.07] px-3 py-2.5 last:border-b-0 hover:bg-white/[0.02]"
+                      className="flex cursor-pointer items-start gap-3 border-b border-ds-line px-3 py-2.5 last:border-b-0 hover:bg-ds-surface-soft"
                     >
                       <input
                         type="checkbox"
@@ -1559,13 +1511,13 @@ export default function EmployerDashboard() {
                       />
                       <span className="min-w-0 flex-1">
                         <span className="flex flex-wrap items-center justify-between gap-2">
-                          <span className="font-mono text-[11px] text-ink">{invoice.id}</span>
-                          <span className="font-mono text-[11px] text-acid">
+                          <span className="text-[11px] text-ds-ink">{invoice.id}</span>
+                          <span className="text-[11px] text-ds-blue">
                             {invoice.currency} {invoice.totalAmount.toLocaleString("en-US", { minimumFractionDigits: 2 })}
                           </span>
                         </span>
-                        <span className="mt-0.5 block text-[12px] text-ink">{invoice.recipientName}</span>
-                        <span className="mt-0.5 block text-[10.5px] text-dim">
+                        <span className="mt-0.5 block text-[12px] text-ds-ink">{invoice.recipientName}</span>
+                        <span className="mt-0.5 block text-[10.5px] text-ds-faint">
                           {invoice.milestone} · {invoice.recipientEmail} · KYC{" "}
                           {invoice.kycVerified ? "verified" : "pending"}
                         </span>
@@ -1579,7 +1531,7 @@ export default function EmployerDashboard() {
               <button
                 type="button"
                 onClick={() => setShowStudioImport(false)}
-                className="rounded-lg border border-white/15 px-3 py-2 text-[12px] text-muted hover:text-ink"
+                className="rounded-[10px] border border-ds-line-strong/80 px-3 py-2 text-[12px] text-ds-muted hover:text-ds-ink"
               >
                 Cancel
               </button>
@@ -1587,7 +1539,7 @@ export default function EmployerDashboard() {
                 type="button"
                 disabled={studioImportLoading || studioSelection.length === 0}
                 onClick={handleImportStudioInvoices}
-                className="rounded-lg bg-acid px-3 py-2 text-[12px] font-semibold text-black disabled:opacity-40"
+                className="rounded-[10px] bg-ds-blue px-3 py-2 text-[12px] font-semibold text-white disabled:opacity-40"
               >
                 Import Selected Invoices
               </button>
@@ -1629,33 +1581,33 @@ export default function EmployerDashboard() {
           <div className="mb-3.5 mt-1 grid grid-cols-1 gap-2.5 md:grid-cols-2">
             <div className={ui.batchField}>
               <div className={ui.batchFieldLabel}>Batch ID</div>
-              <div className={`${ui.batchFieldValue} font-mono`}>{lockedBatch.batchId}</div>
+              <div className={`${ui.batchFieldValue}`}>{lockedBatch.batchId}</div>
             </div>
             <div className={ui.batchField}>
               <div className={ui.batchFieldLabel}>Escrow · {lockedBatch.escrow.status}</div>
-              <div className={`${ui.batchFieldValue} font-mono`}>{lockedBatch.escrow.contractId}</div>
+              <div className={`${ui.batchFieldValue}`}>{lockedBatch.escrow.contractId}</div>
             </div>
             <div className={ui.batchField}>
               <div className={ui.batchFieldLabel}>Funded total</div>
               <div className={ui.batchFieldValue}>
                 Funded total: {lockedBatch.totalUsdc} USDC{" "}
-                <span className="font-mono text-[11px] text-dim">
+                <span className="text-[11px] text-ds-faint">
                   ({lockedBatch.totalUsdcStroops} stroops)
                 </span>
               </div>
             </div>
             <div className={ui.batchField}>
               <div className={ui.batchFieldLabel}>Merkle Root</div>
-              <div className={`${ui.batchFieldValue} font-mono`}>{lockedBatch.merkleRootHex}</div>
+              <div className={`${ui.batchFieldValue}`}>{lockedBatch.merkleRootHex}</div>
             </div>
           </div>
           <div
-            className="mb-3.5 rounded-[11px] border border-white/[0.08] bg-white/[0.025] px-4 py-4"
+            className="mb-3.5 rounded-[10px] border border-ds-line bg-ds-surface-soft px-4 py-4"
             aria-label="Fystack MPC Funding"
             data-testid="fystack-funding-card"
           >
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-              <div className="font-mono text-[9.5px] uppercase tracking-[0.08em] text-dim">
+              <div className="text-[9.5px] text-ds-faint">
                 Fystack MPC Funding Transfer · Corporate Treasury → Trustless Work Escrow
               </div>
               <span className={ui.badgeOk} role="status" data-testid="fystack-funding-status">
@@ -1666,7 +1618,7 @@ export default function EmployerDashboard() {
               <div className={ui.batchField}>
                 <div className={ui.batchFieldLabel}>Fystack transfer ID</div>
                 <div
-                  className={`${ui.batchFieldValue} font-mono`}
+                  className={`${ui.batchFieldValue}`}
                   data-testid="fystack-transfer-id"
                 >
                   {lockedBatch.fystack.transferId}
@@ -1675,7 +1627,7 @@ export default function EmployerDashboard() {
               <div className={ui.batchField}>
                 <div className={ui.batchFieldLabel}>Idempotency key</div>
                 <div
-                  className={`${ui.batchFieldValue} break-all font-mono text-[11px]`}
+                  className={`${ui.batchFieldValue} break-all text-[11px]`}
                   data-testid="fystack-idempotency-key"
                 >
                   {lockedBatch.fystack.idempotencyKey}
@@ -1685,21 +1637,21 @@ export default function EmployerDashboard() {
                 <div className={ui.batchFieldLabel}>Aggregate USDC transfer</div>
                 <div className={ui.batchFieldValue}>
                   {formatStroops(BigInt(lockedBatch.fystack.amountStroops))} USDC{" "}
-                  <span className="font-mono text-[11px] text-dim">
+                  <span className="text-[11px] text-ds-faint">
                     ({lockedBatch.fystack.amountStroops} stroops)
                   </span>
                 </div>
               </div>
               <div className={ui.batchField}>
                 <div className={ui.batchFieldLabel}>MPC Treasury wallet source</div>
-                <div className={`${ui.batchFieldValue} break-all font-mono text-[11px]`}>
+                <div className={`${ui.batchFieldValue} break-all text-[11px]`}>
                   {lockedBatch.fystack.walletId} · {lockedBatch.fystack.adapter}
                 </div>
               </div>
             </div>
             <p className={`${ui.muted} mb-0 mt-3 text-[11.5px]`}>
               Fystack received only the aggregate batch total, escrow destination, asset identifier, and
-              opaque batch reference — zero salaries, identities, Merkle leaves, or claim secrets.
+              opaque batch reference, with zero salaries, identities, Merkle leaves, or claim secrets.
             </p>
             {lockedBatch.fystack.explorerUrl ? (
               <div className="mt-2.5 flex flex-wrap items-center gap-3.5 text-[12.5px]">
@@ -1715,7 +1667,7 @@ export default function EmployerDashboard() {
             ) : null}
           </div>
           <p className={`${ui.muted} my-0 mt-1`}>
-            On-chain commitment contains only batch ID, Merkle root, escrow linkage, and total amount — no
+            On-chain commitment contains only batch ID, Merkle root, escrow linkage, and total amount, with no
             individual salaries, recipient labels, or claim secrets.
           </p>
           <div className="mb-[18px] mt-2.5 flex flex-wrap gap-3.5 text-[12.5px]">
@@ -1726,7 +1678,7 @@ export default function EmployerDashboard() {
               View Merkle root commitment on Stellar Explorer ↗
             </a>
           </div>
-          <h3 className="mb-2 mt-0 text-[13px] font-semibold text-muted">Private Claim Links</h3>
+          <h3 className="mb-2 mt-0 text-[13px] font-semibold text-ds-muted">Private Claim Links</h3>
           <div className={ui.tableWrap}>
             <table className={ui.table} aria-label="Private claim links">
               <thead>
@@ -1741,8 +1693,8 @@ export default function EmployerDashboard() {
               <tbody>
                 {lockedBatch.claims.map((claim) => (
                   <tr key={claim.invoiceId}>
-                    <td className={`${ui.td} font-mono`}>{claim.invoiceId}</td>
-                    <td className={`${ui.td} font-medium text-ink`}>{claim.recipientLabel}</td>
+                    <td className={`${ui.td}`}>{claim.invoiceId}</td>
+                    <td className={`${ui.td} font-medium text-ds-ink`}>{claim.recipientLabel}</td>
                     <td className={ui.td}>{claim.amountUsdc}</td>
                     <td className={ui.td}>
                       <input

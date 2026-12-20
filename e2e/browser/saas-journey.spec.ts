@@ -25,6 +25,7 @@ test.describe("Full SaaS workspace end-to-end journey", () => {
     // 2. Invoice Studio: AI draft + manual invoice + email dispatch
     await page.goto("/dashboard/invoices");
     await page.locator('main[data-ready="true"]').waitFor();
+    await page.getByRole("button", { name: "New invoice" }).click();
     await page.getByRole("button", { name: "Generate AI Draft" }).click();
     await expect(page.getByLabel("Recipient Name")).toHaveValue("Ana Rojas");
     await expect(page.getByTestId("invoice-total")).toHaveText("CLP 1,200,000.00");
@@ -102,6 +103,7 @@ test.describe("Full SaaS workspace end-to-end journey", () => {
     // 5. Email Inbox Preview -> Claim Portal -> Passkey + real client-side Groth16 claim
     await page.goto("/dashboard/emails");
     await page.locator('main[data-ready="true"]').waitFor();
+    await page.getByRole("button", { name: /Preview email to/ }).first().click();
     const preview = page.getByTestId("email-preview");
     await expect(preview).toContainText("Your private USDC payout is ready");
     const claimCta = preview.getByRole("link", { name: /Claim USDC Privately with Passkey/i });
