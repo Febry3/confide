@@ -44,10 +44,8 @@ export default function LandingHero() {
             </span>
           </h1>
 
-          <p className="m-0 mt-6 max-w-[540px] text-[16.5px] leading-[1.6] text-ds-muted sm:text-[17.5px]">
-            Pay global contractors and vendors in USDC. Your finance team locks one audited batch, your
-            team claims with Face ID, and the public chain learns nothing except that every payout was
-            compliant.
+          <p className="m-0 mt-6 max-w-[500px] text-[16.5px] leading-[1.6] text-ds-muted sm:text-[17.5px]">
+            Pay global teams in USDC. Salaries stay off-chain, every claim stays compliant.
           </p>
 
           <div className="mt-7 flex flex-wrap items-center gap-2.5">

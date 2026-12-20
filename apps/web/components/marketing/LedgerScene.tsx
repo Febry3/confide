@@ -44,7 +44,7 @@ export default function LedgerScene() {
       ref={ref}
       id="ledger"
       aria-labelledby="ledger-heading"
-      className="relative bg-ds-surface-muted/60 lg:h-[230vh]"
+      className="relative bg-white lg:h-[230vh]"
     >
       <div className="lg:sticky lg:top-[68px] lg:flex lg:h-[calc(100vh-68px)] lg:items-center">
         <div className="mx-auto grid w-full max-w-[1320px] items-center gap-12 px-6 py-20 sm:px-10 lg:grid-cols-[minmax(0,0.86fr)_minmax(0,1.14fr)] lg:gap-12 lg:py-8 xl:px-14">
@@ -68,9 +68,7 @@ export default function LedgerScene() {
               </span>
             </h2>
             <p className="m-0 mt-5 text-[16px] leading-[1.6] text-ds-muted">
-              Every approved payout becomes a private Merkle leaf. Only the batch root is committed to
-              Soroban, and each claim proves KYC compliance, the exact amount and a one-time nullifier in
-              zero knowledge.
+              Each payout is a private Merkle leaf. Only the root reaches Soroban.
             </p>
 
             <div className="mt-7 grid grid-cols-2 gap-4 border-t border-ds-line pt-5">
@@ -79,7 +77,7 @@ export default function LedgerScene() {
                   0
                 </p>
                 <p className="m-0 mt-1.5 text-[12.5px] leading-snug text-ds-muted">
-                  salary amounts or identities published
+                  salaries published
                 </p>
               </div>
               <div>
@@ -87,7 +85,7 @@ export default function LedgerScene() {
                   256<span className="ml-0.5 text-[14px] font-medium text-ds-muted">bytes</span>
                 </p>
                 <p className="m-0 mt-1.5 text-[12.5px] leading-snug text-ds-muted">
-                  Groth16 proof verified on Soroban
+                  proof verified on Soroban
                 </p>
               </div>
             </div>
@@ -96,15 +94,13 @@ export default function LedgerScene() {
               <p className="m-0 flex items-start gap-2 text-ds-ink-soft">
                 <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-ds-teal" aria-hidden="true" />
                 <span>
-                  <span className="font-medium text-ds-ink">Public:</span> aggregate total, Merkle root,
-                  spent nullifiers, proof verified
+                  <span className="font-medium text-ds-ink">Public:</span> root, nullifier, proof valid
                 </span>
               </p>
               <p className="m-0 flex items-start gap-2 text-ds-ink-soft">
                 <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-ds-violet" aria-hidden="true" />
                 <span>
-                  <span className="font-medium text-ds-ink">Private:</span> names, salaries, currencies,
-                  leaves and claim links
+                  <span className="font-medium text-ds-ink">Private:</span> names, amounts, claim links
                 </span>
               </p>
             </div>
@@ -144,7 +140,7 @@ export default function LedgerScene() {
                   ))}
                 </div>
                 <div className="border-t border-ds-line bg-ds-surface-soft px-5 py-3 text-[11px] text-ds-muted">
-                  Claim links and secrets stay off-chain, shared privately with each contractor.
+                  Claim links and secrets stay off-chain.
                 </div>
               </div>
 
@@ -157,7 +153,7 @@ export default function LedgerScene() {
                   Shielded from public view
                 </p>
                 <p className="m-0 mt-1.5 max-w-[300px] text-[12.5px] leading-relaxed text-ds-muted">
-                  Only the batch Merkle root and spent nullifier hashes leave this layer.
+                  Only the root and nullifiers leave this layer.
                 </p>
               </div>
             </div>

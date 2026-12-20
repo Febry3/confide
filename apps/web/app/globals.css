@@ -147,11 +147,11 @@
   }
 
   body:has(.landing-root) {
-    background-color: var(--color-ds-canvas);
+    background-color: #ffffff;
   }
 
   .site-shell:has(.landing-root) {
-    background-color: var(--color-ds-canvas);
+    background-color: #ffffff;
   }
 
   .site-shell:has(.landing-root) .site-shell-backdrop {
@@ -249,18 +249,13 @@
   .landing-root {
     color-scheme: light;
     font-family: var(--font-ds-sans);
-    background-color: var(--color-ds-canvas);
+    background-color: #ffffff;
     color: var(--color-ds-ink);
   }
 
   .landing-root ::selection {
     background: var(--color-ds-blue);
     color: #ffffff;
-  }
-
-  .landing-dot-grid {
-    background-image: radial-gradient(rgba(15, 28, 46, 0.1) 1px, transparent 1px);
-    background-size: 16px 16px;
   }
 
   .landing-scene {
@@ -376,7 +371,7 @@
 }
 
 .site-shell:has(.landing-root) {
-  background-color: var(--color-ds-canvas) !important;
+  background-color: #ffffff !important;
   color: var(--color-ds-ink) !important;
 }
 

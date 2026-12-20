@@ -20,29 +20,29 @@ const custodyNodes: ReadonlyArray<CustodyNode> = [
   {
     order: "01",
     title: "Fystack MPC treasury",
-    role: "Upstream corporate custody. Sends one idempotent aggregate USDC transfer for each approved batch.",
-    never: "Never sees salaries, identities, Merkle leaves or claim links.",
+    role: "Corporate custody. Sends one aggregate USDC transfer per batch.",
+    never: "Never sees salaries, leaves or claim links.",
     iconClass: "bg-ds-blue-soft text-ds-blue",
   },
   {
     order: "02",
     title: "Trustless Work escrow",
-    role: "Per-batch non-custodial USDC escrow. Releases funds only against a verified ZK claim.",
-    never: "Never mixes batches or holds the operating treasury.",
+    role: "Per-batch USDC escrow. Releases only on a verified ZK claim.",
+    never: "Never mixes batches or holds operating funds.",
     iconClass: "bg-ds-teal-soft text-ds-teal-ink",
   },
   {
     order: "03",
     title: "Soroban verifier",
-    role: "Stores batch Merkle roots and spent nullifiers. Verifies Groth16 proofs with native BN254.",
-    never: "Never stores names, salaries, leaves or secrets.",
+    role: "Stores roots and spent nullifiers. Verifies Groth16 with native BN254.",
+    never: "Never stores names, salaries or secrets.",
     iconClass: "bg-ds-violet-soft text-ds-violet",
   },
   {
     order: "04",
     title: "Passkey Smart Wallet",
-    role: "Fresh seedless smart account per contractor, provisioned with device biometrics.",
-    never: "Never needs a seed phrase or links the wallet to the employer.",
+    role: "Seedless contractor smart account via device biometrics.",
+    never: "Never needs a seed phrase or links to the employer.",
     iconClass: "bg-ds-green-soft text-ds-green",
   },
 ];
@@ -50,13 +50,13 @@ const custodyNodes: ReadonlyArray<CustodyNode> = [
 const supportRails = [
   {
     title: "Reflector Oracle FX",
-    role: "Live Stellar price feeds with timestamps convert CLP, TRY, IDR and USD obligations into exact USDC stroops.",
+    role: "Live FX feeds for CLP, TRY, IDR and USD.",
     iconClass: "bg-ds-teal-soft text-ds-teal-ink",
     Icon: Waypoints,
   },
   {
     title: "OpenZeppelin Relayer",
-    role: "Sponsors network fees for Passkey onboarding and claims, so contractors never need XLM.",
+    role: "Sponsors gas for Passkey claims.",
     iconClass: "bg-ds-blue-soft text-ds-blue",
     Icon: Zap,
   },
@@ -65,19 +65,19 @@ const supportRails = [
 const zeroLeakGuarantees = [
   {
     title: "Corporate MPC treasury",
-    body: "Fystack sees only one aggregate lump-sum USDC transfer. Never individual salaries, contractor identities, leaves or private claim links.",
+    body: "Sees one aggregate transfer. Never salaries or identities.",
     iconClass: "bg-ds-blue-soft text-ds-blue",
     Icon: Landmark,
   },
   {
     title: "Trustless Work escrow",
-    body: "Each approved batch is ring-fenced in its own non-custodial escrow and releases only against a verified Groth16 proof.",
+    body: "Each batch is ring-fenced and releases only on a valid proof.",
     iconClass: "bg-ds-teal-soft text-ds-teal-ink",
     Icon: LockKeyhole,
   },
   {
     title: "Soroban and Passkey claims",
-    body: "The verifier stores only Merkle roots and spent nullifiers, while fresh Passkey wallets keep every payout unlinkable. Gas is sponsored.",
+    body: "Only roots and nullifiers on-chain. Fresh unlinkable wallets.",
     iconClass: "bg-ds-violet-soft text-ds-violet",
     Icon: Fingerprint,
   },
@@ -98,7 +98,7 @@ export default function TrustSection() {
     <section
       id="security"
       aria-labelledby="security-heading"
-      className="scroll-mt-16 border-y border-ds-line bg-ds-surface-muted/55"
+      className="scroll-mt-16 border-y border-ds-line bg-white"
     >
       <div className="mx-auto max-w-[1320px] px-6 py-20 sm:px-10 lg:py-28 xl:px-14">
         <div className="grid gap-6 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] lg:items-end">
@@ -113,9 +113,8 @@ export default function TrustSection() {
               Built so the money can&apos;t lie.
             </h2>
           </div>
-          <p className="m-0 max-w-[520px] text-[16px] leading-[1.6] text-ds-muted lg:justify-self-end">
-            Six layers with strict separation of custody. No single service sees both the payroll roster
-            and the funds, and the public ledger only ever receives roots, nullifiers and verified proofs.
+          <p className="m-0 max-w-[420px] text-[15.5px] leading-[1.6] text-ds-muted lg:justify-self-end">
+            Six layers. No single service sees both the roster and the funds.
           </p>
         </div>
 

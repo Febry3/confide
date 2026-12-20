@@ -51,15 +51,6 @@ export default function PayrollDossierArt() {
         salary bytes.
       </p>
 
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute -inset-10 -z-10 rounded-[56px] bg-[radial-gradient(60%_60%_at_62%_32%,rgba(29,78,216,0.13),transparent_70%),radial-gradient(48%_48%_at_22%_76%,rgba(14,116,144,0.13),transparent_72%)]"
-      />
-      <div
-        aria-hidden="true"
-        className="landing-dot-grid parallax-layer depth-1 absolute inset-x-6 top-10 -z-10 h-[430px] rounded-[36px] border border-ds-line bg-white/55 opacity-70"
-      />
-
       <div aria-hidden="true" className="relative mx-auto aspect-[5/5.5] w-full">
         {/* Ambient documents drifting behind the main sheet */}
         <div className="parallax-layer depth-2 absolute left-0 top-24 z-0 hidden w-[180px] rounded-2xl border border-ds-line bg-white p-4 shadow-ds-card [--rotate:-7deg] sm:block">

@@ -64,15 +64,14 @@ const chapterCopy = [
     highlightClass: "bg-ds-blue-soft",
     title: "Messy invoices in. Clean batch out.",
     description:
-      "Upload a multi-currency payroll CSV or vendor invoice. The AI auditor extracts structured rows, then deterministic checks independently catch duplicates, math mismatches and missing KYC before anything can be approved.",
+      "Upload a CSV or invoice. AI extracts the rows; deterministic checks catch duplicates, math errors and missing KYC.",
     bullets: [
-      "Structured extraction with strict schemas, reviewed in one table",
-      "Deterministic validation blocks unresolved errors at the approval gate",
-      "Reflector Oracle prices every currency into exact USDC stroops",
+      "Strict schema extraction",
+      "Duplicates and missing KYC blocked",
+      "Reflector FX into exact stroops",
     ],
     linkLabel: "Try the Invoice Studio",
     href: "/dashboard/invoices",
-    tint: "bg-ds-blue-soft/55",
   },
   {
     id: "chapter-fund",
@@ -82,15 +81,14 @@ const chapterCopy = [
     highlightClass: "bg-ds-teal-soft",
     title: "One lump sum leaves treasury. Nothing else.",
     description:
-      "The treasury covers the exact batch total from a Fystack MPC wallet in one idempotent aggregate transfer. Trustless Work ring-fences each batch, and only then is the Merkle root committed to Soroban.",
+      "One aggregate transfer from Fystack MPC to Trustless Work escrow, then the Merkle root is committed.",
     bullets: [
-      "Solvency asserted before lock: the sum of leaves equals the batch total",
-      "Per-batch non-custodial escrow, separate from operating funds",
-      "Merkle root committed only after the aggregate transfer executes",
+      "100% solvency before lock",
+      "Per-batch non-custodial escrow",
+      "Root committed after funding",
     ],
     linkLabel: "Preview a payroll run",
     href: "/employer",
-    tint: "bg-ds-teal-soft/60",
   },
   {
     id: "claim",
@@ -100,15 +98,14 @@ const chapterCopy = [
     highlightClass: "bg-ds-violet-soft",
     title: "No seed phrase. No leaked salary. Just Face ID.",
     description:
-      "Contractors open a private link, create a fresh Stellar smart wallet with device biometrics and prove their claim in the browser. The Soroban verifier checks KYC membership, amount and nullifier without revealing who was paid.",
+      "Contractors claim with Face ID and a browser ZK proof. No seed phrase, no leaked salary.",
     bullets: [
-      "Seedless Passkey Smart Wallet, no extensions or seed phrases",
-      "256-byte Groth16 proof generated locally in the browser",
-      "Gasless claim submission sponsored by OpenZeppelin Relayer",
+      "Seedless Passkey Smart Wallet",
+      "256-byte Groth16 proof in-browser",
+      "Gasless claim, one-time nullifier",
     ],
     linkLabel: "Inspect the privacy explorer",
     href: "/dashboard/privacy",
-    tint: "bg-ds-violet-soft/60",
   },
 ] as const;
 
@@ -155,7 +152,7 @@ function AuditFrame() {
       <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl bg-ds-surface-soft px-3.5 py-3 text-[11.5px]">
         <span className="inline-flex items-center gap-1.5 text-ds-muted">
           <Waypoints size={13} className="text-ds-teal" aria-hidden="true" />
-          CLP, TRY, IDR priced with oracle timestamps
+          Oracle-priced in USDC
         </span>
         <span className="font-medium tabular-nums text-ds-ink">Total 3,435.00 USDC</span>
       </div>
@@ -191,7 +188,7 @@ function FundFrame() {
           </span>
           <div className="min-w-0 flex-1">
             <p className="m-0 text-[12.5px] font-medium text-ds-ink">Fystack MPC treasury</p>
-            <p className="m-0 mt-0.5 text-[11px] text-ds-muted">One aggregate USDC transfer</p>
+            <p className="m-0 mt-0.5 text-[11px] text-ds-muted">One aggregate transfer</p>
           </div>
           <span className="shrink-0 rounded-full bg-ds-green-soft px-2.5 py-1 text-[10.5px] font-medium text-ds-green">
             Sent
@@ -203,7 +200,7 @@ function FundFrame() {
           </span>
           <div className="min-w-0 flex-1">
             <p className="m-0 text-[12.5px] font-medium text-ds-ink">Trustless Work escrow</p>
-            <p className="m-0 mt-0.5 text-[11px] text-ds-muted">Ring-fenced for this batch</p>
+            <p className="m-0 mt-0.5 text-[11px] text-ds-muted">Ring-fenced</p>
           </div>
           <span className="shrink-0 rounded-full bg-ds-teal-soft px-2.5 py-1 text-[10.5px] font-medium text-ds-teal-ink">
             Funded
@@ -238,7 +235,7 @@ function ClaimFrame() {
         <div className="min-w-0 flex-1">
           <p className="m-0 text-[12.5px] font-medium text-ds-ink">Passkey verified</p>
           <p className="m-0 mt-0.5 truncate text-[11px] text-ds-muted">
-            Fresh smart wallet C…7K2Q · Face ID
+            Fresh smart wallet C…7K2Q
           </p>
         </div>
         <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-ds-green-soft px-2.5 py-1 text-[10.5px] font-medium text-ds-green">
@@ -291,7 +288,11 @@ export default function ProofChapters() {
           index === 0 ? <AuditFrame /> : index === 1 ? <FundFrame /> : <ClaimFrame />;
 
         return (
-          <div key={chapter.id} id={chapter.id} className={`${chapter.tint} scroll-mt-20`}>
+          <div
+            key={chapter.id}
+            id={chapter.id}
+            className="scroll-mt-20 border-b border-ds-line bg-white last:border-b-0"
+          >
             <div className="mx-auto grid max-w-[1320px] items-center gap-12 px-6 py-20 sm:px-10 lg:grid-cols-2 lg:gap-16 lg:py-28 xl:px-14">
               <div className={isReversed ? "lg:order-2" : ""}>
                 <p

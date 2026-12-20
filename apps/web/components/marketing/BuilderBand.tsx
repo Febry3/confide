@@ -37,7 +37,7 @@ const snippetLines: ReadonlyArray<ReadonlyArray<{ readonly text: string; readonl
 
 export default function BuilderBand() {
   return (
-    <section aria-labelledby="builder-heading" className="bg-ds-canvas px-4 py-10 sm:px-6 lg:py-16">
+    <section aria-labelledby="builder-heading" className="bg-white px-4 py-10 sm:px-6 lg:py-16">
       <div className="mx-auto overflow-hidden rounded-[28px] bg-[#0B1626] text-[#EAF1FA] sm:rounded-[36px]">
         <div className="grid gap-10 px-6 py-12 sm:px-10 lg:grid-cols-[minmax(0,0.95fr)_minmax(0,1.05fr)] lg:items-center lg:gap-14 lg:px-14 lg:py-16">
           <div>
@@ -51,9 +51,8 @@ export default function BuilderBand() {
             >
               Build confidential payouts into your own app.
             </h2>
-            <p className="m-0 mt-5 max-w-[460px] text-[15.5px] leading-[1.65] text-[#A9BCD4]">
-              The Merkle builder, claim credentials, browser Groth16 prover, Soroban BN254 serializers and
-              typed verifier bindings ship as one clean package for Stellar developers.
+            <p className="m-0 mt-5 max-w-[420px] text-[15.5px] leading-[1.65] text-[#A9BCD4]">
+              Merkle builder, browser Groth16 prover and Soroban verifier bindings in one package.
             </p>
             <Link
               href="/dashboard/privacy"
@@ -62,9 +61,7 @@ export default function BuilderBand() {
               Inspect the privacy explorer
               <ArrowRight size={15} aria-hidden="true" />
             </Link>
-            <p className="m-0 mt-4 text-[12px] text-[#7F93AE]">
-              Included in this repository at packages/zk-compliance.
-            </p>
+
           </div>
 
           <div className="overflow-hidden rounded-[22px] border border-white/10 bg-white/[0.045] shadow-[0_30px_60px_-30px_rgba(0,0,0,0.65)]">

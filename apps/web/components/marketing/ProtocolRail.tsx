@@ -18,28 +18,28 @@ const steps: ReadonlyArray<ProtocolStep> = [
     kind: "audit",
     title: "Audit & approve",
     description:
-      "Upload a CSV or invoice. Structured extraction and deterministic checks flag duplicates, math mismatches and missing KYC before the approval gate opens.",
+      "Extract rows from CSV or invoice. Duplicates, math errors and missing KYC block approval.",
   },
   {
     index: "02",
     kind: "price",
     title: "Price & prove solvency",
     description:
-      "Reflector Oracle converts each local obligation into exact USDC stroops. The batch must equal 100% of approved leaves and be fully covered by the MPC treasury.",
+      "Reflector prices every currency into USDC stroops. The batch must be 100% covered.",
   },
   {
     index: "03",
     kind: "fund",
     title: "Fund escrow & commit root",
     description:
-      "Fystack sends one idempotent aggregate USDC transfer to Trustless Work escrow. Only after it executes is the batch Merkle root committed to the Soroban verifier.",
+      "One aggregate MPC transfer funds Trustless Work escrow. Then the root is committed.",
   },
   {
     index: "04",
     kind: "claim",
     title: "Claim in private",
     description:
-      "A contractor signs in with their Passkey wallet, generates a Groth16 proof in the browser, and the verifier records the nullifier and releases their exact USDC.",
+      "Passkey wallet, browser Groth16 proof, nullifier recorded, USDC released.",
   },
 ];
 
@@ -140,7 +140,7 @@ export default function ProtocolRail() {
     <section
       id="how-it-works"
       aria-labelledby="protocol-heading"
-      className="scroll-mt-16 border-y border-ds-line bg-ds-canvas"
+      className="scroll-mt-16 border-y border-ds-line bg-white"
     >
       <div className="mx-auto grid max-w-[1320px] gap-12 px-6 py-20 sm:px-10 lg:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)] lg:gap-16 lg:py-28 xl:px-14">
         <div className="self-start lg:sticky lg:top-28">
@@ -151,9 +151,8 @@ export default function ProtocolRail() {
           >
             Four steps from invoice to private payout.
           </h2>
-          <p className="m-0 mt-5 max-w-[400px] text-[15px] leading-[1.6] text-ds-muted">
-            Every boundary is swappable for deterministic tests. Live adapters target Stellar Testnet
-            and Fystack Sandbox only.
+          <p className="m-0 mt-5 max-w-[360px] text-[15px] leading-[1.6] text-ds-muted">
+            Live adapters target Stellar Testnet and Fystack Sandbox only.
           </p>
         </div>
 

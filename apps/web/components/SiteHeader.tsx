@@ -79,7 +79,7 @@ export default function SiteHeader() {
   }
 
   return (
-    <header className="sticky top-0 z-50 border-b border-ds-line bg-white/80 backdrop-blur-xl backdrop-saturate-150">
+    <header className="sticky top-0 z-50 border-b border-ds-line bg-white">
       <div className="mx-auto flex h-[68px] max-w-[1320px] items-center gap-6 px-6 sm:px-10 xl:px-14">
         <Link href="/" className="flex shrink-0 items-center gap-2.5" aria-label="Confide home">
           <BrandMark size={30} />
